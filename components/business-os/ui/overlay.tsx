@@ -47,6 +47,7 @@ export function Sheet({
   onClose,
   title,
   kind = "sheet",
+  size,
   footer,
   children,
 }: {
@@ -54,6 +55,8 @@ export function Sheet({
   onClose: () => void;
   title: ReactNode;
   kind?: "sheet" | "dialog";
+  /** A dialog wide enough for two columns. */
+  size?: "wide";
   footer?: ReactNode;
   children: ReactNode;
 }) {
@@ -78,6 +81,7 @@ export function Sheet({
       ref={ref}
       className="bos-sheet"
       data-kind={kind}
+      data-size={size}
       aria-labelledby={titleId}
       onClose={onClose}
       onCancel={(event) => {

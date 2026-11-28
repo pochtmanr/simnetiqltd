@@ -20,9 +20,12 @@ const EVERYDAY = [
   "calendar/events",
   "calendar/events/delete",
   "calendar/events/update",
+  "company/guides/sync",
   "documents/attach",
   "documents/complete",
   "documents/delete", // asks only for stored files; see the assertion below
+  "documents/drive/import",
+  "documents/drive/list",
   "documents/source",
   "documents/update",
   "documents/upload",
@@ -38,7 +41,7 @@ const EVERYDAY = [
 
 /** Sensitive writes: these must keep asking for a confirmed browser. */
 const SENSITIVE = ["bank/category", "bank/rules", "company/profile", "operations/schedules"];
-const OWNER = ["operations/reminders", "providers/revolut/connect", "providers/revolut/disconnect"];
+const OWNER = ["operations/reminders", "providers/google/connect", "providers/google/disconnect", "providers/revolut/connect", "providers/revolut/disconnect"];
 
 const source = (route: string) => readFileSync(join(api, route, "route.ts"), "utf8");
 

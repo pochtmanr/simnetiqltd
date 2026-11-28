@@ -29,7 +29,7 @@ See [`mcp/business-os-files/README.md`](../mcp/business-os-files/README.md). Pro
 12. Source-origin bytes
 13. Optional WebDAV/rclone tip
 14. PWA for phone Files
-15. Google Drive connector tab
+15. ~~Google Drive connector tab~~ Done: browse and import, see "Google Drive" in [BUSINESS_OS_INTEGRATIONS.md](BUSINESS_OS_INTEGRATIONS.md)
 16. Usage alerts at ~80% via alert bot
 17. Orphan Storage cleanup job
 18. Document version history

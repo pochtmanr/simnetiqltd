@@ -14,7 +14,7 @@ function secret(): string | null {
 
 export async function POST(request: NextRequest) {
   // Opening a file is a read: CSRF and rate limit only, no writer role and no confirmation.
-  const blocked = gateWrite(request, "operations");
+  const blocked = gateWrite(request, "files");
   if (blocked) return blocked;
   const profile = await beginOperationsRead();
   if (profile instanceof NextResponse) return profile;

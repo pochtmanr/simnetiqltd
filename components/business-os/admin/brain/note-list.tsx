@@ -416,7 +416,7 @@ export function NoteList({
       {notes.length > 0 && (folders.length > 1 || tags.length > 0) ? (
         <div className="bos-notes-filters">
           {folders.length > 1 ? (
-            <details open={open.folders} onToggle={(event) => setOpen((value) => ({ ...value, folders: event.currentTarget.open }))}>
+            <details open={open.folders} onToggle={(event) => { const isOpen = event.currentTarget.open; setOpen((value) => ({ ...value, folders: isOpen })); }}>
               <summary>Folders</summary>
               <div className="bos-chips">
                 {folders.map(([name, count]) => (
@@ -429,7 +429,7 @@ export function NoteList({
             </details>
           ) : null}
           {tags.length > 0 ? (
-            <details open={open.tags} onToggle={(event) => setOpen((value) => ({ ...value, tags: event.currentTarget.open }))}>
+            <details open={open.tags} onToggle={(event) => { const isOpen = event.currentTarget.open; setOpen((value) => ({ ...value, tags: isOpen })); }}>
               <summary>Tags</summary>
               <div className="bos-chips">
                 {shownTags.map(([tag, count]) => (

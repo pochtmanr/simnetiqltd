@@ -13,7 +13,7 @@ const OUTCOME: Record<string, { tone: "ok" | "warn" | "bad"; label: string }> = 
 export function AgentActivityLog({ activity }: { activity: AgentActivity | undefined }) {
   if (!activity || "error" in activity) return <Notice tone="bad">The activity log could not be loaded. Reload the page.</Notice>;
   return (
-    <Card>
+    <Card className="bos-feed">
       <CardHead title="Agent activity" meta="The last 200 calls made with the MCP tokens, newest first." />
       {activity.rows.length === 0 ? (
         <EmptyState icon={<SparkIcon />} title="No agent activity yet">

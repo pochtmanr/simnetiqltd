@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { CopyControl } from "@/components/business-os/ui/copy-control";
 import { Card, CardHead, Button } from "@/components/business-os/ui/primitives";
+import { Logo } from "@/components/logo";
 import { companyCopyFields, type CompanyCopyField } from "@/lib/business-os/company/profile";
 
 function groupFields(fields: CompanyCopyField[]): [string, CompanyCopyField[]][] {
@@ -34,9 +35,14 @@ export function CompanyInfoCard() {
   const [open, setOpen] = useState(true);
 
   return (
-    <Card className="bos-company-card" tone="accent">
+    <Card className="bos-company-card">
       <CardHead
-        title="Company info"
+        title={
+          <span className="bos-icon-title">
+            <Logo width={18} height={18} className="!text-[color:var(--bos-accent)]" />
+            Company info
+          </span>
+        }
         actions={
           <Button type="button" variant="ghost" size="sm" onClick={() => setOpen((value) => !value)} aria-expanded={open}>
             {open ? "Hide" : "Show"}
@@ -58,18 +64,6 @@ export function CompanyInfoCard() {
           ))}
         </div>
       ) : null}
-    </Card>
-  );
-}
-
-export function ConnectorsStub() {
-  return (
-    <Card>
-      <CardHead title="Connectors" />
-      <div className="px-4 pb-4">
-        <p className="text-sm font-medium">Google Drive</p>
-        <p className="bos-caption mt-1">Coming later. Your files stay on Simnetiq storage for now.</p>
-      </div>
     </Card>
   );
 }

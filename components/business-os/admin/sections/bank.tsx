@@ -112,7 +112,7 @@ export function Bank({ query, data, canWrite, isOwner, notice }: { query: Worksp
             </Card>
           </Section>
           <Section title="Category rules" description="Applied to new transactions as they arrive, and to uncategorised ones when a rule is saved. A category you set by hand is never changed by a rule.">
-            <Card>
+            <Card className="bos-bank-rules">
               <BankRules rules={data.rules} canWrite={canWrite} />
             </Card>
           </Section>
@@ -165,7 +165,7 @@ function CurrencyFlowCard({ flow, daily }: { flow: CurrencyFlow; daily: { day: s
 
 function CategoryList({ title, rows, currency }: { title: string; rows: CurrencyFlow["inflows"]; currency: string }) {
   return (
-    <div className="flex flex-col gap-2 p-4 md:p-5">
+    <div className="bos-flow-cat flex flex-col gap-2 p-4 md:p-5">
       <p className="bos-label">{title}</p>
       {rows.length === 0 ? (
         <p className="bos-caption">None in this period.</p>

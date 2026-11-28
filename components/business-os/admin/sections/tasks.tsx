@@ -83,7 +83,7 @@ export function Tasks({ tasks, projects, today, canWrite }: { tasks: TaskList | 
   );
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="bos-tasks">
       {problem ? <Notice tone="bad">{problem}</Notice> : null}
       {canWrite ? (
         <Card pad>
@@ -109,7 +109,7 @@ export function Tasks({ tasks, projects, today, canWrite }: { tasks: TaskList | 
         </Card>
       ) : null}
 
-      <Card>
+      <Card className="bos-tasks__list">
         <CardHead title="To do" meta={`${open.length} open`} />
         {open.length === 0 ? (
           <EmptyState icon={<CheckCircleIcon />} title="Nothing open">
@@ -121,7 +121,7 @@ export function Tasks({ tasks, projects, today, canWrite }: { tasks: TaskList | 
       </Card>
 
       {closed.length > 0 ? (
-        <Card>
+        <Card className="bos-tasks__list">
           <details>
             <summary className="bos-card__head cursor-pointer">
               <h3 className="bos-h3">Done and cancelled ({closed.length})</h3>

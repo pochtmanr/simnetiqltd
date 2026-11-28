@@ -176,7 +176,7 @@ function ProjectHub({
   sourcesHref: string;
 }) {
   return (
-    <Card>
+    <Card className="bos-hub">
       <CardHead
         title={
           <span className="flex items-center gap-2">

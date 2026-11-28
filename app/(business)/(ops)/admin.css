@@ -165,7 +165,7 @@
 
 .bos-content {
   width: 100%;
-  max-width: 1200px;
+  max-width: 2400px;
   margin-inline: auto;
   padding: 16px 16px 40px;
   padding-top: max(16px, env(safe-area-inset-top));
@@ -174,11 +174,9 @@
   gap: 24px;
 }
 
-/* Sections laid out for wide screens. Everything else keeps the 1200px column. */
-.bos-content[data-section="home"] { max-width: 2400px; }
+/* Every section uses the width it is given; these two are full-bleed workspaces. */
 .bos-content[data-section="notes"],
 .bos-content[data-section="documents"] { max-width: none; }
-.bos-content[data-section="settings"] { max-width: 1440px; }
 
 .bos-page-head {
   display: flex;
@@ -1011,6 +1009,7 @@ button.bos-row:hover, a.bos-row:hover { background: var(--bos-hover); }
 .bos-sheet__foot > .bos-btn { flex: 1; }
 
 .bos-sheet[data-kind="dialog"] { inset: 0; margin: auto; width: min(440px, calc(100% - 32px)); height: fit-content; }
+.bos-sheet[data-kind="dialog"][data-size="wide"] { width: min(1120px, calc(100% - 32px)); }
 .bos-sheet[data-kind="dialog"] .bos-sheet__panel { border-radius: var(--bos-radius-sheet); border-bottom: 1px solid var(--bos-card-border); }
 .bos-sheet[data-kind="dialog"] .bos-sheet__grab { display: none; }
 .bos-sheet[data-kind="dialog"][open] { animation: bos-fade var(--motion-fast) ease; }
@@ -1272,6 +1271,7 @@ button.bos-row:hover, a.bos-row:hover { background: var(--bos-hover); }
 .bos-settings > * { min-width: 0; }
 @container main (min-width: 680px) { .bos-settings { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; } }
 @container main (min-width: 1200px) { .bos-settings { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; } }
+@container main (min-width: 1800px) { .bos-settings { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .bos-facts { border: 1px solid var(--bos-card-border); border-radius: var(--bos-radius-card); overflow: hidden; align-self: start; }
 .bos-fact { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; border-top: 1px solid var(--bos-card-border); }
 .bos-fact:first-child { border-top: 0; }
@@ -1286,6 +1286,27 @@ button.bos-row:hover, a.bos-row:hover { background: var(--bos-hover); }
   .bos-check { flex-direction: row; align-items: flex-start; }
   .bos-check__actions { flex-direction: column; align-items: stretch; flex-shrink: 0; }
 }
+.bos-checklist-groups { display: flex; flex-direction: column; gap: 24px; }
+.bos-checklist-top { display: grid; gap: 24px; align-items: start; }
+.bos-checklist-top > * { min-width: 0; }
+/* On a wide screen the groups flow into columns, each group kept whole. */
+@container main (min-width: 1100px) {
+  .bos-checklist-groups { display: block; columns: 2; column-gap: 24px; }
+  .bos-checklist-groups > * { break-inside: avoid; margin-bottom: 24px; }
+}
+@container main (min-width: 1300px) { .bos-checklist-top { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container main (min-width: 1900px) { .bos-checklist-groups { columns: 3; } }
+.bos-check__title { text-align: left; cursor: pointer; }
+.bos-check__title:hover { text-decoration: underline; text-underline-offset: 2px; }
+/* The guide popup: what is on file, then the guide, whose sections flow into two columns in the wide dialog. */
+.bos-guide { display: flex; flex-direction: column; gap: 20px; }
+.bos-guide__state { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding-bottom: 16px; border-bottom: 1px solid var(--bos-card-border); }
+.bos-guide__text section { break-inside: avoid; margin-bottom: 20px; }
+.bos-guide__text .bos-md > :first-child { margin-top: 0; }
+.bos-guide__text .bos-md { overflow-wrap: anywhere; }
+@media (min-width: 900px) {
+  .bos-guide__text { columns: 2; column-gap: 40px; }
+}
 
 .bos-task { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--color-border); }
 .bos-task:last-child { border-bottom: 0; }
@@ -1295,6 +1316,12 @@ button.bos-row:hover, a.bos-row:hover { background: var(--bos-hover); }
 .bos-task__check:hover { background: var(--bos-hover); color: var(--bos-ok); }
 .bos-task__check[aria-pressed="true"] { color: var(--bos-ok); }
 .bos-task-add { display: grid; gap: 8px; }
+.bos-tasks { display: grid; gap: 24px; align-items: start; }
+.bos-tasks > * { min-width: 0; grid-column: 1 / -1; }
+@container main (min-width: 1300px) {
+  .bos-tasks { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .bos-tasks > .bos-tasks__list { grid-column: auto; }
+}
 @media (min-width: 900px) { .bos-task-add { grid-template-columns: minmax(0, 1fr) auto auto auto auto; align-items: center; } }
 
 /* ---------- Confirmation dialog ---------- */
@@ -1369,8 +1396,10 @@ button.bos-row:hover, a.bos-row:hover { background: var(--bos-hover); }
 
 /* ---------- Files ---------- */
 
-.bos-company-card .bos-company-body { padding: 0 16px 16px; }
-.bos-company-group + .bos-company-group { margin-top: 14px; }
+.bos-company-card .bos-company-body { padding: 16px; }
+@media (min-width: 768px) { .bos-company-card .bos-company-body { padding: 20px; } }
+.bos-company-group + .bos-company-group { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--bos-card-border); }
+.bos-company-group > .bos-label { margin-bottom: 8px; }
 .bos-company-list { border: 1px solid var(--bos-card-border); border-radius: var(--bos-radius-card); overflow: hidden; }
 .bos-company-row {
   display: flex;
@@ -1411,6 +1440,45 @@ button.bos-row:hover, a.bos-row:hover { background: var(--bos-hover); }
   .bos-company-body { columns: 2; column-gap: 16px; }
   .bos-company-body > p { column-span: all; }
   .bos-company-group { break-inside: avoid; }
+  /* Every group carries the rule and its own spacing, so the top of the second column lines up with the first. */
+  .bos-company-card .bos-company-body { padding-bottom: 0; }
+  .bos-company-group,
+  .bos-company-group + .bos-company-group { margin-top: 0; padding: 16px 0; border-top: 1px solid var(--bos-card-border); }
+}
+/* The file popup: preview beside the details, stacked on phones. Media queries, since /tg has no main container. */
+.bos-file-view { display: grid; gap: 20px; }
+.bos-file-view__side { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.bos-file-view__danger { padding-top: 16px; border-top: 1px solid var(--color-border); }
+.bos-file-preview {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  height: min(50dvh, 420px);
+  border: 1px solid var(--bos-card-border);
+  border-radius: var(--bos-radius-card);
+  background: var(--bos-sunk);
+  overflow: hidden;
+}
+.bos-file-preview[data-empty] { height: auto; }
+.bos-file-preview img { width: 100%; height: 100%; object-fit: contain; }
+.bos-file-preview iframe { width: 100%; height: 100%; border: 0; }
+.bos-file-preview pre {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 12px 14px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--font-jetbrains), var(--font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  color: var(--color-text);
+}
+@media (min-width: 900px) {
+  .bos-file-view { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+  .bos-file-preview,
+  .bos-file-preview[data-empty] { position: sticky; top: 0; height: min(70dvh, 720px); }
 }
 /* Wide screens move company info into a rail beside the table. */
 @container main (min-width: 1500px) {
@@ -1790,3 +1858,52 @@ button.bos-notes-start__card:hover { background: var(--bos-hover); border-color:
   .bos-bank-search { grid-column: 1 / -1; }
   .bos-bank-rule-form { grid-template-columns: 1fr; }
 }
+
+/* ---------- Wide column ---------- */
+
+/* What each section does with a main column wider than the old 1200px page.
+   Kept last so these win over the base rules above; `/tg` has no `main` container, so none of it applies there. */
+
+/* The checklist groups each carry a bottom margin; this takes back the last one. A lone top card spans the row. */
+@container main (min-width: 1100px) { .bos-checklist-groups { margin-bottom: -24px; } }
+
+@container main (min-width: 1300px) {
+  .bos-checklist-top > :only-child { grid-column: 1 / -1; }
+
+  /* Four figures fill the row at 1300px; wider still, tiles stay tile-sized instead of stretching. */
+  .bos-kpis { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+
+  /* Inputs keep a readable width and their controls stay next to them. */
+  .bos-task-add { grid-template-columns: minmax(0, 640px) auto auto auto auto; justify-content: start; }
+  .bos-bank-filters { grid-template-columns: minmax(0, 480px) auto auto; justify-content: start; }
+
+  /* Label-and-figure lists and logs: capped, so the figure stays near its label. */
+  .bos-bank-rules { max-width: 960px; }
+  .bos-flow-cat { max-width: 560px; }
+  .bos-feed, .bos-cal-agenda { max-width: 1100px; }
+
+  /* Cash: movements beside unmatched settlements. */
+  .bos-cash { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .bos-cash > * { min-width: 0; grid-column: 1 / -1; }
+  .bos-cash > :nth-last-child(-n + 2) { grid-column: auto; }
+
+  /* Statements: profit and loss on the left, allocation and the legacy snapshot beside it. */
+  .bos-statements { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
+  .bos-statements > * { min-width: 0; grid-column: 1 / -1; }
+  .bos-statements > .bos-section { grid-column: 1; }
+  .bos-statements > .bos-section ~ .bos-statements__side { grid-column: 2; }
+
+  /* Audience: daily charts in pairs; an odd last one takes the whole row. */
+  .bos-audience { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .bos-audience > * { min-width: 0; grid-column: 1 / -1; }
+  .bos-audience > .bos-audience__chart { grid-column: auto; }
+  .bos-audience > .bos-audience__chart:nth-child(odd of .bos-audience__chart):nth-last-child(1 of .bos-audience__chart) { grid-column: 1 / -1; }
+}
+
+/* A project page: link groups two across, servers on a full row. */
+@container main (min-width: 1500px) {
+  .bos-hub { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bos-hub > .bos-card__head, .bos-hub > .bos-hub-group:has(> [data-wide]) { grid-column: 1 / -1; }
+}
+
+@container main (min-width: 1800px) { .bos-kpis { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); } }

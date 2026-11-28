@@ -62,6 +62,28 @@ Setup (owner):
 
 Unverified until the first sandbox connect: the auth flow (consent page `app-confirm`, `/auth/token`, client-assertion claims `iss` = redirect host, `aud` = `https://revolut.com`) follows Revolut's developer guide, which could not be fetched for this change. `/accounts` and `/transactions` follow Revolut's published OpenAPI spec. A refused refresh shows "Reconnect needed" on the Bank tab.
 
+## Google Drive (direct, import into Files)
+
+Shown on **Files › Connectors**. Read-only: the consent asks for scope `https://www.googleapis.com/auth/drive.readonly` only, so nothing in Business OS can change or delete anything in Drive. The owner connects their Google account once; an owner or admin then browses My Drive and picks files, and each one is copied into Simnetiq storage as a normal Files row in the folder that is open in Files. There is no sync: a file changed in Drive later is not re-imported.
+
+What is imported: the types Files already accepts (PDF, images, text, Markdown, CSV, Excel, Word), up to 50 MB each and within the 10 GiB quota. Google Docs and Slides are exported to PDF and Sheets to Excel; Google's export endpoint refuses files above about 10 MB, which shows as a per-file error. Other Google-native types (Forms, Drawings, shortcuts and so on) are listed but cannot be picked. The bytes pass through the server, where size, checksum and type are checked exactly as for an upload. A file already in Files, by Drive id or by identical bytes, is reported as "Already in Files" and not stored twice.
+
+Storage: the refresh token is sealed with `BUSINESS_OS_TOKEN_KEY` and kept in `provider_tokens` (provider `google_drive`), like the bank's. An imported document remembers its origin in `documents.import_source` and `documents.import_ref` (the Drive file id). Migration `20261128180000_google_drive.sql`.
+
+Setup (owner):
+
+1. Open Google Cloud Console signed in with the owner's Google account and create a project.
+2. APIs & Services › Library: enable the **Google Drive API**.
+3. OAuth consent screen: user type **External**. Add the scope `https://www.googleapis.com/auth/drive.readonly`. Add the owner's Google account as a test user.
+4. Credentials › Create credentials › OAuth client ID, type **Web application**. Authorised redirect URIs: `https://simnetiq.com/api/business-os/providers/google/callback` (production) and `http://localhost:3000/api/business-os/providers/google/callback` (local). Copy the client ID and client secret.
+5. Set in `.env.production` on the apps VM: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. `BUSINESS_OS_TOKEN_KEY` must already be set (see Revolut step 3). `GOOGLE_REDIRECT_URI` is optional and defaults to the production URI above; set it to the localhost URI in `.env.local`. Restart the app.
+6. Apply `20261128180000_google_drive.sql` to the Business OS Supabase project.
+7. Open Files › Connectors as the owner in a browser, click **Connect Google Drive**, confirm the step-up and approve in Google. The Telegram mini-app cannot start the connection, because Google blocks sign-in inside embedded webviews; browsing and importing work there once connected.
+
+Caveat: while the consent screen is in **Testing** status, Google expires refresh tokens after 7 days, and the panel then shows "Reconnect needed". Either reconnect weekly or publish the app. A published but unverified app with this restricted scope shows a warning screen to the owner on consent; that is acceptable for a single-user internal tool.
+
+Unverified until the first real connect: the consent, token and Drive calls follow Google's published OAuth web-server flow and Drive API v3, and are covered by tests with a fake fetcher, but have not been run against Google.
+
 ## Analytics and business imports
 
 Doppler: assess GA and Vercel account access plus existing analytics jobs; reuse invoice attribution. SMS/studio: Vercel source exists, export capability/history not checked. Keep separate sites for corporate studio and products; studio traffic does not become a third revenue project. Start tracking dates/consent exclusions in coverage registry. Scheduled aggregates must retain original timezone and metric definition.

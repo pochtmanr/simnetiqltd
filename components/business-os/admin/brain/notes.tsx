@@ -24,6 +24,7 @@ function rememberNote(id: string | null) {
   const url = new URL(window.location.href);
   if (id) url.searchParams.set("note", id);
   else url.searchParams.delete("note");
+  url.searchParams.delete("noteTitle");
   window.history.replaceState(window.history.state, "", url);
 }
 
@@ -46,14 +47,19 @@ export function Notes({ rows, links: initialLinks, error, canWrite }: { rows: No
     setNotes(rows);
     setLinks(initialLinks);
   }
+  const byKey = useMemo(() => new Map(notes.map((note) => [note.key, note])), [notes]);
   useEffect(() => {
-    const id = noteParam();
+    // `?noteTitle=` is how other pages link to a note they only know by title.
+    const title = new URLSearchParams(window.location.search).get("noteTitle");
+    const id = noteParam() ?? (title ? byKey.get(noteKey(title))?.id : null);
+    if (!id) return;
     // Read after hydration: the server render has no URL search params.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (id) setSelected(id);
+    setSelected(id);
+    if (title) rememberNote(id);
+    // Only on load: later changes to the notes must not reopen the linked note.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const byKey = useMemo(() => new Map(notes.map((note) => [note.key, note])), [notes]);
   const graphInput = useMemo<GraphInput>(() => ({ notes, links }), [notes, links]);
 
   const select = useCallback((id: string | null) => {

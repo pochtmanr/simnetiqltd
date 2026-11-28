@@ -19,7 +19,7 @@ export function Statements({ query, data }: { query: WorkspaceQuery; data: Works
   const primary = primaryReport(data);
   const report = primary.report;
   return (
-    <div className="flex flex-col gap-8">
+    <div className="bos-statements flex flex-col gap-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="bos-caption">
           {periodLabel(query)} · counted when {BASIS_LABELS[query.basis]?.label.toLowerCase() ?? query.basis} · coverage {report?.coverage ?? "unavailable"} · UK time
@@ -42,8 +42,10 @@ export function Statements({ query, data }: { query: WorkspaceQuery; data: Works
       ) : (
         report.buckets.map((bucket) => <BucketStatement key={`${bucket.from}-${bucket.to}`} bucket={bucket} query={query} />)
       )}
-      {report?.buckets[0] ? <Allocation bucket={report.buckets[0]} /> : null}
-      <Legacy legacy={report?.buckets[0]?.legacy ?? null} />
+      <div className="bos-statements__side flex flex-col gap-8">
+        {report?.buckets[0] ? <Allocation bucket={report.buckets[0]} /> : null}
+        <Legacy legacy={report?.buckets[0]?.legacy ?? null} />
+      </div>
     </div>
   );
 }
@@ -159,7 +161,7 @@ export function CashAndPayouts({ query, data }: { query: WorkspaceQuery; data: W
   const movements = buckets.flatMap((bucket) => bucket.cash.movements);
   const residuals = buckets.flatMap((bucket) => bucket.cash.residuals);
   return (
-    <div className="flex flex-col gap-8">
+    <div className="bos-cash flex flex-col gap-8">
       {primary.error ? <Notice tone="bad">Report {humanize(primary.error).toLowerCase()}.</Notice> : null}
       <Section title="Balances" description="Point-in-time snapshots. Balances are not additive across days or accounts.">
         {balances.length === 0 ? (

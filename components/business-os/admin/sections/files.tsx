@@ -2,12 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { CompanyInfoCard, ConnectorsStub } from "@/components/business-os/admin/sections/company-card";
+import { CompanyInfoCard } from "@/components/business-os/admin/sections/company-card";
+import { DrivePanel } from "@/components/business-os/admin/sections/drive";
 import { UPLOAD_ERRORS, explainUpload, uploadDocument } from "@/components/business-os/admin/upload";
 import { businessGet, businessPost } from "@/components/business-os/business-post";
 import { DataTable, type TableColumn } from "@/components/business-os/ui/data-table";
 import { DocumentIcon, FolderIcon, ImageIcon, PlusIcon, SearchIcon, TrashIcon, UploadIcon } from "@/components/business-os/ui/icons";
-import { Sheet, useToast } from "@/components/business-os/ui/overlay";
+import { Sheet, useIsMobile, useToast } from "@/components/business-os/ui/overlay";
 import { Button, Card, CardHead, EmptyState, Field, Input, KeyValues, Notice, Select, StatusPill } from "@/components/business-os/ui/primitives";
 import { ACCEPTED_EXTENSIONS, formatBytes, kindOf, normalizeFolder, parseTags } from "@/lib/business-os/files/kinds";
 import { formatQuotaBytes, STORAGE_QUOTA_BYTES, type StorageUsage } from "@/lib/business-os/files/quota";
@@ -101,7 +102,10 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
 
   // The folder lives in the URL so other screens can link straight into one.
   useEffect(() => {
-    const wanted = normalizeFolder(new URLSearchParams(window.location.search).get("folder") ?? "");
+    const params = new URLSearchParams(window.location.search);
+    // Google sends the owner back here with the outcome, which the Drive panel shows.
+    if (params.has("drive")) setPanel("connectors");
+    const wanted = normalizeFolder(params.get("folder") ?? "");
     if (!wanted) return;
     setFolderState(wanted);
     // An empty folder has no files to build the tree from, so keep it listed.
@@ -309,7 +313,7 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
             <Button type="button" variant="ghost" className="bos-files__alt self-start" onClick={() => setPanel("files")}>
               Back to files
             </Button>
-            <ConnectorsStub />
+            <DrivePanel folder={folder} canWrite={canWrite} onImported={() => router.refresh()} />
           </div>
         ) : (
           <div
@@ -331,7 +335,7 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
                 <span className="pointer-events-none absolute inset-y-0 start-3 flex items-center text-[var(--color-text-dim)]">
                   <SearchIcon size={16} />
                 </span>
-                <Input type="search" aria-label="Search files" placeholder="Search names, folders, vendors and text" value={query} onChange={(event) => setQuery(event.target.value)} className="ps-9" />
+                <Input type="search" aria-label="Search files" placeholder="Search names, folders, vendors and text" value={query} onChange={(event) => setQuery(event.target.value)} className="!ps-9" />
               </div>
               <Button type="button" variant="ghost" className="bos-files__alt" onClick={() => setPanel("connectors")}>
                 Connectors
@@ -510,6 +514,79 @@ function NewFolderSheet({ open, parent, onClose, onCreate }: { open: boolean; pa
   );
 }
 
+type Preview = { status: "loading" } | { status: "ready"; url: string; text?: string } | { status: "none"; reason?: string };
+
+const PREVIEW_TEXT_BYTES = 200 * 1024;
+const PREVIEW_FAILED = "The preview could not be loaded.";
+
+/** The start of a text file, without downloading the rest of a large one. */
+async function readStart(url: string): Promise<string | null> {
+  const response = await fetch(url);
+  if (!response.ok || !response.body) return null;
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  let size = 0;
+  while (size < PREVIEW_TEXT_BYTES) {
+    const { done, value } = await reader.read();
+    if (done) return text;
+    size += value.byteLength;
+    text += decoder.decode(value, { stream: true });
+  }
+  void reader.cancel();
+  return `${text}\n…`;
+}
+
+/** Inline preview of a stored file. Mounted once per opened file, so the one-minute link is requested once. */
+function FilePreview({ row, mobile, fallbackAction }: { row: DocumentRow; mobile: boolean; fallbackAction: ReactNode }) {
+  const kind = kindOf(row.mimeType);
+  // Phone webviews cannot render a PDF inline.
+  const previewable = row.origin === "central" && row.uploadStatus === "stored" && (kind === "image" || kind === "text" || (kind === "pdf" && !mobile));
+  const [preview, setPreview] = useState<Preview>(previewable ? { status: "loading" } : { status: "none" });
+  const requested = useRef(false);
+
+  useEffect(() => {
+    if (!previewable || requested.current) return;
+    requested.current = true;
+    void (async () => {
+      try {
+        const response = await businessPost("/api/business-os/documents/file", { documentId: row.id, preview: true });
+        const url = typeof response.payload.url === "string" ? response.payload.url : null;
+        if (!response.ok || !url) {
+          setPreview({ status: "none", reason: explainUpload(response.payload) });
+          return;
+        }
+        if (kind !== "text") {
+          setPreview({ status: "ready", url });
+          return;
+        }
+        const text = await readStart(url);
+        setPreview(text === null ? { status: "none", reason: PREVIEW_FAILED } : { status: "ready", url, text });
+      } catch {
+        setPreview({ status: "none", reason: PREVIEW_FAILED });
+      }
+    })();
+  }, [previewable, kind, row.id]);
+
+  const shown: Preview = previewable ? preview : { status: "none" };
+  return (
+    <div className="bos-file-preview" data-empty={shown.status === "none" ? "" : undefined}>
+      {shown.status === "loading" ? (
+        <span className="bos-caption">Loading preview…</span>
+      ) : shown.status === "none" ? (
+        <EmptyState icon={<FileGlyph mime={row.mimeType} />} title={shown.reason ?? "No preview for this file type"} action={fallbackAction} />
+      ) : shown.text !== undefined ? (
+        <pre>{shown.text}</pre>
+      ) : kind === "image" ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a one-minute signed link, not an optimizable asset
+        <img src={shown.url} alt={row.title} onError={() => setPreview({ status: "none", reason: PREVIEW_FAILED })} />
+      ) : (
+        <iframe src={shown.url} title={row.title} />
+      )}
+    </div>
+  );
+}
+
 function FileSheet({
   row,
   folders,
@@ -526,6 +603,7 @@ function FileSheet({
   onChanged: () => void;
 }) {
   const toast = useToast();
+  const mobile = useIsMobile();
   const [pending, setPending] = useState<"save" | "delete" | "open" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -612,109 +690,117 @@ function FileSheet({
 
   let body: ReactNode = null;
   if (row) {
+    const openButton = stored ? (
+      <Button onClick={() => open(true)} disabled={pending !== null}>
+        Open
+      </Button>
+    ) : null;
     body = (
-      <div className="flex flex-col gap-5">
-        {error ? <Notice tone="bad">{error}</Notice> : null}
-        {row.origin === "source" ? <Notice>This file belongs to a project and is read-only here.</Notice> : null}
-        {!stored && row.origin === "central" ? <Notice tone="warn">This upload never finished. Delete it and upload the file again.</Notice> : null}
-        {stored ? (
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={() => open(true)} disabled={pending !== null}>
-              Open
-            </Button>
-            <Button onClick={() => open(false)} disabled={pending !== null}>
-              Download
-            </Button>
-            {editable ? (
-              <Button variant="ghost" onClick={() => void makeNote()} disabled={pending !== null}>
-                Make note
+      <div className="bos-file-view">
+        <FilePreview key={row.id} row={row} mobile={mobile} fallbackAction={openButton} />
+        <div className="bos-file-view__side">
+          {error ? <Notice tone="bad">{error}</Notice> : null}
+          {row.origin === "source" ? <Notice>This file belongs to a project and is read-only here.</Notice> : null}
+          {!stored && row.origin === "central" ? <Notice tone="warn">This upload never finished. Delete it and upload the file again.</Notice> : null}
+          {stored ? (
+            <div className="flex flex-wrap gap-2">
+              {openButton}
+              <Button onClick={() => open(false)} disabled={pending !== null}>
+                Download
               </Button>
-            ) : null}
-          </div>
-        ) : null}
-        {row.summary ? <p className="bos-body">{row.summary}</p> : null}
-        <KeyValues
-          rows={[
-            ["Type", humanize(kindOf(row.mimeType) ?? "file")],
-            ["Size", formatBytes(row.byteSize)],
-            ["Added", formatDate(row.createdAt)],
-          ]}
-        />
-        {editable ? (
-          <form className="bos-form" onSubmit={save}>
-            <Field label="Name" htmlFor="file-title">
-              <Input id="file-title" name="title" defaultValue={row.title} required maxLength={160} />
-            </Field>
-            <Field label="Folder" htmlFor="file-folder" hint="Type a path such as Finance/2026 to move the file.">
-              <Input id="file-folder" name="folder" defaultValue={row.folder} list="file-folders" maxLength={200} />
-              <datalist id="file-folders">
-                {folders.map((item) => (
-                  <option key={item} value={item} />
-                ))}
-              </datalist>
-            </Field>
-            <Field label="Tags" htmlFor="file-tags" hint="Comma separated.">
-              <Input id="file-tags" name="tags" defaultValue={row.tags.join(", ")} />
-            </Field>
-            <div className="bos-form__grid">
-              <Field label="Vendor" htmlFor="file-vendor">
-                <Input id="file-vendor" name="vendor" defaultValue={row.vendor ?? ""} maxLength={200} />
-              </Field>
-              <Field label="Category" htmlFor="file-category">
-                <Input id="file-category" name="category" defaultValue={row.category ?? ""} maxLength={80} />
-              </Field>
-              <Field label="Project" htmlFor="file-project">
-                <Select id="file-project" name="project" defaultValue={row.projectSlug ?? ""}>
-                  <option value="">Company-wide</option>
-                  {projects.map((project) => (
-                    <option key={project.slug} value={project.slug}>
-                      {project.name}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label="Document date" htmlFor="file-date">
-                <Input id="file-date" name="documentOn" type="date" defaultValue={row.documentOn ?? ""} />
-              </Field>
+              {editable ? (
+                <Button variant="ghost" onClick={() => void makeNote()} disabled={pending !== null}>
+                  Make note
+                </Button>
+              ) : null}
             </div>
-            <Button type="submit" variant="primary" disabled={pending !== null}>
-              {pending === "save" ? "Saving…" : "Save"}
-            </Button>
-          </form>
-        ) : (
+          ) : null}
+          {row.summary ? <p className="bos-body">{row.summary}</p> : null}
           <KeyValues
             rows={[
-              ["Folder", row.folder || "Top level"],
-              ["Tags", row.tags.length ? row.tags.join(", ") : "—"],
-              ["Vendor", row.vendor ?? "—"],
-              ["Project", row.projectSlug ?? "Company-wide"],
+              ["Type", humanize(kindOf(row.mimeType) ?? "file")],
+              ["Size", formatBytes(row.byteSize)],
+              ["Added", formatDate(row.createdAt)],
             ]}
           />
-        )}
-        {editable ? (
-          confirmDelete ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="bos-caption flex-1">Delete this file permanently?</span>
-              <Button onClick={() => setConfirmDelete(false)} disabled={pending !== null}>
-                Cancel
+          {editable ? (
+            <form className="bos-form" onSubmit={save}>
+              <Field label="Name" htmlFor="file-title">
+                <Input id="file-title" name="title" defaultValue={row.title} required maxLength={160} />
+              </Field>
+              <Field label="Folder" htmlFor="file-folder" hint="Type a path such as Finance/2026 to move the file.">
+                <Input id="file-folder" name="folder" defaultValue={row.folder} list="file-folders" maxLength={200} />
+                <datalist id="file-folders">
+                  {folders.map((item) => (
+                    <option key={item} value={item} />
+                  ))}
+                </datalist>
+              </Field>
+              <Field label="Tags" htmlFor="file-tags" hint="Comma separated.">
+                <Input id="file-tags" name="tags" defaultValue={row.tags.join(", ")} />
+              </Field>
+              <div className="bos-form__grid">
+                <Field label="Vendor" htmlFor="file-vendor">
+                  <Input id="file-vendor" name="vendor" defaultValue={row.vendor ?? ""} maxLength={200} />
+                </Field>
+                <Field label="Category" htmlFor="file-category">
+                  <Input id="file-category" name="category" defaultValue={row.category ?? ""} maxLength={80} />
+                </Field>
+                <Field label="Project" htmlFor="file-project">
+                  <Select id="file-project" name="project" defaultValue={row.projectSlug ?? ""}>
+                    <option value="">Company-wide</option>
+                    {projects.map((project) => (
+                      <option key={project.slug} value={project.slug}>
+                        {project.name}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                <Field label="Document date" htmlFor="file-date">
+                  <Input id="file-date" name="documentOn" type="date" defaultValue={row.documentOn ?? ""} />
+                </Field>
+              </div>
+              <Button type="submit" variant="primary" disabled={pending !== null}>
+                {pending === "save" ? "Saving…" : "Save"}
               </Button>
-              <Button variant="danger" onClick={remove} disabled={pending !== null}>
-                {pending === "delete" ? "Deleting…" : "Delete"}
-              </Button>
-            </div>
+            </form>
           ) : (
-            <Button variant="ghost" onClick={() => setConfirmDelete(true)}>
-              <TrashIcon size={16} />
-              Delete file
-            </Button>
-          )
-        ) : null}
+            <KeyValues
+              rows={[
+                ["Folder", row.folder || "Top level"],
+                ["Tags", row.tags.length ? row.tags.join(", ") : "—"],
+                ["Vendor", row.vendor ?? "—"],
+                ["Project", row.projectSlug ?? "Company-wide"],
+              ]}
+            />
+          )}
+          {editable ? (
+            confirmDelete ? (
+              <div className="bos-file-view__danger flex flex-wrap items-center gap-2">
+                <span className="bos-caption flex-1">Delete this file permanently?</span>
+                <Button onClick={() => setConfirmDelete(false)} disabled={pending !== null}>
+                  Cancel
+                </Button>
+                <Button variant="danger" onClick={remove} disabled={pending !== null}>
+                  {pending === "delete" ? "Deleting…" : "Delete"}
+                </Button>
+              </div>
+            ) : (
+              <div className="bos-file-view__danger">
+                <Button variant="ghost" onClick={() => setConfirmDelete(true)}>
+                  <TrashIcon size={16} />
+                  Delete file
+                </Button>
+              </div>
+            )
+          ) : null}
+        </div>
       </div>
     );
   }
 
   return (
-    <Sheet open={row !== null} onClose={onClose} title={row?.title ?? "File"}>
+    <Sheet open={row !== null} onClose={onClose} title={row?.title ?? "File"} kind={mobile ? "sheet" : "dialog"} size="wide">
       {body}
     </Sheet>
   );

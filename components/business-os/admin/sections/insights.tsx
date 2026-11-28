@@ -112,7 +112,7 @@ export function Audience({ data }: { data: WorkspaceData }) {
   const providers = [...new Set(view.dailyRows.map((row) => `${row.provider}|${row.project}`))];
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="bos-audience flex flex-col gap-8">
       <Notice>
         Distinct users stay with their provider, grain, and timezone. Daily rows are not a period total, and combined distinct users stay unavailable.
       </Notice>
@@ -148,7 +148,7 @@ export function Audience({ data }: { data: WorkspaceData }) {
           return point;
         });
         return (
-          <Card key={key}>
+          <Card key={key} className="bos-audience__chart">
             <CardHead title={`${humanize(provider)} · ${humanize(project)}`} meta="Daily, in the provider's timezone" />
             <div className="p-3 md:p-5">
               <SeriesChart kind="line" unit="count" data={chart} series={metrics.map((metric) => ({ key: metric, label: humanize(metric) }))} />
