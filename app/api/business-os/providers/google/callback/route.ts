@@ -23,10 +23,8 @@ function sameState(cookie: string | undefined, param: string | null): boolean {
  */
 export async function GET(request: NextRequest) {
   const back = (status: string) => {
-    const url = new URL("/admin", request.url);
-    url.searchParams.set("section", "documents");
-    url.searchParams.set("drive", status);
-    const response = NextResponse.redirect(url, 303);
+    // A relative Location: behind the proxy `request.url` is the internal address, not the public host.
+    const response = new NextResponse(null, { status: 303, headers: { Location: `/admin?section=documents&drive=${encodeURIComponent(status)}` } });
     response.cookies.set(GOOGLE_STATE_COOKIE, "", { path: GOOGLE_STATE_PATH, maxAge: 0, secure: isSecureRequest(request), httpOnly: true, sameSite: "lax" });
     return response;
   };
