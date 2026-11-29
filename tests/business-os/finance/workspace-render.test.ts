@@ -109,7 +109,7 @@ async function tgSection(section: WorkspaceQuery["section"], extra: Partial<Work
   );
 }
 
-const PROJECT_SLUGS = ["doppler", "smscode", "physics", "visapassage", "simnetiq"];
+const PROJECT_SLUGS = ["doppler", "smscode", "physics", "visapassage"];
 
 const profile = {
   userId: "u1",
@@ -436,7 +436,7 @@ test("admin keeps the grouped sidebar, the mobile tab bar, and the period filter
 
 test("today lists every product with its status and links each to its own tab", async () => {
   const markup = await html("home");
-  assert.match(markup, /Doppler VPN[\s\S]*SMS Code[\s\S]*Physics\.explained[\s\S]*VisaPassage[\s\S]*Simnetiq[\s\S]*Calendar/);
+  assert.match(markup, /Doppler VPN[\s\S]*SMS Code[\s\S]*Physics\.explained[\s\S]*VisaPassage[\s\S]*Calendar/);
   assert.match(markup, /class="bos-row bos-project-row" href="\/admin\?section=project[^"]*project=doppler"/);
   assert.match(markup, /class="bos-row bos-project-row" href="\/admin\?section=project[^"]*project=smscode"/);
   assert.match(markup, /logos%2Fdoppler\.svg|logos\/doppler\.svg/);

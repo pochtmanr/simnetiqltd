@@ -249,22 +249,4 @@ export const PROJECT_STACKS: ProjectStack[] = [
     ],
     health: ["https://visapassage.com"],
   },
-  {
-    slug: "simnetiq",
-    name: "Simnetiq",
-    tagline: "Company site and this Business OS.",
-    groups: [
-      { title: "Websites", links: [{ label: "simnetiq.com", href: "https://simnetiq.com" }] },
-      {
-        title: "Admin",
-        links: [
-          { label: "Business OS", href: "https://simnetiq.com/admin" },
-          { label: "Google Tag Manager", href: "https://tagmanager.google.com", note: "GTM-K4LGQ7QJ" },
-        ],
-      },
-      { title: "Backend", links: [{ label: "Supabase · db.simnetiq.com", note: "Self-hosted on core-db (gateway 8200); Studio via ssh" }] },
-      { title: "Hosting", links: [{ label: "Azure · doppler-core", href: AZURE_RG, note: "pm2 simnetiq on core-apps :3300" }] },
-    ],
-    health: ["https://simnetiq.com"],
-  },
 ];

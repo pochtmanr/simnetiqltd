@@ -12,6 +12,8 @@ export type CompanyDates = {
   vatStagger: 1 | 2 | 3 | null;
   /** One-off dated duties, such as the director's identity verification. */
   oneOff: { id: string; title: string; due: string; detail: string }[];
+  /** Deadline ids already filed, left out of the upcoming list. */
+  filed: string[];
 };
 
 export type DeadlineMeta =
@@ -139,14 +141,14 @@ export function companyDeadlines(dates: CompanyDates, years = 6): Deadline[] {
   return out.sort((a, b) => a.due.localeCompare(b.due) || a.id.localeCompare(b.id));
 }
 
-/** How long a passed deadline stays listed, since nothing here records that it was filed. */
+/** How long a passed deadline stays listed when it is not in `filed`. */
 export const OVERDUE_WINDOW_DAYS = 60;
 
-/** Deadlines from 60 days back onward, soonest first. */
+/** Unfiled deadlines from 60 days back onward, soonest first. */
 export function upcomingDeadlines(dates: CompanyDates, today: string, limit: number): Deadline[] {
   const from = addDays(today, -OVERDUE_WINDOW_DAYS);
   return companyDeadlines(dates)
-    .filter((item) => item.due >= from)
+    .filter((item) => item.due >= from && !dates.filed.includes(item.id))
     .slice(0, limit);
 }
 

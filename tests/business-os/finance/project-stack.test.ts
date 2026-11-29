@@ -5,7 +5,7 @@ import { PROJECT_STACKS } from "@/lib/business-os/projects/stack";
 test("project stacks use unique slugs and include the seeded projects", () => {
   const slugs = PROJECT_STACKS.map((stack) => stack.slug);
   assert.equal(new Set(slugs).size, slugs.length);
-  assert.deepEqual([...slugs].sort(), ["doppler", "physics", "simnetiq", "smscode", "visapassage"]);
+  assert.deepEqual([...slugs].sort(), ["doppler", "physics", "smscode", "visapassage"]);
 });
 
 test("health URLs are https site roots", () => {

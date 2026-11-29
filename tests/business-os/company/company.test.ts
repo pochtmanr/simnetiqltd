@@ -61,9 +61,17 @@ test("VAT returns appear only once the quarter group is known", () => {
 });
 
 test("upcoming deadlines keep recently passed ones, soonest first", () => {
-  const next = upcomingDeadlines(COMPANY_DATES, "2026-11-28", 3);
+  const unfiled: CompanyDates = { ...COMPANY_DATES, filed: [] };
+  const next = upcomingDeadlines(unfiled, "2026-11-28", 3);
   assert.deepEqual(next.map((item) => item.due), ["2026-11-30", "2026-11-30", "2027-08-17"]);
   assert.equal(daysUntil("2026-11-30", "2026-11-28"), 2);
   assert.equal(daysUntil("2026-11-30", "2026-12-05"), -5);
-  assert.equal(upcomingDeadlines(COMPANY_DATES, "2027-03-01", 1)[0].due, "2027-08-17");
+  assert.equal(upcomingDeadlines(unfiled, "2027-03-01", 1)[0].due, "2027-08-17");
+});
+
+test("filed deadlines drop out of the upcoming list", () => {
+  const next = upcomingDeadlines(COMPANY_DATES, "2026-11-29", 3);
+  assert.equal(next.some((item) => item.id === "director-identity-verification"), false);
+  assert.equal(next.some((item) => item.id === "confirmation-statement-2026-11-16"), false);
+  assert.equal(next[0].due, "2027-08-17");
 });

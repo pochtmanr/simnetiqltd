@@ -41,6 +41,8 @@ export const COMPANY_DATES: CompanyDates = {
       detail: "Verify with GOV.UK One Login. The confirmation statement cannot be filed before this is done.",
     },
   ],
+  // Both done on 29 November 2026 (CS01 submission 120-781600).
+  filed: ["director-identity-verification", "confirmation-statement-2026-11-16"],
 };
 
 export function companyFullAddress(): string {
@@ -104,5 +106,6 @@ export function companyDatesFrom(row: CompanyProfileRow | null | undefined): Com
     yearEnd: row.yearEndMonth && row.yearEndDay ? { month: row.yearEndMonth, day: row.yearEndDay } : COMPANY_DATES.yearEnd,
     vatStagger: row.vatStagger === 1 || row.vatStagger === 2 || row.vatStagger === 3 ? row.vatStagger : COMPANY_DATES.vatStagger,
     oneOff: COMPANY_DATES.oneOff,
+    filed: COMPANY_DATES.filed,
   };
 }
