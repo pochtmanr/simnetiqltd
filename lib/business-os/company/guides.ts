@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { noteKey } from "@/lib/business-os/brain/wikilinks";
 import { CHECKLIST, type ChecklistItem } from "@/lib/business-os/company/checklist";
+import type { BosLocale } from "@/lib/business-os/i18n";
 
 /** One markdown guide per checklist tag: what the document is, the law behind it, how to get it. */
 export const GUIDES_DIR = path.join(process.cwd(), "content", "legal-guides");
@@ -25,6 +26,16 @@ export async function readGuide(tag: string, dir: string = GUIDES_DIR): Promise<
   } catch {
     return null;
   }
+}
+
+/** Translated guides, one file per tag with the same name. A tag with no translation falls back to the English guide. */
+export const GUIDE_TRANSLATION_DIRS: Partial<Record<BosLocale, string>> = {
+  ru: path.join(process.cwd(), "content", "legal-guides-ru"),
+};
+
+export async function readLocalizedGuide(tag: string, locale: BosLocale, dirs = GUIDE_TRANSLATION_DIRS): Promise<Guide | null> {
+  const dir = dirs[locale];
+  return (dir ? await readGuide(tag, dir) : null) ?? readGuide(tag);
 }
 
 export async function allGuides(dir: string = GUIDES_DIR): Promise<Guide[]> {

@@ -247,7 +247,7 @@ export function BankRules({ rules, canWrite }: { rules: BankRule[]; canWrite: bo
           {rules.map((rule) => (
             <li key={rule.id} className="bos-row">
               <span className="bos-row__main">
-                <span className="bos-row__title">“{rule.match}”</span>
+                <span className="bos-row__title">{`“${rule.match}”`}</span>
                 <span className="bos-caption">→ {bankCategoryLabel(rule.category, t)}</span>
               </span>
               {canWrite ? (

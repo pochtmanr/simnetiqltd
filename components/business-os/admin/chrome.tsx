@@ -17,9 +17,9 @@ import {
   MoonIcon,
   PlusIcon,
   ProjectIcon,
-  SettingsIcon,
   SunIcon,
 } from "@/components/business-os/admin/nav-icons";
+import { MonitorIcon } from "@/components/business-os/ui/icons";
 import { MenuLink, Popover, Sheet, useSheetClose } from "@/components/business-os/ui/overlay";
 import { Button } from "@/components/business-os/ui/primitives";
 import { useTheme, type ThemeChoice } from "@/components/theme-provider";
@@ -38,7 +38,7 @@ export function AppSettings() {
     window.location.assign("/login?next=/admin");
   }
   const themes: [ThemeChoice, string, ReactNode][] = [
-    ["system", t("chrome.themeSystem"), <SettingsIcon key="s" size={16} />],
+    ["system", t("chrome.themeSystem"), <MonitorIcon key="s" size={16} />],
     ["light", t("chrome.themeLight"), <SunIcon key="l" size={16} />],
     ["dark", t("chrome.themeDark"), <MoonIcon key="d" size={16} />],
   ];
@@ -46,7 +46,7 @@ export function AppSettings() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
         <p className="bos-label">{t("chrome.theme")}</p>
-        <div className="bos-seg" role="group" aria-label={t("chrome.theme")}>
+        <div className="bos-seg" data-fill="" role="group" aria-label={t("chrome.theme")}>
           {themes.map(([value, label, icon]) => (
             <button key={value} type="button" className="bos-seg__item gap-1.5" aria-pressed={choice === value} onClick={() => setChoice(value)}>
               {icon}
@@ -55,7 +55,7 @@ export function AppSettings() {
           ))}
         </div>
       </div>
-      <BosLocaleSwitcher />
+      <BosLocaleSwitcher variant="fill" />
       <div className="flex justify-start border-t border-[var(--color-border)] pt-4">
         <Button onClick={logout}>
           <LogoutIcon size={16} />

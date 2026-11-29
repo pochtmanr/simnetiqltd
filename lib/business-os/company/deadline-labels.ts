@@ -12,10 +12,19 @@ function longDate(iso: string, locale: BosLocale): string {
   }).format(date);
 }
 
+/** Map one-off deadline ids (stable) to dictionary key suffixes (camelCase). */
+const ONE_OFF_KEYS: Record<string, string> = {
+  "director-identity-verification": "directorIdentity",
+};
+
+function oneOffKey(id: string): string {
+  return ONE_OFF_KEYS[id] ?? id;
+}
+
 export function deadlineTitle(item: Deadline, t: BosTranslate): string {
   switch (item.meta.type) {
     case "one_off":
-      return t(`company.deadlines.titles.${item.meta.key}`);
+      return t(`company.deadlines.titles.${oneOffKey(item.meta.key)}`);
     case "confirmation":
       return t("company.deadlines.titles.confirmationStatement");
     case "accounts":
@@ -34,7 +43,7 @@ export function deadlineTitle(item: Deadline, t: BosTranslate): string {
 export function deadlineDetail(item: Deadline, t: BosTranslate, locale: BosLocale): string {
   switch (item.meta.type) {
     case "one_off":
-      return t(`company.deadlines.details.${item.meta.key}`);
+      return t(`company.deadlines.details.${oneOffKey(item.meta.key)}`);
     case "confirmation":
       return t("company.deadlines.details.confirmationStatement", { date: longDate(item.meta.statement, locale) });
     case "accounts":

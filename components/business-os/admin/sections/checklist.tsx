@@ -206,7 +206,7 @@ export function CompanyChecklistScreen({ checklist, today, canWrite, filesHref }
                     </p>
                     {row.files.length > 0 ? (
                       <p className="bos-caption">
-                        {t("sections.checklist.onFile")} {row.files.map((file) => file.title).join(", ")}
+                        {`${t("sections.checklist.onFile")} ${row.files.map((file) => file.title).join(", ")}`}
                       </p>
                     ) : null}
                   </div>

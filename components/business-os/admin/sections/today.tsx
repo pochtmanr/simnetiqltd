@@ -4,9 +4,10 @@ import { ProjectLiveDot, ProjectLiveList } from "@/components/business-os/admin/
 import { isClosed, TaskMeta } from "@/components/business-os/admin/sections/task-meta";
 import { CompanyStrip } from "@/components/business-os/admin/sections/company-strip";
 import { AttentionCard, HeadlineKpis, SourceFreshness } from "@/components/business-os/admin/sections/overview";
+import { KpiCard } from "@/components/business-os/admin/parts";
 import { loadBosI18n } from "@/lib/business-os/dictionaries";
 import { bosT, type BosTranslate } from "@/lib/business-os/t";
-import { ChevronRightIcon, ExternalIcon, ServerIcon, TimelineIcon } from "@/components/business-os/ui/icons";
+import { AudienceIcon, ChevronRightIcon, ExternalIcon, ServerIcon, TimelineIcon } from "@/components/business-os/ui/icons";
 import { Card, CardHead, EmptyState, Notice, Section, StatusPill } from "@/components/business-os/ui/primitives";
 import { londonDate } from "@/lib/business-os/finance/london";
 import { brandIcon, PROJECT_STACKS, type ProjectStack, type ServerProvider, type StackGroup, type StackLink } from "@/lib/business-os/projects/stack";
@@ -162,6 +163,7 @@ export async function ProjectPage({ query, data }: { query: WorkspaceQuery; data
       mau={tracked ? mauFor(data, stack.slug) : null}
       overviewHref={workspaceHref(BASE, query, { section: "overview", project: stack.slug, metric: null })}
       sourcesHref={workspaceHref(BASE, query, { section: "integrations", project: null, metric: null })}
+      trafficHref={workspaceHref(BASE, query, { section: "traffic", project: stack.slug, metric: null })}
       t={t}
     />
   );
@@ -174,6 +176,7 @@ function ProjectHub({
   mau,
   overviewHref,
   sourcesHref,
+  trafficHref,
   t,
 }: {
   stack: ProjectStack;
@@ -182,6 +185,7 @@ function ProjectHub({
   mau: number | null;
   overviewHref: string;
   sourcesHref: string;
+  trafficHref: string;
   t: BosTranslate;
 }) {
   // Infrastructure on the left; money, sites and consoles on the right, money first.
@@ -216,7 +220,6 @@ function ProjectHub({
               <a href={sourcesHref} title={t("sections.today.openSources")}>
                 <StatusPill tone={source.tone} label={source.label} t={t} />
               </a>
-              <Mau value={mau} t={t} />
             </div>
           </div>
         ) : null}
@@ -227,6 +230,17 @@ function ProjectHub({
           </div>
         ) : null}
       </Card>
+      {source ? (
+        <div className="bos-kpis">
+          <KpiCard
+            label={t("sections.overview.kpiUsers")}
+            icon={<AudienceIcon />}
+            value={mau === null ? "—" : groupDigits(String(mau))}
+            href={trafficHref}
+            caption={mau === null ? t("sections.overview.noAnalytics") : t("sections.today.mauTitle")}
+          />
+        </div>
+      ) : null}
       <div className="bos-hub-cols">
         <div className="bos-hub-col">
           {stack.servers ? (
@@ -388,14 +402,13 @@ function UpNext({ upcoming, href, t }: { upcoming: WorkspaceData["upcoming"]; hr
 
 function UpNextRow({ row, overdue = false, today = false, t }: { row: UpcomingRow; overdue?: boolean; today?: boolean; t: BosTranslate }) {
   const kindKey = KIND_KEYS[row.kind];
+  const kind = kindKey ? t(kindKey) : row.kind;
+  const meta = `${kind}${row.projectSlug ? ` · ${row.projectSlug}` : ""} · ${formatDate(`${row.occursOn}T12:00:00Z`)}`;
   return (
     <li className="bos-row">
       <span className="bos-row__main">
         <span className="bos-row__title">{row.title}</span>
-        <span className="bos-caption">
-          {kindKey ? t(kindKey) : row.kind}
-          {row.projectSlug ? ` · ${row.projectSlug}` : ""} · {formatDate(`${row.occursOn}T12:00:00Z`)}
-        </span>
+        <span className="bos-caption">{meta}</span>
       </span>
       {overdue ? <StatusPill tone="bad" label={t("sections.today.overdue")} t={t} /> : today ? <StatusPill tone="warn" label={t("sections.today.dueToday")} t={t} /> : null}
     </li>

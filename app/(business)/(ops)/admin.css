@@ -1950,3 +1950,27 @@ button.bos-notes-start__card:hover { background: var(--bos-hover); border-color:
 }
 
 @container main (min-width: 1800px) { .bos-kpis { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); } }
+
+/* ---------- Account page and settings controls ---------- */
+
+/* A segmented control whose buttons share its full width, so the track never runs past short buttons. */
+.bos-seg[data-fill] { display: flex; width: 100%; }
+.bos-seg[data-fill] > .bos-seg__item { flex: 1 1 0; justify-content: center; min-width: 0; }
+
+/* Menu tiles keep their caption on one line in every language. */
+.bos-side-account__themes[data-count="2"] { grid-template-columns: repeat(2, 1fr); }
+.bos-side-account__theme { min-width: 0; }
+.bos-side-account__tile-text { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bos-side-account__code { font-size: 0.75rem; font-weight: 600; line-height: 16px; letter-spacing: 0.04em; }
+
+.bos-profile { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; padding: 16px; }
+.bos-avatar--lg { width: 52px; height: 52px; font-size: 1.25rem; }
+.bos-profile__who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bos-profile__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.125rem; font-weight: 600; color: var(--color-text); }
+
+.bos-setting-list { display: flex; flex-direction: column; }
+.bos-setting-row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 16px; border-top: 1px solid var(--color-border); }
+.bos-setting-row:first-child { border-top: 0; }
+.bos-setting-row__icon { display: inline-grid; place-items: center; flex-shrink: 0; width: 30px; height: 30px; border-radius: 8px; background: var(--bos-hover); color: var(--bos-link); }
+.bos-setting-row__label { flex: 1; min-width: 0; font-size: 0.875rem; color: var(--color-text-dim); }
+.bos-setting-row__value { min-width: 0; text-align: right; font-size: 0.875rem; color: var(--color-text); }

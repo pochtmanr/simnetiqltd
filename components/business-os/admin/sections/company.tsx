@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { AppSettings } from "@/components/business-os/admin/chrome";
 import { IdentityActions } from "@/components/business-os/identity-actions";
-import { AppIcon, ProjectIcon, RegistryIcon, SparkIcon } from "@/components/business-os/ui/icons";
-import { Card, CardHead, EmptyState, KeyValues, Section, StatusPill } from "@/components/business-os/ui/primitives";
+import { AppIcon, LockIcon, ProjectIcon, RegistryIcon, ServerIcon, SparkIcon, UserIcon } from "@/components/business-os/ui/icons";
+import { Card, CardHead, EmptyState, Section, StatusPill } from "@/components/business-os/ui/primitives";
 import type { IdentityProfile } from "@/lib/business-os/auth/authorize";
 import { loadBosI18n } from "@/lib/business-os/dictionaries";
 import { bosT, type BosTranslate } from "@/lib/business-os/t";
@@ -95,37 +95,56 @@ export async function Settings({
   const { dictionary } = await loadBosI18n();
   const t: BosTranslate = (path, vars) => bosT(dictionary, path, vars);
 
+  const name = humanize(profile.organizationSlug) || t("sections.settings.account");
+  const rows: [ReactNode, string, ReactNode][] = [
+    [<UserIcon key="i" size={16} />, t("sections.settings.role"), humanize(profile.role)],
+    [
+      <LockIcon key="i" size={16} />,
+      t("sections.settings.signInStrength"),
+      profile.assurance === "aal2" ? (
+        <StatusPill status="verified" label={profile.stepUpUntil ? t("sections.settings.pillTelegramConfirmed") : t("sections.settings.pillTwoFactor")} t={t} />
+      ) : (
+        <StatusPill status="unverified" label={t("sections.settings.pillPasswordOnly")} t={t} />
+      ),
+    ],
+    [
+      <AppIcon key="i" size={16} />,
+      t("sections.settings.telegram"),
+      profile.telegramLinked ? (
+        <StatusPill status="ok" label={t("sections.settings.pillLinked")} t={t} />
+      ) : (
+        <StatusPill status="unconfigured" label={t("sections.settings.pillNotLinked")} t={t} />
+      ),
+    ],
+    [<ServerIcon key="i" size={16} />, t("sections.settings.sessionBroker"), brokerEnabled ? t("sections.settings.brokerEnabled") : t("sections.settings.brokerOff")],
+  ];
+
   return (
     <div className="bos-settings">
+      <Card className="bos-profile">
+        <span className="bos-avatar bos-avatar--lg" aria-hidden>
+          {name.charAt(0).toUpperCase()}
+        </span>
+        <span className="bos-profile__who">
+          <span className="bos-profile__name">{name}</span>
+          <span className="bos-caption">
+            {humanize(profile.role)} · {t("chrome.brand")}
+          </span>
+        </span>
+      </Card>
       <Section title={t("sections.settings.account")}>
-        <Card pad>
-          <KeyValues
-            rows={[
-              [t("sections.settings.role"), humanize(profile.role)],
-              [
-                t("sections.settings.signInStrength"),
-                profile.assurance === "aal2" ? (
-                  <StatusPill
-                    key="a"
-                    status="verified"
-                    label={profile.stepUpUntil ? t("sections.settings.pillTelegramConfirmed") : t("sections.settings.pillTwoFactor")}
-                    t={t}
-                  />
-                ) : (
-                  <StatusPill key="a" status="unverified" label={t("sections.settings.pillPasswordOnly")} t={t} />
-                ),
-              ],
-              [
-                t("sections.settings.telegram"),
-                profile.telegramLinked ? (
-                  <StatusPill key="t" status="ok" label={t("sections.settings.pillLinked")} t={t} />
-                ) : (
-                  <StatusPill key="t" status="unconfigured" label={t("sections.settings.pillNotLinked")} t={t} />
-                ),
-              ],
-              [t("sections.settings.sessionBroker"), brokerEnabled ? t("sections.settings.brokerEnabled") : t("sections.settings.brokerOff")],
-            ]}
-          />
+        <Card>
+          <ul className="bos-setting-list">
+            {rows.map(([icon, label, value]) => (
+              <li key={label} className="bos-setting-row">
+                <span className="bos-setting-row__icon" aria-hidden>
+                  {icon}
+                </span>
+                <span className="bos-setting-row__label">{label}</span>
+                <span className="bos-setting-row__value">{value}</span>
+              </li>
+            ))}
+          </ul>
         </Card>
       </Section>
       <Section title={t("sections.settings.security")}>

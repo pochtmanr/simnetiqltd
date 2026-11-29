@@ -314,11 +314,11 @@ function AccountMenu({
             {themes.map(([value, label, icon]) => (
               <button key={value} type="button" className="bos-side-account__theme" aria-pressed={choice === value} onClick={() => setChoice(value)}>
                 {icon}
-                {label}
+                <span className="bos-side-account__tile-text">{label}</span>
               </button>
             ))}
           </div>
-          <BosLocaleSwitcher className="px-3" />
+          <BosLocaleSwitcher variant="tiles" />
           <div className="bos-menu-sep" />
           <a className="bos-menu-item" href={settingsHref} onClick={() => setOpen(false)}>
             {sectionIcon("settings", 16)}
@@ -326,7 +326,6 @@ function AccountMenu({
           </a>
           <button
             type="button"
-           
             className="bos-menu-item"
             onClick={() => {
               setOpen(false);
@@ -338,7 +337,6 @@ function AccountMenu({
           </button>
           <button
             type="button"
-           
             className="bos-menu-item bos-side-account__collapse"
             onClick={() => {
               setOpen(false);

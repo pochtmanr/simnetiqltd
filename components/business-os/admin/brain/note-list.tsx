@@ -543,8 +543,7 @@ export function NoteList({
         </Card>
       )}
       <p className="bos-caption">
-        {noteCountLabel(notes.length, t)} · {linkCountLabel(links.length, t)}
-        {filtered ? t("sections.notes.showingCount", { n: visible.length }) : ""}
+        {`${noteCountLabel(notes.length, t)} · ${linkCountLabel(links.length, t)}${filtered ? t("sections.notes.showingCount", { n: visible.length }) : ""}`}
       </p>
     </aside>
   );

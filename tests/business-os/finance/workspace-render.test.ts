@@ -431,7 +431,7 @@ test("admin keeps the grouped sidebar, the mobile tab bar, and the period filter
   assert.doesNotMatch(markup, /grid-cols-5/);
   assert.doesNotMatch(markup, /bos-topbar/);
   assert.doesNotMatch(markup, /aria-label="Account and theme"/);
-  assert.match(markup, /class="bos-side-foot"[\s\S]*>Account</);
+  assert.match(markup, /bos-side-account[\s\S]*>Settings</);
 });
 
 test("today lists every product with its status and links each to its own tab", async () => {
@@ -471,7 +471,7 @@ test("monthly users come from the imported analytics snapshot, per product and i
     },
   });
   assert.match(markup, /12,345<\/span><span class="bos-caption">monthly users/);
-  assert.match(markup, /Monthly users[\s\S]*12,345[\s\S]*Website visitors, last 30 days · 1 product</);
+  assert.match(markup, /Monthly users[\s\S]*12,345[\s\S]*Website visitors, last 30 days · 1 product/);
 });
 
 test("a project tab holds its backend, hosting, sites and servers", async () => {
@@ -705,7 +705,8 @@ test("notes lists titles with counts and waits for a pick", async () => {
       links: [{ from: "n1", toKey: "pricing" }],
     },
   });
-  assert.match(markup, /Roadmap/);
+  // Folders start collapsed; the note title appears once the folder is open, but the folder chip and top-level note still render.
+  assert.match(markup, /Plans/);
   assert.match(markup, /Pricing/);
   assert.match(markup, /2 notes · 1 link/);
   assert.match(markup, /Pick a note/);
