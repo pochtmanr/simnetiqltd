@@ -888,6 +888,8 @@ a.bos-kpi:hover { border-color: var(--color-border-strong); }
 
 /* ---------- Project hubs ---------- */
 
+.bos-hub, .bos-hub-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.bos-hub-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 .bos-hub-group { display: flex; flex-direction: column; gap: 6px; padding: 12px 16px; border-top: 1px solid var(--color-border); }
 .bos-hub-links { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 8px; }
 /* Link and server-host cards: one bordered tile each, every line clipped with an ellipsis (full text in the title tooltip). */
@@ -1353,6 +1355,48 @@ button.bos-row:hover, a.bos-row:hover { background: var(--bos-hover); }
 
 @media (prefers-reduced-motion: reduce) {
   .bos *, .bos *::before, .bos-sheet[open] { animation: none !important; transition: none !important; }
+}
+
+/* ---------- Session restore (text only, centred on the screen) ---------- */
+
+.bos-authwait {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+  background: var(--color-bg);
+  /* Held back briefly so a fast restore never flashes it. */
+  animation: bos-authwait-in 360ms ease 140ms both;
+}
+.bos-authwait__brand {
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--color-text-dim);
+}
+.bos-authwait__status {
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--color-text-dim);
+  background: linear-gradient(90deg, var(--color-text-dim) 40%, var(--color-text) 50%, var(--color-text-dim) 60%) 100% 0 / 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: bos-authwait-sweep 1.9s linear infinite;
+}
+@keyframes bos-authwait-in { from { opacity: 0; } }
+@keyframes bos-authwait-sweep { to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .bos-authwait { animation: none; }
+  .bos-authwait__status { animation: none; background: none; -webkit-text-fill-color: currentColor; }
 }
 
 /* ---------- Login (unchanged surface) ---------- */
@@ -1900,10 +1944,9 @@ button.bos-notes-start__card:hover { background: var(--bos-hover); border-color:
   .bos-audience > .bos-audience__chart:nth-child(odd of .bos-audience__chart):nth-last-child(1 of .bos-audience__chart) { grid-column: 1 / -1; }
 }
 
-/* A project page: link groups two across, servers on a full row. */
-@container main (min-width: 1500px) {
-  .bos-hub { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .bos-hub > .bos-card__head, .bos-hub > .bos-hub-group:has(> [data-wide]) { grid-column: 1 / -1; }
+/* A project page: infrastructure cards on the left, money and sites on the right. */
+@container main (min-width: 1000px) {
+  .bos-hub-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @container main (min-width: 1800px) { .bos-kpis { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); } }

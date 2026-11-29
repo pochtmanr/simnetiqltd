@@ -19,6 +19,16 @@ function telegramInitData(): string {
   return telegram?.WebApp?.initData ?? "";
 }
 
+/** Full-screen, text-only wait state shown while a saved session is being restored. */
+function AuthWait({ brand, status }: { brand: string; status: string }) {
+  return (
+    <div className="bos-authwait" role="status">
+      <p className="bos-authwait__brand">{brand}</p>
+      <p className="bos-authwait__status">{status}</p>
+    </div>
+  );
+}
+
 export function LoginForm({ nextPath, telegram = false }: { nextPath: "/admin" | "/tg"; telegram?: boolean }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -152,10 +162,7 @@ export function LoginForm({ nextPath, telegram = false }: { nextPath: "/admin" |
 
   if (telegram && telegramState === "checking") {
     return (
-      <main className="mx-auto flex w-full max-w-sm flex-col gap-3 px-6 py-16">
-        <h1 className="text-2xl font-medium">Business OS</h1>
-        <p className="text-sm text-text-dim">Checking this Telegram account.</p>
-      </main>
+      <AuthWait brand="Business OS" status="Checking this Telegram account." />
     );
   }
 
@@ -221,19 +228,7 @@ export function LoginForm({ nextPath, telegram = false }: { nextPath: "/admin" |
 
   if (resuming) {
     return (
-      <div className="bos admin-login">
-        <div className="admin-login__panel gradient-shell">
-          <div className="shell-inner admin-login__inner">
-            <div className="flex items-center gap-3">
-              <Logo width={28} height={28} />
-              <p className="text-label">Business OS</p>
-            </div>
-            <p className="text-body text-text-dim" role="status">
-              Signing you back in…
-            </p>
-          </div>
-        </div>
-      </div>
+      <AuthWait brand="Business OS" status="Signing you back in…" />
     );
   }
 

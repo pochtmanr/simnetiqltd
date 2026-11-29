@@ -7,7 +7,7 @@ import { AttentionCard, HeadlineKpis, SourceFreshness } from "@/components/busin
 import { ChevronRightIcon, ExternalIcon, ServerIcon, TimelineIcon } from "@/components/business-os/ui/icons";
 import { Card, CardHead, EmptyState, Notice, Section, StatusPill } from "@/components/business-os/ui/primitives";
 import { londonDate } from "@/lib/business-os/finance/london";
-import { brandIcon, PROJECT_STACKS, type ProjectStack, type ServerProvider, type StackLink } from "@/lib/business-os/projects/stack";
+import { brandIcon, PROJECT_STACKS, type ProjectStack, type ServerProvider, type StackGroup, type StackLink } from "@/lib/business-os/projects/stack";
 import { workspaceHref, type WorkspaceQuery } from "@/lib/business-os/workspace/filters";
 import { mauFor, sourceStateFor, type SourceState } from "@/lib/business-os/workspace/derive";
 import { formatDate, groupDigits, periodLabel } from "@/lib/business-os/workspace/format";
@@ -175,66 +175,95 @@ function ProjectHub({
   overviewHref: string;
   sourcesHref: string;
 }) {
+  // Infrastructure on the left; money, sites and consoles on the right, money first.
+  const infra = stack.groups.filter((group) => INFRA_GROUPS.has(group.title));
+  const other = stack.groups.filter((group) => !INFRA_GROUPS.has(group.title));
+  const product = [...other.filter((group) => group.title === FINANCE_GROUP), ...other.filter((group) => group.title !== FINANCE_GROUP)];
+  const serverCount = stack.servers?.reduce((sum, host) => sum + host.servers.length, 0) ?? 0;
   return (
-    <Card className="bos-hub">
-      <CardHead
-        title={
-          <span className="flex items-center gap-2">
-            {hasProjectLogo(stack.slug) ? <ProjectLogo project={stack.slug} alt="" size={22} /> : null}
-            {stack.name}
-            {stack.health ? <ProjectLiveDot urls={stack.health} /> : null}
-          </span>
-        }
-        meta={stack.tagline}
-        actions={
-          source ? (
-            <a className="bos-caption bos-link" href={overviewHref}>
-              Figures
-            </a>
-          ) : null
-        }
-      />
-      {source ? (
-        <div className="bos-hub-group">
-          <p className="bos-label">Data</p>
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-            <a href={sourcesHref} title="Open Sources">
-              <StatusPill tone={source.tone} label={source.label} />
-            </a>
-            <Mau value={mau} />
+    <div className="bos-hub">
+      <Card>
+        <CardHead
+          title={
+            <span className="flex items-center gap-2">
+              {hasProjectLogo(stack.slug) ? <ProjectLogo project={stack.slug} alt="" size={22} /> : null}
+              {stack.name}
+              {stack.health ? <ProjectLiveDot urls={stack.health} /> : null}
+            </span>
+          }
+          meta={stack.tagline}
+          actions={
+            source ? (
+              <a className="bos-caption bos-link" href={overviewHref}>
+                Figures
+              </a>
+            ) : null
+          }
+        />
+        {source ? (
+          <div className="bos-hub-group">
+            <p className="bos-label">Data</p>
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+              <a href={sourcesHref} title="Open Sources">
+                <StatusPill tone={source.tone} label={source.label} />
+              </a>
+              <Mau value={mau} />
+            </div>
           </div>
+        ) : null}
+        {stack.health ? (
+          <div className="bos-hub-group">
+            <p className="bos-label">Live</p>
+            <ProjectLiveList urls={stack.health} />
+          </div>
+        ) : null}
+      </Card>
+      <div className="bos-hub-cols">
+        <div className="bos-hub-col">
+          {stack.servers ? (
+            <Card>
+              <CardHead title="Servers" meta={`${serverCount} across ${stack.servers.length} ${stack.servers.length === 1 ? "provider" : "providers"}`} />
+              <div className="bos-hub-group">
+                <ul className="bos-hub-links" data-wide="">
+                  {stack.servers.map((host, index) => (
+                    <li key={host.provider ?? `unrecorded-${index}`}>
+                      <ServerHost host={host} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </Card>
+          ) : null}
+          {infra.map((group) => (
+            <LinkGroupCard key={group.title} group={group} />
+          ))}
         </div>
-      ) : null}
-      {stack.health ? (
-        <div className="bos-hub-group">
-          <p className="bos-label">Live</p>
-          <ProjectLiveList urls={stack.health} />
+        <div className="bos-hub-col">
+          {product.map((group) => (
+            <LinkGroupCard key={group.title} group={group} />
+          ))}
         </div>
-      ) : null}
-      {stack.groups.map((group) => (
-        <div key={group.title} className="bos-hub-group">
-          <p className="bos-label">{group.title}</p>
-          <ul className="bos-hub-links">
-            {group.links.map((link) => (
-              <li key={link.label}>
-                <HubLink link={link} />
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
-      {stack.servers ? (
-        <div className="bos-hub-group">
-          <p className="bos-label">Servers</p>
-          <ul className="bos-hub-links" data-wide="">
-            {stack.servers.map((host, index) => (
-              <li key={host.provider ?? `unrecorded-${index}`}>
-                <ServerHost host={host} />
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
+      </div>
+    </div>
+  );
+}
+
+const INFRA_GROUPS = new Set<StackGroup["title"]>(["Hosting", "Backend"]);
+const FINANCE_GROUP: StackGroup["title"] = "Stores & billing";
+
+function LinkGroupCard({ group }: { group: StackGroup }) {
+  return (
+    <Card>
+      <CardHead title={group.title} />
+      <div className="bos-hub-group">
+        <ul className="bos-hub-links">
+          {group.links.map((link) => (
+            <li key={link.label}>
+              <HubLink link={link} />
+            </li>
+          ))}
+        </ul>
+      </div>
     </Card>
   );
 }
