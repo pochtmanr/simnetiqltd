@@ -3,7 +3,7 @@ import { sectionIcon } from "@/components/business-os/admin/nav-icons";
 import { ProjectLiveDot, ProjectLiveList } from "@/components/business-os/admin/project-status";
 import { isClosed, TaskMeta } from "@/components/business-os/admin/sections/task-meta";
 import { CompanyStrip } from "@/components/business-os/admin/sections/company-strip";
-import { AttentionCard, HeadlineKpis, SourceFreshness } from "@/components/business-os/admin/sections/overview";
+import { AttentionCard, HeadlineKpis } from "@/components/business-os/admin/sections/overview";
 import { KpiCard } from "@/components/business-os/admin/parts";
 import { loadBosI18n } from "@/lib/business-os/dictionaries";
 import { bosT, type BosTranslate } from "@/lib/business-os/t";
@@ -58,9 +58,6 @@ export async function Today({ query, data }: { query: WorkspaceQuery; data: Work
         </div>
         <div className="bos-dash__slot" data-slot="upnext">
           <UpNext upcoming={data.upcoming} href={link("timeline")} t={t} />
-        </div>
-        <div className="bos-dash__slot" data-slot="sources">
-          <SourceFreshness data={data} href={link("integrations")} t={t} />
         </div>
       </aside>
     </div>
@@ -121,7 +118,6 @@ function ProjectList({ query, data, t }: { query: WorkspaceQuery; data: Workspac
       <ul className="bos-rows">
         {PROJECT_STACKS.map((stack) => {
           const tracked = data.projects.some((row) => row.slug === stack.slug);
-          const source = tracked ? sourceStateFor(data, stack.slug, t) : null;
           return (
             <li key={stack.slug}>
               <a className="bos-row bos-project-row" href={workspaceHref(BASE, query, { section: "project", project: stack.slug, metric: null })}>
@@ -131,10 +127,11 @@ function ProjectList({ query, data, t }: { query: WorkspaceQuery; data: Workspac
                 </span>
                 <span className="bos-row__main">
                   <span className="bos-row__title">{stack.name}</span>
-                  <span className="bos-project-row__status">
-                    {stack.health ? <ProjectLiveDot urls={stack.health} /> : null}
-                    {source ? <StatusPill tone={source.tone} label={source.label} compact t={t} /> : null}
-                  </span>
+                  {stack.health ? (
+                    <span className="bos-project-row__status">
+                      <ProjectLiveDot urls={stack.health} />
+                    </span>
+                  ) : null}
                 </span>
                 {tracked ? <Mau value={mauFor(data, stack.slug)} t={t} /> : null}
                 <ChevronRightIcon size={16} className="bos-row__chev" />

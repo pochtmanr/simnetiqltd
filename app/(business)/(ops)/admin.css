@@ -1224,13 +1224,10 @@ button.bos-row:hover, a.bos-row:hover { background: var(--bos-hover); }
 .bos-dash__slot[data-slot="attention"] { order: 4; }
 .bos-dash__slot[data-slot="kpis"] { order: 5; }
 .bos-dash__slot[data-slot="upnext"] { order: 6; }
-.bos-dash__slot[data-slot="sources"] { order: 7; }
 
 @container main (min-width: 680px) and (max-width: 999.98px) {
   .bos-dash { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 20px; }
   .bos-dash__slot { grid-column: 1 / -1; }
-  .bos-dash__slot[data-slot="upnext"] { grid-column: span 2; }
-  .bos-dash__slot[data-slot="sources"] { grid-column: span 1; }
 }
 
 /* Main column plus a rail of what needs doing. Figures lead the main column. */

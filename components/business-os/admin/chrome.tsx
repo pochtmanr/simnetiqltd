@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { ExpenseForm } from "@/components/business-os/admin/expense-form";
 import { NAV_GROUPS, SETTINGS_ITEM, isCurrent, navGroupLabel, navGroupOf, navHref, navItemCopy, navKey, type NavGroup } from "@/components/business-os/admin/nav";
+import { ItemIcon } from "@/components/business-os/admin/sidebar";
 import { useBosT } from "@/components/business-os/i18n-provider";
 import { BosLocaleSwitcher } from "@/components/business-os/locale-switcher";
 import { businessPost } from "@/components/business-os/business-post";
@@ -188,6 +189,7 @@ function GroupLinks({ groups, query, titled = false }: { groups: NavGroup[]; que
               const copy = navItemCopy(item, t);
               return (
               <a key={navKey(item)} className="bos-row" href={navHref("/admin", query, item)} aria-current={isCurrent(query, item) ? "page" : undefined}>
+                <ItemIcon item={item} />
                 <span className="bos-row__main">
                   <span className="bos-row__title">{copy.label}</span>
                   <span className="bos-caption">{copy.description}</span>

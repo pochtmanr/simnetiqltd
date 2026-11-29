@@ -124,7 +124,7 @@ export function AdminSidebar({
   );
 }
 
-function ItemIcon({ item }: { item: NavItem }) {
+export function ItemIcon({ item }: { item: NavItem }) {
   return item.project && hasProjectLogo(item.project) ? (
     <span className="bos-side-link__logo">
       <ProjectLogo project={item.project} alt="" size={18} />

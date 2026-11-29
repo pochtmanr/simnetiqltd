@@ -14,11 +14,11 @@ function Glyph({ children }: { children: ReactNode }) {
   );
 }
 
-function ClipboardIcon() {
+function CopyIcon() {
   return (
     <Glyph>
-      <rect x="8" y="3" width="8" height="4" rx="1" />
-      <path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
+      <rect x="9" y="9" width="12" height="12" rx="2" />
+      <path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" />
     </Glyph>
   );
 }
@@ -70,7 +70,7 @@ export function CopyControl({ value, label }: { value: string; label: string }) 
         aria-label={state === "copied" ? "Copied" : label}
         className={cx(copyTone(state))}
       >
-        {state === "copied" ? <CheckIcon /> : <ClipboardIcon />}
+        {state === "copied" ? <CheckIcon /> : <CopyIcon />}
         <span className="sr-only" aria-live="polite">
           {liveMessage(state)}
         </span>
