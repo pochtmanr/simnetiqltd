@@ -8,13 +8,15 @@ import { DataTable, type TableColumn } from "@/components/business-os/ui/data-ta
 import { SearchIcon, TrashIcon } from "@/components/business-os/ui/icons";
 import { useToast } from "@/components/business-os/ui/overlay";
 import { Button, Field, Input, Select, StatusPill } from "@/components/business-os/ui/primitives";
-import { BANK_CATEGORIES, bankCategory } from "@/lib/business-os/bank/categories";
+import { useBosLocale, useBosT } from "@/components/business-os/i18n-provider";
+import { BANK_CATEGORIES, bankCategory, bankCategoryLabel } from "@/lib/business-os/bank/categories";
 import type { BankAccount, BankRule, BankTransaction } from "@/lib/business-os/bank/load";
 import { formatShortDate, humanize } from "@/lib/business-os/workspace/format";
 
 /* ---------- Connection ---------- */
 
 export function RevolutConnect({ connected, label }: { connected: boolean; label: string }) {
+  const t = useBosT();
   const toast = useToast();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -32,7 +34,7 @@ export function RevolutConnect({ connected, label }: { connected: boolean; label
   }
 
   async function disconnect() {
-    if (!window.confirm("Disconnect Revolut? Transactions already pulled stay; new ones stop arriving until you connect again.")) return;
+    if (!window.confirm(t("tables.disconnectConfirm"))) return;
     setBusy(true);
     const done = await businessPost("/api/business-os/providers/revolut/disconnect", {});
     setBusy(false);
@@ -40,17 +42,17 @@ export function RevolutConnect({ connected, label }: { connected: boolean; label
       toast(explainFinanceError(done.payload), "bad");
       return;
     }
-    toast("Revolut disconnected.");
+    toast(t("tables.disconnected"));
     router.refresh();
   }
 
   return connected ? (
     <Button size="sm" variant="ghost" onClick={disconnect} disabled={busy}>
-      Disconnect
+      {t("tables.disconnect")}
     </Button>
   ) : (
     <Button size="sm" variant="primary" onClick={connect} disabled={busy}>
-      {busy ? "Opening Revolut…" : label}
+      {busy ? t("tables.openingRevolut") : label}
     </Button>
   );
 }
@@ -58,12 +60,18 @@ export function RevolutConnect({ connected, label }: { connected: boolean; label
 /* ---------- Category picker ---------- */
 
 function CategorySelect({ row, canWrite }: { row: BankTransaction; canWrite: boolean }) {
+  const t = useBosT();
   const toast = useToast();
   const router = useRouter();
   const [value, setValue] = useState(row.category ?? "");
   const known = BANK_CATEGORIES.some((item) => item.slug === value);
 
-  if (!canWrite) return <span>{bankCategory(row.category)?.label ?? <span className="text-[var(--color-text-dim)]">Uncategorised</span>}</span>;
+  if (!canWrite)
+    return (
+      <span>
+        {row.category ? bankCategoryLabel(row.category, t) : <span className="text-[var(--color-text-dim)]">{t("sections.bank.uncategorised")}</span>}
+      </span>
+    );
 
   async function change(next: string) {
     const previous = value;
@@ -80,20 +88,20 @@ function CategorySelect({ row, canWrite }: { row: BankTransaction; canWrite: boo
   return (
     <Select
       size="sm"
-      aria-label={`Category for ${row.counterparty ?? row.description ?? "transaction"}`}
+      aria-label={t("tables.categoryFor")}
       value={value}
       onChange={(event) => change(event.target.value)}
       onClick={(event) => event.stopPropagation()}
-      title={row.categorySource === "rule" ? "Set by a rule" : row.categorySource === "manual" ? "Set by hand" : undefined}
+      title={row.categorySource === "rule" ? t("tables.setByRule") : row.categorySource === "manual" ? t("tables.setByHand") : undefined}
       data-source={row.categorySource ?? undefined}
     >
-      <option value="">Uncategorised</option>
-      {!known && value ? <option value={value}>{bankCategory(value)?.label}</option> : null}
+      <option value="">{t("sections.bank.uncategorised")}</option>
+      {!known && value ? <option value={value}>{bankCategoryLabel(value, t)}</option> : null}
       {(["in", "out", "transfer"] as const).map((flow) => (
-        <optgroup key={flow} label={flow === "in" ? "Money in" : flow === "out" ? "Money out" : "Transfers"}>
+        <optgroup key={flow} label={flow === "in" ? t("tables.flowIn") : flow === "out" ? t("tables.flowOut") : t("tables.flowTransfer")}>
           {BANK_CATEGORIES.filter((item) => item.flow === flow).map((item) => (
             <option key={item.slug} value={item.slug}>
-              {item.label}
+              {bankCategoryLabel(item.slug, t)}
             </option>
           ))}
         </optgroup>
@@ -107,6 +115,8 @@ function CategorySelect({ row, canWrite }: { row: BankTransaction; canWrite: boo
 const STATE_TONE: Record<string, "ok" | "warn" | "bad" | "muted"> = { completed: "ok", pending: "warn", created: "warn", declined: "bad", failed: "bad", reverted: "bad" };
 
 export function BankTransactionsTable({ rows, accounts, canWrite }: { rows: BankTransaction[]; accounts: BankAccount[]; canWrite: boolean }) {
+  const t = useBosT();
+  const locale = useBosLocale();
   const [search, setSearch] = useState("");
   const [account, setAccount] = useState("");
   const [category, setCategory] = useState("");
@@ -123,10 +133,10 @@ export function BankTransactionsTable({ rows, accounts, canWrite }: { rows: Bank
   }, [rows, search, account, category]);
 
   const columns: TableColumn<BankTransaction>[] = [
-    { id: "date", header: "Date", cell: (row) => formatShortDate(row.createdAt), sortValue: (row) => row.createdAt },
+    { id: "date", header: t("tables.colDate"), cell: (row) => formatShortDate(row.createdAt, locale), sortValue: (row) => row.createdAt },
     {
       id: "who",
-      header: "Counterparty",
+      header: t("tables.colCounterparty"),
       cell: (row) => (
         <span className="flex min-w-0 max-w-[26rem] flex-col">
           <span className="truncate font-medium" title={row.counterparty ?? row.description ?? undefined}>
@@ -141,15 +151,15 @@ export function BankTransactionsTable({ rows, accounts, canWrite }: { rows: Bank
       ),
       sortValue: (row) => (row.counterparty ?? row.description ?? "").toLowerCase(),
     },
-    { id: "account", header: "Account", cell: (row) => accountName.get(row.accountId) ?? "—", wide: true },
-    { id: "category", header: "Category", cell: (row) => <CategorySelect key={`${row.id}-${row.category}`} row={row} canWrite={canWrite} />, sortValue: (row) => row.category ?? "" },
+    { id: "account", header: t("tables.colAccount"), cell: (row) => accountName.get(row.accountId) ?? "—", wide: true },
+    { id: "category", header: t("tables.colCategory"), cell: (row) => <CategorySelect key={`${row.id}-${row.category}`} row={row} canWrite={canWrite} />, sortValue: (row) => row.category ?? "" },
     {
       id: "state",
-      header: "State",
+      header: t("tables.colState"),
       cell: (row) => (row.state === "completed" ? null : <StatusPill tone={STATE_TONE[row.state] ?? "muted"} label={humanize(row.state)} compact />),
       wide: true,
     },
-    { id: "amount", header: "Amount", align: "end", cell: (row) => <Amount amount={row.amount} currency={row.currency} />, sortValue: (row) => Number(row.amount) },
+    { id: "amount", header: t("tables.colAmount"), align: "end", cell: (row) => <Amount t={t} amount={row.amount} currency={row.currency} />, sortValue: (row) => Number(row.amount) },
   ];
 
   return (
@@ -157,22 +167,22 @@ export function BankTransactionsTable({ rows, accounts, canWrite }: { rows: Bank
       <div className="bos-bank-filters">
         <label className="bos-bank-search">
           <SearchIcon size={16} />
-          <Input size="sm" type="search" placeholder="Search counterparty, description, amount" value={search} onChange={(event) => setSearch(event.target.value)} aria-label="Search transactions" />
+          <Input size="sm" type="search" placeholder={t("tables.bankSearch")} value={search} onChange={(event) => setSearch(event.target.value)} aria-label={t("tables.bankSearchAria")} />
         </label>
-        <Select size="sm" value={account} onChange={(event) => setAccount(event.target.value)} aria-label="Account">
-          <option value="">All accounts</option>
+        <Select size="sm" value={account} onChange={(event) => setAccount(event.target.value)} aria-label={t("tables.colAccount")}>
+          <option value="">{t("tables.allAccounts")}</option>
           {accounts.map((item) => (
             <option key={item.id} value={item.id}>
               {item.name ?? item.currency} · {item.currency}
             </option>
           ))}
         </Select>
-        <Select size="sm" value={category} onChange={(event) => setCategory(event.target.value)} aria-label="Category">
-          <option value="">All categories</option>
-          <option value="__none">Uncategorised</option>
+        <Select size="sm" value={category} onChange={(event) => setCategory(event.target.value)} aria-label={t("tables.colCategory")}>
+          <option value="">{t("tables.allCategories")}</option>
+          <option value="__none">{t("sections.bank.uncategorised")}</option>
           {BANK_CATEGORIES.map((item) => (
             <option key={item.slug} value={item.slug}>
-              {item.label}
+              {bankCategoryLabel(item.slug, t)}
             </option>
           ))}
         </Select>
@@ -181,14 +191,14 @@ export function BankTransactionsTable({ rows, accounts, canWrite }: { rows: Bank
         rows={filtered}
         columns={columns}
         rowKey={(row) => row.id}
-        label="Bank transactions"
+        label={t("tables.bankLabel")}
         initialSort={{ id: "date", desc: true }}
         pageSize={50}
-        empty={rows.length === 0 ? "No transactions in this period." : "Nothing matches these filters."}
+        empty={rows.length === 0 ? t("tables.noTxPeriod") : t("tables.noTxMatch")}
         mobileRow={(row) => ({
           title: row.counterparty ?? row.description ?? humanize(row.kind),
           amount: <Amount amount={row.amount} currency={row.currency} />,
-          caption: `${formatShortDate(row.createdAt)} · ${bankCategory(row.category)?.label ?? "Uncategorised"}${row.state === "completed" ? "" : ` · ${humanize(row.state)}`}`,
+          caption: `${formatShortDate(row.createdAt, locale)} · ${bankCategoryLabel(row.category, t)}${row.state === "completed" ? "" : ` · ${humanize(row.state)}`}`,
         })}
       />
     </div>
@@ -198,6 +208,7 @@ export function BankTransactionsTable({ rows, accounts, canWrite }: { rows: Bank
 /* ---------- Rules ---------- */
 
 export function BankRules({ rules, canWrite }: { rules: BankRule[]; canWrite: boolean }) {
+  const t = useBosT();
   const toast = useToast();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -209,11 +220,11 @@ export function BankRules({ rules, canWrite }: { rules: BankRule[]; canWrite: bo
     const saved = await businessPost("/api/business-os/bank/rules", { match: String(form.get("match") ?? ""), category: String(form.get("category") ?? "") });
     setBusy(false);
     if (!saved.ok) {
-      toast(saved.payload.error === "rule_invalid" ? "A rule needs 2 to 80 characters of text to match." : explainFinanceError(saved.payload), "bad");
+      toast(saved.payload.error === "rule_invalid" ? t("tables.ruleInvalid") : explainFinanceError(saved.payload), "bad");
       return;
     }
     const applied = Number(resultRecord(saved.payload)?.applied ?? 0);
-    toast(applied > 0 ? `Rule saved and applied to ${applied} transaction${applied === 1 ? "" : "s"}.` : "Rule saved.");
+    toast(applied > 0 ? t("tables.ruleSavedApplied", { n: applied }) : t("tables.ruleSaved"));
     (event.target as HTMLFormElement).reset();
     router.refresh();
   }
@@ -230,17 +241,17 @@ export function BankRules({ rules, canWrite }: { rules: BankRule[]; canWrite: bo
   return (
     <div className="flex flex-col">
       {rules.length === 0 ? (
-        <p className="bos-caption px-4 py-3 md:px-5">No rules yet. A rule sets the category of every transaction whose counterparty, description or reference contains its text.</p>
+        <p className="bos-caption px-4 py-3 md:px-5">{t("tables.rulesEmpty")}</p>
       ) : (
         <ul className="bos-rows">
           {rules.map((rule) => (
             <li key={rule.id} className="bos-row">
               <span className="bos-row__main">
                 <span className="bos-row__title">“{rule.match}”</span>
-                <span className="bos-caption">→ {bankCategory(rule.category)?.label}</span>
+                <span className="bos-caption">→ {bankCategoryLabel(rule.category, t)}</span>
               </span>
               {canWrite ? (
-                <Button size="sm" variant="ghost" iconOnly aria-label={`Delete rule ${rule.match}`} onClick={() => remove(rule.id)}>
+                <Button size="sm" variant="ghost" iconOnly aria-label={t("tables.deleteRule", { match: rule.match })} onClick={() => remove(rule.id)}>
                   <TrashIcon size={16} />
                 </Button>
               ) : null}
@@ -250,23 +261,23 @@ export function BankRules({ rules, canWrite }: { rules: BankRule[]; canWrite: bo
       )}
       {canWrite ? (
         <form onSubmit={add} className="bos-bank-rule-form">
-          <Field label="When the text contains" htmlFor="rule-match">
+          <Field label={t("tables.ruleMatchLabel")} htmlFor="rule-match">
             <Input id="rule-match" name="match" size="sm" required minLength={2} maxLength={80} placeholder="e.g. azure" />
           </Field>
-          <Field label="Set category" htmlFor="rule-category">
+          <Field label={t("tables.ruleCategoryLabel")} htmlFor="rule-category">
             <Select id="rule-category" name="category" size="sm" required defaultValue="">
               <option value="" disabled>
-                Choose…
+                {t("tables.choose")}
               </option>
               {BANK_CATEGORIES.map((item) => (
                 <option key={item.slug} value={item.slug}>
-                  {item.label}
+                  {bankCategoryLabel(item.slug, t)}
                 </option>
               ))}
             </Select>
           </Field>
           <Button type="submit" size="sm" disabled={busy}>
-            Add rule
+            {t("tables.addRule")}
           </Button>
         </form>
       ) : null}

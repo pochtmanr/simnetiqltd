@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { useBosT } from "@/components/business-os/i18n-provider";
 import { businessPost, explainFinanceError } from "@/components/business-os/business-post";
 
 const fieldClass = "min-h-11 rounded-md border border-border bg-surface px-3 text-base";
@@ -20,6 +21,7 @@ export function ExpenseActions({
   };
   projects: { slug: string; name: string }[];
 }) {
+  const t = useBosT();
   const [message, setMessage] = useState<string | null>(null);
 
   async function update(event: FormEvent<HTMLFormElement>) {
@@ -31,13 +33,13 @@ export function ExpenseActions({
       currency: expense.currency,
       vendor: String(form.get("vendor") ?? ""),
     });
-    setMessage(result.ok ? "Draft updated." : explainFinanceError(result.payload));
+    setMessage(result.ok ? t("forms.expenseActions.draftUpdated") : explainFinanceError(result.payload));
     if (result.ok) window.location.reload();
   }
 
   async function post() {
     const result = await businessPost("/api/business-os/finance/drafts/post", { expenseId: expense.id });
-    setMessage(result.ok ? "Posted." : explainFinanceError(result.payload));
+    setMessage(result.ok ? t("forms.expenseActions.posted") : explainFinanceError(result.payload));
     if (result.ok) window.location.reload();
   }
 
@@ -49,7 +51,7 @@ export function ExpenseActions({
       entryId: expense.postedEntryId,
       reason: String(form.get("reason") ?? ""),
     });
-    setMessage(result.ok ? "Reversal recorded." : explainFinanceError(result.payload));
+    setMessage(result.ok ? t("forms.expenseActions.reversalRecorded") : explainFinanceError(result.payload));
     if (result.ok) window.location.reload();
   }
 
@@ -66,7 +68,7 @@ export function ExpenseActions({
       currency: expense.currency,
       allocations,
     });
-    setMessage(result.ok ? "Allocation saved." : explainFinanceError(result.payload));
+    setMessage(result.ok ? t("forms.expenseActions.allocationSaved") : explainFinanceError(result.payload));
     if (result.ok) window.location.reload();
   }
 

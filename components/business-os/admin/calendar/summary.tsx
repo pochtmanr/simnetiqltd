@@ -1,3 +1,6 @@
+"use client";
+
+import { useBosT } from "@/components/business-os/i18n-provider";
 import { entries, formatUnits, addTo, type Totals } from "@/components/business-os/admin/calendar/money";
 import { overlaps } from "@/lib/business-os/calendar/dates";
 import type { CalendarItem, CalendarWindow } from "@/lib/business-os/calendar/types";
@@ -25,14 +28,14 @@ export function summarize(items: CalendarItem[], range: CalendarWindow): RangeSu
   return summary;
 }
 
-function Figure({ label, totals, tone }: { label: string; totals: Totals; tone?: "out" | "in" }) {
+function Figure({ label, totals, tone, noneLabel }: { label: string; totals: Totals; tone?: "out" | "in"; noneLabel: string }) {
   const list = entries(totals);
   return (
     <div className="bos-cal-stat" data-tone={tone}>
       <dt>{label}</dt>
       <dd>
         {list.length === 0 ? (
-          <span className="bos-cal-stat__none">None</span>
+          <span className="bos-cal-stat__none">{noneLabel}</span>
         ) : (
           list.map(([code, units]) => (
             <span key={code} className="bos-num">
@@ -46,19 +49,21 @@ function Figure({ label, totals, tone }: { label: string; totals: Totals; tone?:
 }
 
 export function Summary({ items, range }: { items: CalendarItem[]; range: CalendarWindow }) {
+  const t = useBosT();
   const summary = summarize(items, range);
+  const none = t("sections.calendar.summary.none");
   return (
-    <dl className="bos-cal-summary" aria-label="This range">
-      <Figure label="Due and planned out" totals={summary.outflow} tone="out" />
+    <dl className="bos-cal-summary" aria-label={t("sections.calendar.summary.aria")}>
+      <Figure label={t("sections.calendar.summary.dueOut")} totals={summary.outflow} tone="out" noneLabel={none} />
       <div className="bos-cal-stat" data-tone={summary.overdue ? "bad" : undefined}>
-        <dt>Overdue</dt>
+        <dt>{t("sections.calendar.summary.overdue")}</dt>
         <dd>
           <span className="bos-num">{summary.overdue}</span>
         </dd>
       </div>
-      <Figure label="Advertising budget" totals={summary.advertising} />
-      <Figure label="Expected in" totals={summary.income} tone="in" />
-      <Figure label="Paid" totals={summary.paid} />
+      <Figure label={t("sections.calendar.summary.adBudget")} totals={summary.advertising} noneLabel={none} />
+      <Figure label={t("sections.calendar.summary.expectedIn")} totals={summary.income} tone="in" noneLabel={none} />
+      <Figure label={t("sections.calendar.summary.paid")} totals={summary.paid} noneLabel={none} />
     </dl>
   );
 }

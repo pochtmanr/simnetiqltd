@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { explainUpload } from "@/components/business-os/admin/upload";
+import { useBosT } from "@/components/business-os/i18n-provider";
+import type { BosTranslate } from "@/lib/business-os/t";
 import { businessPost, resultRecord } from "@/components/business-os/business-post";
 import { FolderIcon } from "@/components/business-os/ui/icons";
 import { useToast } from "@/components/business-os/ui/overlay";
@@ -24,50 +26,56 @@ type DriveState = { configured: boolean; connected: boolean; reconnect: boolean;
 type ImportResult = { status: "importing" | "imported" | "duplicate" | "failed"; error?: string };
 
 const PARALLEL_IMPORTS = 3;
-const CONNECT_CONFIRM = "Change the Google Drive connection";
 
-const DRIVE_ERRORS: Record<string, string> = {
-  reconnect_required: "Google no longer accepts the saved connection. The owner needs to reconnect.",
-  drive_not_connected: "Google Drive is not connected.",
-  drive_file_missing: "The file is no longer in Drive.",
-  drive_forbidden: "Google does not allow this file to be downloaded.",
-  drive_export_too_large: "Too large for Google to export (about 10 MB). Download it from Drive and upload it here instead.",
-  rate_limited: "Too many requests. Wait a minute and try again.",
-  google_unconfigured: "Google Drive is not configured on the server.",
-  token_key_missing: "BUSINESS_OS_TOKEN_KEY is missing or not 32 bytes, so the token cannot be read.",
+const DRIVE_ERROR_KEYS: Record<string, string> = {
+  reconnect_required: "reconnectRequired",
+  drive_not_connected: "notConnected",
+  drive_file_missing: "fileMissing",
+  drive_forbidden: "forbidden",
+  drive_export_too_large: "exportTooLarge",
+  rate_limited: "rateLimited",
+  google_unconfigured: "unconfigured",
+  token_key_missing: "tokenKeyMissingRead",
 };
 
-function explainDrive(payload: Record<string, unknown>): string {
-  return (typeof payload.error === "string" && DRIVE_ERRORS[payload.error]) || explainUpload(payload);
+function explainDrive(payload: Record<string, unknown>, t: BosTranslate): string {
+  const code = payload.error;
+  if (typeof code === "string") {
+    const key = DRIVE_ERROR_KEYS[code];
+    if (key) return t(`sections.files.drive.${key}`);
+  }
+  return explainUpload(payload, t);
 }
 
-/** What the redirect back from Google means, keyed by the `drive` query value. */
-const CALLBACK_NOTICE: Record<string, { tone: "ok" | "warn" | "bad"; text: string }> = {
-  connected: { tone: "ok", text: "Google Drive is connected." },
-  declined: { tone: "warn", text: "The connection was declined in Google. Nothing was changed." },
-  state_mismatch: { tone: "bad", text: "The connection link expired or was opened in another browser. Start again from Connect." },
-  owner_required: { tone: "bad", text: "Only the owner can connect Google Drive. Sign in as the owner and try again." },
-  exchange_failed: { tone: "bad", text: "Google refused the sign-in code. Check GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and the redirect URI, then try again." },
-  save_failed: { tone: "bad", text: "The connection could not be saved. Try again." },
-  google_unconfigured: { tone: "bad", text: DRIVE_ERRORS.google_unconfigured },
-  token_key_missing: { tone: "bad", text: "BUSINESS_OS_TOKEN_KEY is missing or not 32 bytes, so the token cannot be stored safely." },
+const CALLBACK_KEYS: Record<string, { tone: "ok" | "warn" | "bad"; key: string }> = {
+  connected: { tone: "ok", key: "callbackConnected" },
+  declined: { tone: "warn", key: "callbackDeclined" },
+  state_mismatch: { tone: "bad", key: "callbackStateMismatch" },
+  owner_required: { tone: "bad", key: "callbackOwnerRequired" },
+  exchange_failed: { tone: "bad", key: "callbackExchangeFailed" },
+  save_failed: { tone: "bad", key: "callbackSaveFailed" },
+  google_unconfigured: { tone: "bad", key: "unconfigured" },
+  token_key_missing: { tone: "bad", key: "tokenKeyMissingStore" },
 };
 
-function callbackNotice(code: string | null) {
+function callbackNotice(code: string | null, t: BosTranslate) {
   if (!code || !/^[a-z_]{1,40}$/.test(code)) return null;
-  return CALLBACK_NOTICE[code] ?? { tone: "bad" as const, text: `Connecting Google Drive failed (${humanize(code).toLowerCase()}).` };
+  const known = CALLBACK_KEYS[code];
+  if (known) return { tone: known.tone, text: t(`sections.files.drive.${known.key}`) };
+  return { tone: "bad" as const, text: t("sections.files.drive.callbackFailedGeneric", { detail: humanize(code).toLowerCase() }) };
 }
 
-function resultPill(result: ImportResult) {
-  if (result.status === "importing") return <StatusPill tone="info" label="Importing" />;
-  if (result.status === "imported") return <StatusPill tone="ok" label="Imported" />;
-  if (result.status === "duplicate") return <StatusPill tone="muted" label="Already in Files" />;
-  return <StatusPill tone="bad" label="Failed" />;
+function resultPill(result: ImportResult, t: BosTranslate) {
+  if (result.status === "importing") return <StatusPill tone="info" label={t("sections.files.drive.importing")} />;
+  if (result.status === "imported") return <StatusPill tone="ok" label={t("sections.files.drive.imported")} />;
+  if (result.status === "duplicate") return <StatusPill tone="muted" label={t("sections.files.drive.duplicate")} />;
+  return <StatusPill tone="bad" label={t("sections.files.drive.failed")} />;
 }
 
 /** Google Drive in Files: connect (owner), browse folders, and copy chosen files into the current Files folder. */
 export function DrivePanel({ folder, canWrite, onImported }: { folder: string; canWrite: boolean; onImported: () => void }) {
   const toast = useToast();
+  const t = useBosT();
   // Google refuses OAuth inside embedded webviews, so the Telegram mini-app cannot start a connection.
   const embedded = usePathname().startsWith("/tg");
   const [state, setState] = useState<DriveState | null>(null);
@@ -88,14 +96,14 @@ export function DrivePanel({ folder, canWrite, onImported }: { folder: string; c
     setLoading(false);
     const result = resultRecord(response.payload);
     if (!response.ok || !result) {
-      setError(explainDrive(response.payload));
+      setError(explainDrive(response.payload, t));
       return;
     }
     setState({ configured: result.configured === true, connected: result.connected === true, reconnect: result.reconnect === true, owner: result.owner === true });
     const files = Array.isArray(result.files) ? (result.files as DriveItem[]) : [];
     setItems((list) => (pageToken ? [...list, ...files] : files));
     setNextPageToken(typeof result.nextPageToken === "string" ? result.nextPageToken : null);
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     setNotice(new URLSearchParams(window.location.search).get("drive"));
@@ -111,26 +119,26 @@ export function DrivePanel({ folder, canWrite, onImported }: { folder: string; c
 
   async function connect() {
     setBusy(true);
-    const started = await businessPost("/api/business-os/providers/google/connect", {}, { confirm: CONNECT_CONFIRM });
+    const started = await businessPost("/api/business-os/providers/google/connect", {}, { confirm: t("sections.files.drive.confirmConnect") });
     const url = resultRecord(started.payload)?.url;
     if (!started.ok || typeof url !== "string") {
       setBusy(false);
-      toast(explainDrive(started.payload), "bad");
+      toast(explainDrive(started.payload, t), "bad");
       return;
     }
     window.location.href = url;
   }
 
   async function disconnect() {
-    if (!window.confirm("Disconnect Google Drive? Files already imported stay; nothing new can be imported until you connect again.")) return;
+    if (!window.confirm(t("sections.files.drive.disconnectConfirm"))) return;
     setBusy(true);
-    const done = await businessPost("/api/business-os/providers/google/disconnect", {}, { confirm: CONNECT_CONFIRM });
+    const done = await businessPost("/api/business-os/providers/google/disconnect", {}, { confirm: t("sections.files.drive.confirmConnect") });
     setBusy(false);
     if (!done.ok) {
-      toast(explainDrive(done.payload), "bad");
+      toast(explainDrive(done.payload, t), "bad");
       return;
     }
-    toast("Google Drive disconnected.");
+    toast(t("sections.files.drive.disconnected"));
     open([]);
   }
 
@@ -150,10 +158,10 @@ export function DrivePanel({ folder, canWrite, onImported }: { folder: string; c
         try {
           const response = await businessPost("/api/business-os/documents/drive/import", { fileId: item.id, folder: target });
           const body = resultRecord(response.payload);
-          if (!response.ok || !body) result = { status: "failed", error: explainDrive(response.payload) };
+          if (!response.ok || !body) result = { status: "failed", error: explainDrive(response.payload, t) };
           else result = { status: typeof body.duplicateOf === "string" ? "duplicate" : "imported" };
         } catch {
-          result = { status: "failed", error: "The import failed." };
+          result = { status: "failed", error: t("sections.files.drive.importFailed") };
         }
         if (result.status === "imported") stored += 1;
         if (result.status === "failed") failed += 1;
@@ -163,8 +171,8 @@ export function DrivePanel({ folder, canWrite, onImported }: { folder: string; c
     await Promise.all(Array.from({ length: Math.min(PARALLEL_IMPORTS, batch.length) }, worker));
     setBusy(false);
     setSelected(new Set());
-    if (stored > 0) toast(stored === 1 ? "1 file imported" : `${stored} files imported`);
-    if (failed > 0) toast(`${failed} of ${batch.length} imports failed`, "bad");
+    if (stored > 0) toast(stored === 1 ? t("sections.files.drive.importedOne") : t("sections.files.drive.importedMany", { n: stored }));
+    if (failed > 0) toast(t("sections.files.drive.importFailedMany", { failed, total: batch.length }), "bad");
     if (stored > 0) onImported();
   }
 
@@ -176,15 +184,15 @@ export function DrivePanel({ folder, canWrite, onImported }: { folder: string; c
     });
   }
 
-  const shown = callbackNotice(notice);
+  const shown = callbackNotice(notice, t);
   const browsing = state?.connected === true && !state.reconnect;
   const count = selected.size;
   const pill = !state ? null : state.reconnect ? (
-    <StatusPill tone="bad" label="Reconnect needed" compact />
+    <StatusPill tone="bad" label={t("sections.files.drive.reconnect")} compact />
   ) : state.connected ? (
-    <StatusPill tone="ok" label="Connected" compact />
+    <StatusPill tone="ok" label={t("sections.files.drive.connected")} compact />
   ) : (
-    <StatusPill tone="muted" label="Not connected" compact />
+    <StatusPill tone="muted" label={t("sections.files.drive.notConnectedPill")} compact />
   );
 
   return (
@@ -194,20 +202,20 @@ export function DrivePanel({ folder, canWrite, onImported }: { folder: string; c
         <CardHead
           title={
             <span className="flex items-center gap-2">
-              Google Drive
+              {t("sections.files.drive.title")}
               {pill}
             </span>
           }
-          meta="Read-only access. Chosen files are copied into Simnetiq storage; nothing in Drive is changed."
+          meta={t("sections.files.drive.meta")}
           actions={
             state?.configured && state.owner ? (
               browsing ? (
                 <Button size="sm" variant="ghost" onClick={disconnect} disabled={busy}>
-                  Disconnect
+                  {t("sections.files.drive.disconnect")}
                 </Button>
               ) : embedded ? null : (
                 <Button size="sm" variant="primary" onClick={connect} disabled={busy}>
-                  {busy ? "Opening Google…" : state.reconnect ? "Reconnect" : "Connect Google Drive"}
+                  {busy ? t("sections.files.drive.opening") : state.reconnect ? t("sections.files.drive.reconnectBtn") : t("sections.files.drive.connect")}
                 </Button>
               )
             ) : null
@@ -215,39 +223,39 @@ export function DrivePanel({ folder, canWrite, onImported }: { folder: string; c
         />
         {!canWrite ? (
           <div className="p-4 md:p-5">
-            <p className="bos-caption">Importing from Google Drive needs an owner or admin membership.</p>
+            <p className="bos-caption">{t("sections.files.drive.needsRole")}</p>
           </div>
         ) : error ? (
           <div className="p-4 md:p-5">
-            <Notice tone="bad" action={<Button size="sm" onClick={() => open(path)}>Retry</Button>}>
+            <Notice tone="bad" action={<Button size="sm" onClick={() => open(path)}>{t("common.retry")}</Button>}>
               {error}
             </Notice>
           </div>
         ) : !state ? (
           <div className="p-4 md:p-5">
-            <p className="bos-caption">Loading…</p>
+            <p className="bos-caption">{t("common.loading")}</p>
           </div>
         ) : !state.configured ? (
           <div className="p-4 md:p-5">
             <Notice tone="warn">
-              Google Drive is not configured yet. Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and BUSINESS_OS_TOKEN_KEY (steps under “Google Drive” in docs/BUSINESS_OS_INTEGRATIONS.md), then connect here.
+              {t("sections.files.drive.unconfiguredNotice")}
             </Notice>
           </div>
         ) : !browsing ? (
           <div className="p-4 md:p-5">
-            {state.reconnect ? <Notice tone="warn">Google no longer accepts the saved connection. While the Google app is in “Testing”, access expires after 7 days.</Notice> : null}
+            {state.reconnect ? <Notice tone="warn">{t("sections.files.drive.reconnectWarn")}</Notice> : null}
             {!state.owner ? (
-              <p className="bos-caption">The owner connects Google Drive.</p>
+              <p className="bos-caption">{t("sections.files.drive.ownerConnects")}</p>
             ) : embedded ? (
-              <p className="bos-caption">Google does not allow sign-in inside Telegram. Open Business OS in a browser to connect.</p>
+              <p className="bos-caption">{t("sections.files.drive.telegramHint")}</p>
             ) : null}
           </div>
         ) : (
           <div className="flex flex-col gap-3 p-4 md:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="bos-crumbs" aria-label="Current Drive folder">
+              <div className="bos-crumbs" aria-label={t("sections.files.drive.driveFolderAria")}>
                 <button type="button" aria-current={path.length === 0 ? "true" : undefined} onClick={() => open([])} disabled={busy}>
-                  My Drive
+                  {t("sections.files.drive.myDrive")}
                 </button>
                 {path.map((part, index) => (
                   <span key={part.id} className="inline-flex items-center gap-1">
@@ -259,11 +267,17 @@ export function DrivePanel({ folder, canWrite, onImported }: { folder: string; c
                 ))}
               </div>
               <Button variant="primary" onClick={importSelected} disabled={busy || count === 0}>
-                {busy ? "Importing…" : `Import ${count} ${count === 1 ? "file" : "files"} to ${folder || "All files"}`}
+                {busy
+                  ? t("sections.files.drive.importingBtn")
+                  : t("sections.files.drive.importTo", {
+                      count,
+                      files: count === 1 ? t("sections.files.drive.fileWordOne") : t("sections.files.drive.fileWordMany"),
+                      dest: folder || t("sections.files.allFiles"),
+                    })}
               </Button>
             </div>
             {items.length === 0 && !loading ? (
-              <EmptyState icon={<FolderIcon />} title="This Drive folder is empty" />
+              <EmptyState icon={<FolderIcon />} title={t("sections.files.drive.driveEmpty")} />
             ) : (
               <ul className="bos-queue" style={{ padding: 0 }}>
                 {items.map((item) => {
@@ -276,7 +290,7 @@ export function DrivePanel({ folder, canWrite, onImported }: { folder: string; c
                       ) : (
                         <input
                           type="checkbox"
-                          aria-label={`Select ${item.name}`}
+                          aria-label={t("sections.files.drive.selectFile", { name: item.name })}
                           title={item.importable ? undefined : (item.reason ?? undefined)}
                           checked={selected.has(item.id)}
                           disabled={!item.importable || busy}
@@ -295,7 +309,7 @@ export function DrivePanel({ folder, canWrite, onImported }: { folder: string; c
                       </span>
                       {item.kind === "file" ? <span className="bos-caption bos-num">{formatBytes(item.size)}</span> : null}
                       <span className="bos-caption">{formatDate(item.modifiedTime)}</span>
-                      {result ? resultPill(result) : null}
+                      {result ? resultPill(result, t) : null}
                     </li>
                   );
                 })}
@@ -304,7 +318,7 @@ export function DrivePanel({ folder, canWrite, onImported }: { folder: string; c
             {loading ? <p className="bos-caption">Loading…</p> : null}
             {nextPageToken && !loading ? (
               <Button className="self-start" onClick={() => void load(path[path.length - 1]?.id ?? "root", nextPageToken)} disabled={busy}>
-                Show more
+                {t("sections.files.drive.showMore")}
               </Button>
             ) : null}
           </div>

@@ -10,7 +10,8 @@ import { Agenda } from "@/components/business-os/admin/calendar/agenda";
 import { dayShort, monthTitle, useToday } from "@/components/business-os/admin/calendar/clock";
 import { DayPanel } from "@/components/business-os/admin/calendar/day-panel";
 import { EventSheet, type EventSheetState } from "@/components/business-os/admin/calendar/event-sheet";
-import { CATEGORY_LEGEND, SOURCE_LEGEND, filterKey } from "@/components/business-os/admin/calendar/legend";
+import { useBosT } from "@/components/business-os/i18n-provider";
+import { CATEGORY_VISUAL, SOURCE_VISUAL, categoryLegendLabel, filterKey, sourceLegendLabel } from "@/components/business-os/admin/calendar/legend";
 import { MonthGrid } from "@/components/business-os/admin/calendar/month-grid";
 import type { CalendarActions, EventPrefill } from "@/components/business-os/admin/calendar/parts";
 import { Summary } from "@/components/business-os/admin/calendar/summary";
@@ -24,9 +25,9 @@ import type { WorkspaceData } from "@/lib/business-os/workspace/load";
 
 const MIGRATION = "20261108150000_calendar.sql";
 const VIEWS: [CalendarView, string, string][] = [
-  ["month", "Month", "M"],
-  ["week", "Week", "W"],
-  ["agenda", "Agenda", "A"],
+  ["month", "month", "M"],
+  ["week", "week", "W"],
+  ["agenda", "agenda", "A"],
 ];
 
 /* ---------- Hidden filters, remembered per browser ---------- */
@@ -98,11 +99,13 @@ function shift(anchor: string, view: CalendarView, direction: 1 | -1): string {
 }
 
 export function Calendar({ query, data, canWrite }: { query: WorkspaceQuery; data: WorkspaceData; canWrite: boolean }) {
+  const t = useBosT();
   const calendar = data.calendar;
   if (!calendar || "error" in calendar) {
     return (
       <Notice tone="bad">
-        The calendar couldn&apos;t load{calendar && "error" in calendar ? ` (${humanize(calendar.error).toLowerCase()})` : ""}. Reload the page to try again.
+        {t("sections.calendar.loadError")}
+        {calendar && "error" in calendar ? ` (${humanize(calendar.error).toLowerCase()})` : ""}. {t("sections.calendar.reloadHint")}
       </Notice>
     );
   }
@@ -126,7 +129,9 @@ function CalendarBody({
 }) {
   const router = useRouter();
   const toast = useToast();
+  const t = useBosT();
   const today = useToday();
+  const views = VIEWS.map(([value, key, shortcut]) => [value, t(`sections.calendar.views.${key}`), shortcut] as const);
   const anchor = isDay(query.anchor) ? query.anchor : today;
   const view = params.view;
   const range = viewRange(anchor, view);
@@ -168,14 +173,14 @@ function CalendarBody({
     const list: { key: string; label: string; color: string; count: number }[] = [];
     for (const category of CALENDAR_CATEGORIES) {
       const count = counts.get(`category:${category}`);
-      if (count) list.push({ key: `category:${category}`, label: CATEGORY_LEGEND[category].label, color: CATEGORY_LEGEND[category].color, count });
+      if (count) list.push({ key: `category:${category}`, label: categoryLegendLabel(category, t), color: CATEGORY_VISUAL[category].color, count });
     }
     for (const source of CALENDAR_SOURCES) {
       const count = counts.get(`source:${source}`);
-      if (count) list.push({ key: `source:${source}`, label: SOURCE_LEGEND[source].label, color: SOURCE_LEGEND[source].color, count });
+      if (count) list.push({ key: `source:${source}`, label: sourceLegendLabel(source, t), color: SOURCE_VISUAL[source].color, count });
     }
     return list;
-  }, [items]);
+  }, [items, t]);
 
   const [openDay, setOpenDay] = useState<string | null>(null);
   const [sheet, setSheet] = useState<EventSheetState>(null);
@@ -228,9 +233,9 @@ function CalendarBody({
       moveEvent: (item, days) => {
         if (!item.record) return;
         const change = moveChange(item, days);
-        void update(item, change, { startsOn: change.start, endsOn: change.end }, `Moved to ${dayShort(change.start)}`);
+        void update(item, change, { startsOn: change.start, endsOn: change.end }, t("sections.calendar.toast.moved", { day: dayShort(change.start) }));
       },
-      markDone: (item) => void update(item, { status: "done" }, { status: "done" }, "Marked done"),
+      markDone: (item) => void update(item, { status: "done" }, { status: "done" }, t("sections.calendar.toast.markedDone")),
       deleteEvent: async (item) => {
         if (!item.record) return false;
         const response = await businessPost("/api/business-os/calendar/events/delete", { id: item.record.id });
@@ -245,12 +250,12 @@ function CalendarBody({
           for (const other of loaded) if (other.source === "event" && other.sourceId === sourceId) next[other.id] = { deleted: true };
           return next;
         });
-        toast("Event deleted");
+        toast(t("sections.calendar.toast.deleted"));
         router.refresh();
         return true;
       },
     }),
-    [canWrite, newEvent, update, toast, router, loaded],
+    [canWrite, newEvent, update, toast, router, loaded, t],
   );
 
   const prevHref = href(shift(anchor, view, -1));
@@ -274,7 +279,7 @@ function CalendarBody({
       else if (event.key === "ArrowRight") router.push(nextHref);
       else if (key === "t") goToday();
       else if (key === "m" || key === "w" || key === "a") {
-        const next = VIEWS.find(([, , shortcut]) => shortcut.toLowerCase() === key)?.[0];
+        const next = views.find(([, , shortcut]) => shortcut.toLowerCase() === key)?.[0];
         if (next && next !== view) router.push(href(anchor, { view: next }));
       } else if (key === "n" && canWrite) startNew();
       else return;
@@ -298,43 +303,45 @@ function CalendarBody({
     <div className="bos-cal-root">
       {eventsFailed ? (
         <Notice tone="warn">
-          Events made on the calendar couldn&apos;t load, so only dates from the other tabs are shown. If the calendar is new here, apply migration <code className="bos-mono">{MIGRATION}</code>.
+          {t("sections.calendar.eventsLoadError")} <code className="bos-mono">{MIGRATION}</code>.
         </Notice>
       ) : null}
       {failedSources.length ? (
         <Notice tone="warn">
-          Some dates are missing because these couldn&apos;t load: {failedSources.map((source) => (SOURCE_LEGEND[source as keyof typeof SOURCE_LEGEND]?.label ?? humanize(source)).toLowerCase()).join(", ")}.
+          {t("sections.calendar.sourcesLoadError", {
+            list: failedSources.map((source) => (CALENDAR_SOURCES.includes(source as (typeof CALENDAR_SOURCES)[number]) ? sourceLegendLabel(source as (typeof CALENDAR_SOURCES)[number], t) : humanize(source)).toLowerCase()).join(", "),
+          })}
         </Notice>
       ) : null}
 
       <header className="bos-cal-head">
         <div className="bos-cal-nav">
-          <ButtonLink href={prevHref} onClick={navigate(prevHref)} variant="ghost" iconOnly aria-label="Previous" aria-keyshortcuts="ArrowLeft" title="Previous (←)">
+          <ButtonLink href={prevHref} onClick={navigate(prevHref)} variant="ghost" iconOnly aria-label={t("sections.calendar.nav.previous")} aria-keyshortcuts="ArrowLeft" title={t("sections.calendar.nav.previousHint")}>
             <ChevronLeftIcon />
           </ButtonLink>
           <h2 className="bos-cal-title" aria-live="polite">
             {rangeTitle(anchor, view)}
           </h2>
-          <ButtonLink href={nextHref} onClick={navigate(nextHref)} variant="ghost" iconOnly aria-label="Next" aria-keyshortcuts="ArrowRight" title="Next (→)">
+          <ButtonLink href={nextHref} onClick={navigate(nextHref)} variant="ghost" iconOnly aria-label={t("sections.calendar.nav.next")} aria-keyshortcuts="ArrowRight" title={t("sections.calendar.nav.nextHint")}>
             <ChevronRightIcon />
           </ButtonLink>
           <ButtonLink
             href={todayHref}
             size="sm"
             aria-keyshortcuts="T"
-            title="Today (T)"
+            title={t("sections.calendar.nav.todayHint")}
             onClick={(event) => {
               if (event.metaKey || event.ctrlKey || event.shiftKey) return;
               event.preventDefault();
               goToday();
             }}
           >
-            Today
+            {t("sections.calendar.nav.today")}
           </ButtonLink>
         </div>
         <div className="bos-cal-head__end">
-          <nav className="bos-seg" aria-label="View">
-            {VIEWS.map(([value, label, shortcut]) => {
+          <nav className="bos-seg" aria-label={t("sections.calendar.nav.view")}>
+            {views.map(([value, label, shortcut]) => {
               const target = href(anchor, { view: value });
               return (
                 <a key={value} href={target} onClick={navigate(target)} className="bos-seg__item" aria-current={view === value ? "true" : undefined} aria-keyshortcuts={shortcut} title={`${label} (${shortcut})`}>
@@ -344,9 +351,9 @@ function CalendarBody({
             })}
           </nav>
           {canWrite ? (
-            <Button variant="primary" onClick={startNew} aria-keyshortcuts="N" aria-label="New event" title="New event (N)">
+            <Button variant="primary" onClick={startNew} aria-keyshortcuts="N" aria-label={t("sections.calendar.nav.newEvent")} title={t("sections.calendar.nav.newEventHint")}>
               <PlusIcon size={16} />
-              New<span className="bos-cal-wide"> event</span>
+              {t("sections.calendar.nav.newEventShort")}
             </Button>
           ) : null}
         </div>
@@ -354,7 +361,7 @@ function CalendarBody({
 
       <Summary items={visible} range={range} />
 
-      <div className="bos-chips bos-cal-filters" role="group" aria-label="Show on the calendar">
+      <div className="bos-chips bos-cal-filters" role="group" aria-label={t("sections.calendar.filters.label")}>
         {chips.map((chip) => {
           const on = !hidden.has(chip.key);
           return (
@@ -377,13 +384,13 @@ function CalendarBody({
           onClick={navigate(href(anchor, { layers: bankOn ? [] : ["bank"] }))}
           className={cx("bos-chip bos-cal-chip bos-cal-chip--layer")}
           data-on={bankOn ? "" : undefined}
-          aria-label={`Bank transactions, ${bankOn ? "on" : "off"}`}
-          style={{ "--cal-tone": SOURCE_LEGEND.bank.color } as CSSProperties}
-          title={bankOn ? "Hide bank transactions" : "Show bank transactions"}
+          aria-label={t("sections.calendar.filters.bankAria", { on: bankOn ? t("sections.calendar.filters.on") : t("sections.calendar.filters.off") })}
+          style={{ "--cal-tone": SOURCE_VISUAL.bank.color } as CSSProperties}
+          title={bankOn ? t("sections.calendar.filters.bankHide") : t("sections.calendar.filters.bankShow")}
         >
           <span className="bos-cal-chip__dot" aria-hidden />
-          Bank
-          <span className="bos-cal-chip__count">{bankOn ? "On" : "Off"}</span>
+          {t("sections.calendar.filters.bank")}
+          <span className="bos-cal-chip__count">{bankOn ? t("sections.calendar.filters.on") : t("sections.calendar.filters.off")}</span>
         </a>
       </div>
 
@@ -396,24 +403,17 @@ function CalendarBody({
       )}
       {view !== "agenda" && nothingHere ? (
         <p className="bos-caption bos-cal-quiet">
-          Nothing dated in this {view}.
+          {t("sections.calendar.empty.inView", { view: t(`sections.calendar.views.${view}`) })}
           {canWrite ? (
             <>
-              <span className="bos-cal-wide"> Drag across days or press N to add an event.</span>
-              <span className="bos-cal-narrow"> Tap a day to add an event.</span>
+              <span className="bos-cal-wide"> {t("sections.calendar.empty.addWide")}</span>
+              <span className="bos-cal-narrow"> {t("sections.calendar.empty.addNarrow")}</span>
             </>
           ) : null}
         </p>
       ) : null}
       {view !== "agenda" ? (
-        <p className="bos-caption bos-cal-keys bos-desktop-only">
-          <kbd>←</kbd> <kbd>→</kbd> move, <kbd>T</kbd> today, <kbd>M</kbd> <kbd>W</kbd> <kbd>A</kbd> switch view{canWrite ? (
-            <>
-              , <kbd>N</kbd> new event, or drag across days
-            </>
-          ) : null}
-          .
-        </p>
+        <p className="bos-caption bos-cal-keys bos-desktop-only">{t("sections.calendar.keysHint", { write: canWrite ? t("sections.calendar.keysWrite") : "" })}</p>
       ) : null}
 
       <DayPanel day={openDay} items={visible} today={today} actions={actions} onClose={() => setOpenDay(null)} />

@@ -1,4 +1,5 @@
 import type { AnchorHTMLAttributes, ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
+import type { BosTranslate } from "@/lib/business-os/t";
 import {
   AlertIcon,
   CheckCircleIcon,
@@ -187,10 +188,33 @@ export function statusTone(status: string | null | undefined): Tone {
   return (status && STATUS[status]?.tone) || "muted";
 }
 
-export function StatusPill({ status, label, tone, title, compact }: { status?: string | null; label?: ReactNode; tone?: Tone; title?: string; compact?: boolean }) {
+/** Resolve a status pill label from the dictionary when `t` is provided (server or client). */
+export function statusLabel(status: string, t: BosTranslate): string {
+  const path = `status.${status}`;
+  const translated = t(path);
+  if (translated !== path) return translated;
+  return STATUS[status]?.label ?? status.replaceAll("_", " ");
+}
+
+export function StatusPill({
+  status,
+  label,
+  tone,
+  title,
+  compact,
+  t,
+}: {
+  status?: string | null;
+  label?: ReactNode;
+  tone?: Tone;
+  title?: string;
+  compact?: boolean;
+  t?: BosTranslate;
+}) {
   const known = status ? STATUS[status] : undefined;
   const resolvedTone = tone ?? known?.tone ?? "muted";
-  const text = label ?? known?.label ?? (status ? status.replaceAll("_", " ") : "Unknown");
+  const autoLabel = status ? (t ? statusLabel(status, t) : known?.label) : undefined;
+  const text = label ?? autoLabel ?? (status ? status.replaceAll("_", " ") : t ? t("status.unknown") : "Unknown");
   return (
     <span className="bos-pill" data-tone={resolvedTone} data-compact={compact ? "" : undefined} title={title ?? (compact && typeof text === "string" ? text : undefined)}>
       {TONE_ICON[resolvedTone]}

@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "r
 import { useRouter } from "next/navigation";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { businessGet, businessPost } from "@/components/business-os/business-post";
+import { useBosT } from "@/components/business-os/i18n-provider";
+import type { BosTranslate } from "@/lib/business-os/t";
 import { DownloadIcon, FolderIcon, NoteIcon, UploadIcon } from "@/components/business-os/ui/icons";
 import { Popover, Sheet, useSheetClose, useToast } from "@/components/business-os/ui/overlay";
 import { Button, Checkbox, Notice } from "@/components/business-os/ui/primitives";
@@ -19,7 +21,11 @@ type Step =
   | { kind: "result"; created: number; updated: number; skipped: Skip[] };
 
 const PREVIEW = 8;
-const plural = (count: number, one: string, many = `${one}s`) => `${count.toLocaleString()} ${count === 1 ? one : many}`;
+
+function exportCountLabel(count: number, t: BosTranslate) {
+  const word = count === 1 ? t("brain.vault.noteOne") : t("brain.vault.noteMany");
+  return `${count.toLocaleString()} ${word}`;
+}
 
 function fromFile(file: File, path = file.webkitRelativePath || file.name): Picked {
   return { path, read: () => file.text() };
@@ -65,6 +71,7 @@ async function fromEntry(entry: FileSystemEntry): Promise<Picked[]> {
 export function VaultMenu({ onImported }: { onImported?: () => void } = {}) {
   const router = useRouter();
   const toast = useToast();
+  const t = useBosT();
   const [busy, setBusy] = useState<string | null>(null);
   const [step, setStep] = useState<Step | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -73,18 +80,18 @@ export function VaultMenu({ onImported }: { onImported?: () => void } = {}) {
   const filesInput = useRef<HTMLInputElement>(null);
 
   async function review(load: () => Promise<Picked[]>) {
-    setBusy("Reading files…");
+    setBusy(t("brain.vault.readingFiles"));
     try {
       const picked = await load();
       const plan = planImport(picked);
       if (plan.notes.length === 0) {
-        toast("No Markdown notes found in that selection.", "bad");
+        toast(t("brain.vault.noMarkdown"), "bad");
         return;
       }
       const notes = await Promise.all(plan.notes.map(async (item) => ({ path: item.path, body: await item.read() })));
       setStep({ kind: "review", notes, leftOut: plan.leftOut, duplicates: plan.duplicates, stripRoot: detectStripRoot(notes.map((note) => note.path)) });
     } catch {
-      toast("Those files couldn’t be read. If it’s a .zip, check that it opens on your computer.", "bad");
+      toast(t("brain.vault.readFailed"), "bad");
     } finally {
       setBusy(null);
     }
@@ -176,7 +183,7 @@ export function VaultMenu({ onImported }: { onImported?: () => void } = {}) {
   }, [stepOpen]);
 
   async function exportVault() {
-    setBusy("Preparing export…");
+    setBusy(t("brain.vault.preparingExport"));
     try {
       const archive: Record<string, Uint8Array> = {};
       let count = 0;
@@ -187,11 +194,11 @@ export function VaultMenu({ onImported }: { onImported?: () => void } = {}) {
         if (!response.ok || !payload.result) throw new Error("export_failed");
         for (const note of payload.result.notes) archive[`Business OS/${note.folder ? `${note.folder}/` : ""}${note.title}.md`] = strToU8(note.body);
         count += payload.result.notes.length;
-        setBusy(`Preparing export… ${plural(count, "note")}`);
+        setBusy(t("brain.vault.preparingExportCount", { count: exportCountLabel(count, t) }));
         offset = payload.result.next;
       }
       if (count === 0) {
-        toast("There are no notes to export yet.");
+        toast(t("brain.vault.nothingToExport"));
         return;
       }
       const blob = new Blob([zipSync(archive) as BlobPart], { type: "application/zip" });
@@ -201,9 +208,9 @@ export function VaultMenu({ onImported }: { onImported?: () => void } = {}) {
       anchor.download = exportFileName(new Date());
       anchor.click();
       URL.revokeObjectURL(url);
-      toast(`Exported ${plural(count, "note")}`);
+      toast(t("brain.vault.exported", { count: exportCountLabel(count, t) }));
     } catch {
-      toast("The export failed. Try again.", "bad");
+      toast(t("brain.vault.exportFailed"), "bad");
     } finally {
       setBusy(null);
     }
@@ -212,13 +219,13 @@ export function VaultMenu({ onImported }: { onImported?: () => void } = {}) {
   const importing = step?.kind === "progress";
   return (
     <>
-      <Popover title="Vault" align="end" variant="ghost" size="sm" label={<>Vault</>}>
+      <Popover title={t("brain.vault.title")} align="end" variant="ghost" size="sm" label={<>{t("brain.vault.title")}</>}>
         <div className="bos-vault-menu flex flex-col" role="menu">
-          <VaultItem icon={<FolderIcon size={16} />} label="Import Obsidian folder" hint="Pick your vault folder. Attachments and settings are left out." onSelect={() => folderInput.current?.click()} />
-          <VaultItem icon={<UploadIcon size={16} />} label="Import .zip" hint="A zipped vault or folder of Markdown notes." onSelect={() => zipInput.current?.click()} />
-          <VaultItem icon={<NoteIcon size={16} />} label="Import Markdown files" hint="Pick one or more .md files." onSelect={() => filesInput.current?.click()} />
+          <VaultItem icon={<FolderIcon size={16} />} label={t("brain.vault.importFolder")} hint={t("brain.vault.importFolderHint")} onSelect={() => folderInput.current?.click()} />
+          <VaultItem icon={<UploadIcon size={16} />} label={t("brain.vault.importZip")} hint={t("brain.vault.importZipHint")} onSelect={() => zipInput.current?.click()} />
+          <VaultItem icon={<NoteIcon size={16} />} label={t("brain.vault.importMd")} hint={t("brain.vault.importMdHint")} onSelect={() => filesInput.current?.click()} />
           <div className="bos-menu-sep" />
-          <VaultItem icon={<DownloadIcon size={16} />} label="Export all notes (.zip)" hint="Every note as a Markdown file, in its folder." onSelect={() => void exportVault()} />
+          <VaultItem icon={<DownloadIcon size={16} />} label={t("brain.vault.exportAll")} hint={t("brain.vault.exportAllHint")} onSelect={() => void exportVault()} />
         </div>
       </Popover>
       <input ref={folderInput} type="file" hidden multiple onChange={onPicked} {...({ webkitdirectory: "", directory: "" } as Record<string, string>)} />
@@ -233,8 +240,8 @@ export function VaultMenu({ onImported }: { onImported?: () => void } = {}) {
         <div className="bos-vault-drop" aria-hidden>
           <div className="bos-vault-drop__box">
             <UploadIcon size={28} />
-            <strong>Drop Markdown files, a folder or a .zip to import</strong>
-            <span className="bos-caption">You’ll see what will be imported before anything changes.</span>
+            <strong>{t("brain.vault.dropTitle")}</strong>
+            <span className="bos-caption">{t("brain.vault.dropHint")}</span>
           </div>
         </div>
       ) : null}
@@ -245,25 +252,25 @@ export function VaultMenu({ onImported }: { onImported?: () => void } = {}) {
           if (step?.kind === "result") finish();
           else setStep(null);
         }}
-        title={step?.kind === "result" ? "Import finished" : step?.kind === "progress" ? "Importing notes" : "Import notes"}
+        title={step?.kind === "result" ? t("brain.vault.sheetDone") : step?.kind === "progress" ? t("brain.vault.sheetImporting") : t("brain.vault.sheetImport")}
         footer={
           step?.kind === "review" ? (
             <>
-              <Button onClick={() => setStep(null)}>Cancel</Button>
+              <Button onClick={() => setStep(null)}>{t("common.cancel")}</Button>
               <Button variant="primary" onClick={() => void runImport(step.notes, step.stripRoot, step.duplicates)}>
-                Import {plural(step.notes.length, "note")}
+                {t("brain.vault.importBtn", { count: exportCountLabel(step.notes.length, t) })}
               </Button>
             </>
           ) : step?.kind === "result" ? (
             <Button variant="primary" onClick={finish}>
-              Done
+              {t("brain.vault.done")}
             </Button>
           ) : null
         }
       >
-        {step?.kind === "review" ? <Review step={step} onStripRoot={(stripRoot) => setStep({ ...step, stripRoot })} /> : null}
-        {step?.kind === "progress" ? <Progress done={step.done} total={step.total} /> : null}
-        {step?.kind === "result" ? <Result step={step} /> : null}
+        {step?.kind === "review" ? <Review step={step} onStripRoot={(stripRoot) => setStep({ ...step, stripRoot })} t={t} /> : null}
+        {step?.kind === "progress" ? <Progress done={step.done} total={step.total} t={t} /> : null}
+        {step?.kind === "result" ? <Result step={step} t={t} /> : null}
       </Sheet>
     </>
   );
@@ -290,40 +297,40 @@ function VaultItem({ icon, label, hint, onSelect }: { icon: ReactNode; label: st
   );
 }
 
-function Review({ step, onStripRoot }: { step: Extract<Step, { kind: "review" }>; onStripRoot: (value: boolean) => void }) {
+function Review({ step, onStripRoot, t }: { step: Extract<Step, { kind: "review" }>; onStripRoot: (value: boolean) => void; t: BosTranslate }) {
   const paths = step.notes.map((note) => note.path);
   const inFolders = countInFolders(paths, step.stripRoot);
   const nested = paths.some((path) => path.includes("/"));
   const example = paths.find((path) => path.split("/").length >= 3);
-  const exampleText = example ? `“${example}” → folder “${folderFromPath(example, true)}”` : "“My Vault/Clients/Acme.md” → folder “Clients”";
+  const exampleText = example
+    ? t("brain.vault.stripExample", { path: example, folder: folderFromPath(example, true) })
+    : t("brain.vault.stripExampleDefault");
   return (
     <div className="bos-vault">
       <ul className="bos-vault-stats">
         <li>
-          <strong>{plural(step.notes.length, "note")}</strong> found
+          <strong>{step.notes.length === 1 ? t("brain.vault.foundOne") : t("brain.vault.foundMany", { n: step.notes.length })}</strong>
         </li>
         {inFolders > 0 ? (
           <li>
-            <strong>{inFolders.toLocaleString()}</strong> will go into folders
+            <strong>{t("brain.vault.willFolder", { n: inFolders.toLocaleString() })}</strong>
           </li>
         ) : null}
         {step.leftOut > 0 ? (
           <li>
-            <strong>{plural(step.leftOut, "file")}</strong> left out (attachments, settings and other non-Markdown files)
+            <strong>{t("brain.vault.leftOut", { n: step.leftOut })}</strong>
           </li>
         ) : null}
         {step.duplicates.length > 0 ? (
           <li>
-            <strong>{plural(step.duplicates.length, "file")}</strong> skipped because another file has the same title
+            <strong>{t("brain.vault.dupSkipped", { n: step.duplicates.length })}</strong>
           </li>
         ) : null}
       </ul>
-      <p className="bos-body">
-        Notes are matched by title. If a note with the same title already exists here, its text, folder and tags are replaced by the imported version. Links between notes and #tags are rebuilt automatically. Images and other attachments are not imported.
-      </p>
-      {nested ? <Checkbox label={`Drop the top folder name (e.g. ${exampleText})`} checked={step.stripRoot} onChange={(event) => onStripRoot(event.target.checked)} /> : null}
+      <p className="bos-body">{t("brain.vault.importExplain")}</p>
+      {nested ? <Checkbox label={t("brain.vault.stripRootLabel", { example: exampleText })} checked={step.stripRoot} onChange={(event) => onStripRoot(event.target.checked)} /> : null}
       <div>
-        <h3 className="bos-vault-heading">Preview</h3>
+        <h3 className="bos-vault-heading">{t("brain.vault.previewHeading")}</h3>
         <ul className="bos-vault-list">
           {step.notes.slice(0, PREVIEW).map((note) => {
             const folder = folderFromPath(note.path, step.stripRoot);
@@ -332,64 +339,81 @@ function Review({ step, onStripRoot }: { step: Extract<Step, { kind: "review" }>
                 <span className="bos-vault-list__path">{note.path}</span>
                 <span className="bos-vault-list__to">
                   → {titleFromPath(note.path)}
-                  {folder ? <span className="bos-caption"> in {folder}</span> : null}
+                  {folder ? <span className="bos-caption"> {t("brain.vault.inFolder", { folder })}</span> : null}
                 </span>
               </li>
             );
           })}
         </ul>
-        {step.notes.length > PREVIEW ? <p className="bos-caption">and {plural(step.notes.length - PREVIEW, "more note")}</p> : null}
+        {step.notes.length > PREVIEW ? (
+          <p className="bos-caption">
+            {t("brain.vault.andMore", {
+              count:
+                step.notes.length - PREVIEW === 1
+                  ? `1 ${t("brain.vault.moreNoteOne")}`
+                  : `${step.notes.length - PREVIEW} ${t("brain.vault.moreNoteMany")}`,
+            })}
+          </p>
+        ) : null}
       </div>
     </div>
   );
 }
 
-function Progress({ done, total }: { done: number; total: number }) {
+function Progress({ done, total, t }: { done: number; total: number; t: BosTranslate }) {
   const percent = total ? Math.round((done / total) * 100) : 0;
   return (
     <div className="bos-vault">
       <p className="bos-body" aria-live="polite">
-        Importing {done.toLocaleString()} of {total.toLocaleString()}…
+        {t("brain.vault.importingProgress", { done: done.toLocaleString(), total: total.toLocaleString() })}
       </p>
-      <div className="bos-vault-bar" role="progressbar" aria-label="Import progress" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} aria-valuetext={`${done} of ${total} notes`}>
+      <div
+        className="bos-vault-bar"
+        role="progressbar"
+        aria-label={t("brain.vault.progressAria")}
+        aria-valuemin={0}
+        aria-valuemax={total}
+        aria-valuenow={done}
+        aria-valuetext={t("brain.vault.progressVal", { done, total })}
+      >
         <span style={{ width: `${percent}%` }} />
       </div>
-      <p className="bos-caption">Keep this page open until the import finishes.</p>
+      <p className="bos-caption">{t("brain.vault.keepOpen")}</p>
     </div>
   );
 }
 
-function Result({ step }: { step: Extract<Step, { kind: "result" }> }) {
+function Result({ step, t }: { step: Extract<Step, { kind: "result" }>; t: BosTranslate }) {
   return (
     <div className="bos-vault">
       <dl className="bos-vault-result">
         <div>
-          <dt>New</dt>
+          <dt>{t("brain.vault.resultNew")}</dt>
           <dd>{step.created.toLocaleString()}</dd>
         </div>
         <div>
-          <dt>Updated</dt>
+          <dt>{t("brain.vault.resultUpdated")}</dt>
           <dd>{step.updated.toLocaleString()}</dd>
         </div>
         <div data-tone={step.skipped.length ? "bad" : undefined}>
-          <dt>Skipped</dt>
+          <dt>{t("brain.vault.resultSkipped")}</dt>
           <dd>{step.skipped.length.toLocaleString()}</dd>
         </div>
       </dl>
       {step.skipped.length > 0 ? (
         <details className="bos-vault-skipped">
-          <summary>See why {plural(step.skipped.length, "file was", "files were")} skipped</summary>
+          <summary>{step.skipped.length === 1 ? t("brain.vault.seeSkippedOne") : t("brain.vault.seeSkippedMany", { n: step.skipped.length })}</summary>
           <ul className="bos-vault-list">
             {step.skipped.map((item, index) => (
               <li key={`${item.path}-${index}`}>
-                <span className="bos-vault-list__path">{item.path || "(no name)"}</span>
-                <span className="bos-caption">{skipReason(item.reason)}</span>
+                <span className="bos-vault-list__path">{item.path || t("brain.vault.noName")}</span>
+                <span className="bos-caption">{skipReason(item.reason, t)}</span>
               </li>
             ))}
           </ul>
         </details>
       ) : (
-        <p className="bos-body">Everything was imported.</p>
+        <p className="bos-body">{t("brain.vault.allImported")}</p>
       )}
     </div>
   );

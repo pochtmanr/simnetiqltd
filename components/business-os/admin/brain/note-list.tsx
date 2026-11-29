@@ -2,6 +2,8 @@
 
 import { useEffect, useId, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { businessGet } from "@/components/business-os/business-post";
+import { useBosLocale, useBosT } from "@/components/business-os/i18n-provider";
+import type { BosTranslate } from "@/lib/business-os/t";
 import { AudienceIcon, CalendarIcon, ChartIcon, CheckCircleIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, FolderIcon, NoteIcon, PlusIcon, ProjectIcon, SearchIcon, SortIcon, UserIcon } from "@/components/business-os/ui/icons";
 import { useFolderColors } from "@/components/business-os/admin/brain/folder-colors";
 import { buildFolderTree, folderAncestors, folderColor, type FolderColors, type FolderNode } from "@/components/business-os/admin/brain/note-shared";
@@ -48,8 +50,12 @@ function Snippet({ text }: { text: string }) {
   return <>{parts.map((part, index) => (index % 2 === 1 ? <mark key={index}>{part}</mark> : part))}</>;
 }
 
-function plural(count: number, word: string) {
-  return `${count} ${count === 1 ? word : `${word}s`}`;
+function noteCountLabel(count: number, t: BosTranslate) {
+  return count === 1 ? t("sections.notes.noteOne") : t("sections.notes.noteMany", { n: count });
+}
+
+function linkCountLabel(count: number, t: BosTranslate) {
+  return count === 1 ? t("sections.notes.linkOne") : t("sections.notes.linkMany", { n: count });
 }
 
 const TEMPLATE_ICONS: Record<string, ReactNode> = {
@@ -73,34 +79,45 @@ function StartItem({ icon, label, hint, onSelect }: { icon: ReactNode; label: st
 }
 
 /** Contents of the "Start a note" popover; closes it after a choice. */
-function NewNoteOptions({ daily, onBlank, onDaily, onTemplate }: { daily: boolean; onBlank: () => void; onDaily: () => void; onTemplate: (id: string) => void }) {
+function NewNoteOptions({ daily, onBlank, onDaily, onTemplate, t, locale }: { daily: boolean; onBlank: () => void; onDaily: () => void; onTemplate: (id: string) => void; t: BosTranslate; locale: string }) {
   const close = useSheetClose();
   const pick = (action: () => void) => () => {
     close();
     action();
   };
-  const today = new Date().toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+  const today = new Date().toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" });
   return (
-    <div className="bos-notes-menu" role="menu" aria-label="Start a note">
-      <StartItem icon={<PlusIcon size={16} />} label="Blank note" hint="An empty page. Same as the New button." onSelect={pick(onBlank)} />
-      <StartItem icon={<CalendarIcon size={16} />} label={daily ? "Open today's daily note" : "Today's daily note"} hint={`${today} · focus, notes and what got done`} onSelect={pick(onDaily)} />
+    <div className="bos-notes-menu" role="menu" aria-label={t("brain.templates.startMenuAria")}>
+      <StartItem icon={<PlusIcon size={16} />} label={t("brain.templates.blankLabel")} hint={t("brain.templates.blankHint")} onSelect={pick(onBlank)} />
+      <StartItem
+        icon={<CalendarIcon size={16} />}
+        label={daily ? t("brain.templates.dailyOpenLabel") : t("brain.templates.dailyNewLabel")}
+        hint={t("brain.templates.dailyHint", { date: today })}
+        onSelect={pick(onDaily)}
+      />
       <div className="bos-menu-sep" />
-      <p className="bos-menu-label">Templates</p>
+      <p className="bos-menu-label">{t("brain.templates.templatesHeading")}</p>
       {NOTE_TEMPLATES.map((template) => (
-        <StartItem key={template.id} icon={TEMPLATE_ICONS[template.id] ?? <NoteIcon size={16} />} label={template.label} hint={template.description} onSelect={pick(() => onTemplate(template.id))} />
+        <StartItem
+          key={template.id}
+          icon={TEMPLATE_ICONS[template.id] ?? <NoteIcon size={16} />}
+          label={t(`brain.templates.${template.id}.label`)}
+          hint={t(`brain.templates.${template.id}.description`)}
+          onSelect={pick(() => onTemplate(template.id))}
+        />
       ))}
     </div>
   );
 }
 
-function SortOptions({ sort }: { sort: Sort }) {
+function SortOptions({ sort, t }: { sort: Sort; t: BosTranslate }) {
   const close = useSheetClose();
   const options: [Sort, string][] = [
-    ["recent", "Recently edited"],
-    ["title", "A–Z"],
+    ["recent", t("sections.notes.sortRecent")],
+    ["title", t("sections.notes.sortTitleAz")],
   ];
   return (
-    <div role="menu" aria-label="Sort notes">
+    <div role="menu" aria-label={t("sections.notes.sortTitle")}>
       {options.map(([value, label]) => (
         <button
           key={value}
@@ -120,19 +137,20 @@ function SortOptions({ sort }: { sort: Sort }) {
   );
 }
 
-type RowProps = { selected: string | null; onSelect: (id: string) => void; hits: Hit[] | null; backlinks: Map<string, Set<string>>; pickedColors: FolderColors };
+type RowProps = { selected: string | null; onSelect: (id: string) => void; hits: Hit[] | null; backlinks: Map<string, Set<string>>; pickedColors: FolderColors; t: BosTranslate };
 
-function NoteRow({ note, showFolder, selected, onSelect, hits, backlinks, pickedColors }: RowProps & { note: NoteMeta; showFolder: boolean }) {
+function NoteRow({ note, showFolder, selected, onSelect, hits, backlinks, pickedColors, t }: RowProps & { note: NoteMeta; showFolder: boolean; t: BosTranslate }) {
   const snippet = hits?.find((item) => item.id === note.id)?.snippet;
   const from = backlinks.get(note.key);
   const linked = from ? from.size - (from.has(note.id) ? 1 : 0) : 0;
+  const linkedLabel = linked > 0 ? t("sections.notes.linkedFrom", { label: noteCountLabel(linked, t) }) : "";
   return (
     <li>
       <button type="button" className="bos-note-item" aria-current={note.id === selected ? "true" : undefined} onClick={() => onSelect(note.id)}>
         <span className="bos-notes-row__head">
           <span className="bos-note-item__title">{note.title}</span>
           {linked > 0 ? (
-            <span className="bos-notes-row__links" title={`Linked from ${plural(linked, "note")}`} aria-label={`Linked from ${plural(linked, "note")}`}>
+            <span className="bos-notes-row__links" title={linkedLabel} aria-label={linkedLabel}>
               ← {linked}
             </span>
           ) : null}
@@ -221,6 +239,8 @@ export function NoteList({
   /** The vault import/export menu, rendered in the toolbar for writers. */
   vault: ReactNode;
 }) {
+  const t = useBosT();
+  const locale = useBosLocale();
   const [pickedColors] = useFolderColors();
   const searchId = useId();
   const sort = useSyncExternalStore(subscribeSort, readSort, () => "recent" as Sort);
@@ -316,8 +336,8 @@ export function NoteList({
 
   const filtered = folder !== null || query !== "";
   const tree = useMemo(() => buildFolderTree(visible), [visible]);
-  const rowProps: RowProps = { selected, onSelect, hits, backlinks, pickedColors };
-  const folderName = (name: string) => name || "Top level";
+  const rowProps: RowProps = { selected, onSelect, hits, backlinks, pickedColors, t };
+  const folderName = (name: string) => name || t("sections.notes.topLevel");
 
   function clear() {
     setFolder(null);
@@ -341,8 +361,8 @@ export function NoteList({
   }
 
   const activeLabel = [
-    folder !== null ? `in ${folderName(folder)}` : null,
-    tagFilter !== null ? `tagged #${tagFilter}` : query ? `matching “${filter.trim()}”` : null,
+    folder !== null ? t("sections.notes.filterInFolder", { name: folderName(folder) }) : null,
+    tagFilter !== null ? t("sections.notes.filterTagged", { tag: tagFilter }) : query ? t("sections.notes.filterMatching", { q: filter.trim() }) : null,
   ]
     .filter(Boolean)
     .join(", ");
@@ -350,7 +370,7 @@ export function NoteList({
   const shownTags = allTags ? tags : tags.slice(0, TOP_TAGS);
 
   return (
-    <aside className="bos-notes__list" aria-label="Notes">
+    <aside className="bos-notes__list" aria-label={t("sections.notes.listAria")}>
       <div className="bos-notes-bar">
         <div className="bos-notes-search">
           <SearchIcon size={16} />
@@ -358,9 +378,9 @@ export function NoteList({
             id={searchId}
             className="bos-notes-search__input"
             type="search"
-            aria-label="Search notes"
+            aria-label={t("sections.notes.searchLabel")}
             aria-keyshortcuts="/"
-            placeholder="Search notes"
+            placeholder={t("sections.notes.searchPlaceholder")}
             autoComplete="off"
             spellCheck={false}
             value={filter}
@@ -373,41 +393,55 @@ export function NoteList({
             }}
           />
           {filter ? (
-            <button type="button" className="bos-notes-search__clear" aria-label="Clear search" onClick={() => {
+            <button type="button" className="bos-notes-search__clear" aria-label={t("sections.notes.clearSearch")} onClick={() => {
               onFilter("");
               document.getElementById(searchId)?.focus();
             }}>
               <CloseIcon size={14} />
             </button>
           ) : (
-            <kbd className="bos-notes-search__key" aria-hidden="true" title="Press / to search">/</kbd>
+            <kbd className="bos-notes-search__key" aria-hidden="true" title={t("sections.notes.searchShortcutTitle")}>
+              /
+            </kbd>
           )}
         </div>
         {canWrite ? (
           <div className="bos-notes-new">
-            <button type="button" className="bos-notes-new__main" title="New blank note" onClick={() => onCreate()}>
+            <button type="button" className="bos-notes-new__main" title={t("sections.notes.newBlankTitle")} onClick={() => onCreate()}>
               <PlusIcon size={16} />
-              New
+              {t("sections.notes.newNote")}
             </button>
-            <Popover label={<ChevronDownIcon size={14} />} title="Start a note" ariaLabel="More ways to start a note" variant="primary" iconOnly align="end" buttonClassName="bos-notes-new__more">
-              <NewNoteOptions daily={dailyExists} onBlank={() => onCreate()} onDaily={openDaily} onTemplate={createFromTemplate} />
+            <Popover label={<ChevronDownIcon size={14} />} title={t("sections.notes.startNoteTitle")} ariaLabel={t("sections.notes.startNoteAria")} variant="primary" iconOnly align="end" buttonClassName="bos-notes-new__more">
+              <NewNoteOptions daily={dailyExists} onBlank={() => onCreate()} onDaily={openDaily} onTemplate={createFromTemplate} t={t} locale={locale} />
             </Popover>
           </div>
         ) : null}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <div className="bos-seg" role="tablist" aria-label="View">
+        <div className="bos-seg" role="tablist" aria-label={t("sections.notes.viewAria")}>
           <button type="button" role="tab" className="bos-seg__item" aria-selected={view === "note"} onClick={() => onView("note")}>
-            Notes
+            {t("sections.notes.tabNotes")}
           </button>
           <button type="button" role="tab" className="bos-seg__item" aria-selected={view === "graph"} onClick={() => onView("graph")}>
-            Graph
+            {t("sections.notes.tabGraph")}
           </button>
         </div>
         <span className="flex-1" />
         {notes.length > 1 ? (
-          <Popover label={<><SortIcon size={14} />{sort === "title" ? "A–Z" : "Recent"}</>} title="Sort notes" ariaLabel={`Sort notes: ${sort === "title" ? "A–Z" : "recently edited"}`} variant="ghost" size="sm" align="end">
-            <SortOptions sort={sort} />
+          <Popover
+            label={
+              <>
+                <SortIcon size={14} />
+                {sort === "title" ? t("sections.notes.sortChipAz") : t("sections.notes.sortChipRecent")}
+              </>
+            }
+            title={t("sections.notes.sortTitle")}
+            ariaLabel={sort === "title" ? t("sections.notes.sortAriaTitle") : t("sections.notes.sortAriaRecent")}
+            variant="ghost"
+            size="sm"
+            align="end"
+          >
+            <SortOptions sort={sort} t={t} />
           </Popover>
         ) : null}
         {canWrite ? vault : null}
@@ -417,7 +451,7 @@ export function NoteList({
         <div className="bos-notes-filters">
           {folders.length > 1 ? (
             <details open={open.folders} onToggle={(event) => { const isOpen = event.currentTarget.open; setOpen((value) => ({ ...value, folders: isOpen })); }}>
-              <summary>Folders</summary>
+              <summary>{t("sections.notes.folders")}</summary>
               <div className="bos-chips">
                 {folders.map(([name, count]) => (
                   <button key={name || "_top"} type="button" className="bos-chip bos-notes-chip" aria-pressed={folder === name} onClick={() => setFolder(folder === name ? null : name)}>
@@ -430,7 +464,7 @@ export function NoteList({
           ) : null}
           {tags.length > 0 ? (
             <details open={open.tags} onToggle={(event) => { const isOpen = event.currentTarget.open; setOpen((value) => ({ ...value, tags: isOpen })); }}>
-              <summary>Tags</summary>
+              <summary>{t("sections.notes.tags")}</summary>
               <div className="bos-chips">
                 {shownTags.map(([tag, count]) => (
                   <button key={tag} type="button" className="bos-chip bos-notes-chip" aria-pressed={tagFilter === tag} onClick={() => onFilter(tagFilter === tag ? "" : `#${tag}`)}>
@@ -439,7 +473,7 @@ export function NoteList({
                 ))}
                 {tags.length > TOP_TAGS ? (
                   <button type="button" className="bos-notes-more" aria-expanded={allTags} onClick={() => setAllTags((value) => !value)}>
-                    {allTags ? "Show fewer" : `Show all ${tags.length}`}
+                    {allTags ? t("sections.notes.showFewer") : t("sections.notes.showAllTags", { n: tags.length })}
                   </button>
                 ) : null}
               </div>
@@ -450,9 +484,9 @@ export function NoteList({
 
       {filtered ? (
         <div className="bos-notes-active">
-          <span className="bos-caption min-w-0 flex-1 truncate">Showing notes {activeLabel}</span>
+          <span className="bos-caption min-w-0 flex-1 truncate">{t("sections.notes.showingActive", { label: activeLabel })}</span>
           <Button variant="ghost" size="sm" onClick={clear}>
-            Clear
+            {t("sections.notes.clear")}
           </Button>
         </div>
       ) : null}
@@ -462,42 +496,42 @@ export function NoteList({
           <button type="button" className="bos-notes-start__card" onClick={() => onCreate()}>
             <PlusIcon size={18} />
             <span>
-              <strong>Write your first note</strong>
-              <span className="bos-caption">A page for anything: an idea, a process, a client.</span>
+              <strong>{t("sections.notes.firstNoteTitle")}</strong>
+              <span className="bos-caption">{t("sections.notes.firstNoteBody")}</span>
             </span>
           </button>
           <button type="button" className="bos-notes-start__card" onClick={openDaily}>
             <CalendarIcon size={18} />
             <span>
-              <strong>Start today&apos;s daily note</strong>
-              <span className="bos-caption">A dated page for today&apos;s focus, notes and what got done.</span>
+              <strong>{t("sections.notes.dailyStartTitle")}</strong>
+              <span className="bos-caption">{t("sections.notes.dailyStartBody")}</span>
             </span>
           </button>
           <div className="bos-notes-start__card" data-static="">
             <NoteIcon size={18} />
             <span>
-              <strong>Bring in an Obsidian vault</strong>
-              <span className="bos-caption">Use the Vault menu above to import a folder or .zip of Markdown files. Links and tags come with them.</span>
+              <strong>{t("sections.notes.obsidianTitle")}</strong>
+              <span className="bos-caption">{t("sections.notes.obsidianBody")}</span>
             </span>
           </div>
         </div>
       ) : (
         <Card className="bos-notes__items">
           {notes.length === 0 ? (
-            <EmptyState icon={<NoteIcon />} title="No notes yet">
-              Nothing has been written yet.
+            <EmptyState icon={<NoteIcon />} title={t("sections.notes.emptyTitle")}>
+              {t("sections.notes.emptyBody")}
             </EmptyState>
           ) : visible.length === 0 ? (
             <EmptyState
               icon={<SearchIcon />}
-              title="No notes match"
+              title={t("sections.notes.noMatchTitle")}
               action={
                 <Button size="sm" onClick={clear}>
-                  Clear filters
+                  {t("sections.notes.clearFilters")}
                 </Button>
               }
             >
-              Nothing {activeLabel}.
+              {t("sections.notes.nothingMatches", { label: activeLabel })}
             </EmptyState>
           ) : (
             <ul className="flex flex-col p-1">
@@ -509,8 +543,8 @@ export function NoteList({
         </Card>
       )}
       <p className="bos-caption">
-        {plural(notes.length, "note")} · {plural(links.length, "link")}
-        {filtered ? ` · showing ${visible.length}` : ""}
+        {noteCountLabel(notes.length, t)} · {linkCountLabel(links.length, t)}
+        {filtered ? t("sections.notes.showingCount", { n: visible.length }) : ""}
       </p>
     </aside>
   );

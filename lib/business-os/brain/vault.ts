@@ -3,6 +3,7 @@
  * notes, how they batch for the import route, and what skip codes mean. Pure.
  */
 import { folderFromPath, titleFromPath } from "@/lib/business-os/brain/wikilinks";
+import type { BosTranslate } from "@/lib/business-os/t";
 
 export type VaultFile = { path: string; body: string };
 export type Skip = { path: string; reason: string };
@@ -71,8 +72,16 @@ export function batchFiles(files: VaultFile[]): VaultFile[][] {
   return batches;
 }
 
-/** Plain-English reason for a skip code from the import route (or `upload_failed` from the client). */
-export function skipReason(code: string): string {
+const SKIP_CODES = new Set(["title_invalid", "folder_invalid", "note_too_large", "duplicate_title", "upload_failed"]);
+
+/** Reason for a skip code from the import route (or `upload_failed` from the client). */
+export function skipReason(code: string, t?: BosTranslate): string {
+  if (t && SKIP_CODES.has(code)) {
+    return t(`brain.vault.skip.${code}`);
+  }
+  if (t) {
+    return t("brain.vault.skip.default");
+  }
   switch (code) {
     case "title_invalid":
       return "The file name can’t be a note title. Titles can’t be empty, longer than 200 characters, or use [ ] | # ^ \\ / or :";

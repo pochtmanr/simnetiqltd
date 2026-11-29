@@ -6,15 +6,17 @@
  * A row is "on file" when a stored file carries its tag.
  */
 
+import type { BosTranslate } from "@/lib/business-os/t";
+
 export type ChecklistGroup =
-  | "Formation"
-  | "Ownership"
-  | "Companies House"
-  | "HMRC and VAT"
-  | "Accounts and tax"
-  | "Banking"
-  | "Data protection"
-  | "Contracts and IP";
+  | "formation"
+  | "ownership"
+  | "companies_house"
+  | "hmrc_vat"
+  | "accounts_tax"
+  | "banking"
+  | "data_protection"
+  | "contracts_ip";
 
 export type ChecklistItem = {
   tag: string;
@@ -34,7 +36,7 @@ export const CHECKLIST_FOLDER = "Company";
 export const CHECKLIST: ChecklistItem[] = [
   {
     tag: "req-incorporation-cert",
-    group: "Formation",
+    group: "formation",
     level: "required",
     title: "Certificate of incorporation",
     what: "Proof the company exists, with its number and date. Banks, payment providers and app stores ask for it.",
@@ -42,7 +44,7 @@ export const CHECKLIST: ChecklistItem[] = [
   },
   {
     tag: "req-memorandum",
-    group: "Formation",
+    group: "formation",
     level: "required",
     title: "Memorandum of association",
     what: "The founding statement signed by the first shareholder.",
@@ -50,7 +52,7 @@ export const CHECKLIST: ChecklistItem[] = [
   },
   {
     tag: "req-articles",
-    group: "Formation",
+    group: "formation",
     level: "required",
     title: "Articles of association",
     what: "The company's rule book: how decisions are made and shares are handled.",
@@ -58,7 +60,7 @@ export const CHECKLIST: ChecklistItem[] = [
   },
   {
     tag: "req-register-of-members",
-    group: "Ownership",
+    group: "ownership",
     level: "required",
     title: "Register of members",
     what: "The legal record of who owns the shares. Still required by law, and since November 2025 it must be kept by the company itself; the registers of directors and of people with significant control are now held by Companies House instead.",
@@ -66,7 +68,7 @@ export const CHECKLIST: ChecklistItem[] = [
   },
   {
     tag: "req-share-certificate",
-    group: "Ownership",
+    group: "ownership",
     level: "required",
     title: "Share certificate",
     what: "The certificate for the shares issued at incorporation. It should be issued within two months of the shares being allotted.",
@@ -74,7 +76,7 @@ export const CHECKLIST: ChecklistItem[] = [
   },
   {
     tag: "req-director-id-check",
-    group: "Ownership",
+    group: "ownership",
     level: "required",
     title: "Director identity verification",
     what: "Confirmation that the director has verified their identity with Companies House. Without it the confirmation statement cannot be filed.",
@@ -82,7 +84,7 @@ export const CHECKLIST: ChecklistItem[] = [
   },
   {
     tag: "req-confirmation-statement",
-    group: "Companies House",
+    group: "companies_house",
     level: "required",
     title: "Latest confirmation statement",
     what: "The yearly statement that the details Companies House holds are correct. Filed once a year, within 14 days of the statement date.",
@@ -90,7 +92,7 @@ export const CHECKLIST: ChecklistItem[] = [
   },
   {
     tag: "req-registered-office",
-    group: "Companies House",
+    group: "companies_house",
     level: "required",
     title: "Registered office agreement",
     what: "Proof the company may use its registered address and that post sent there reaches you.",
@@ -98,7 +100,7 @@ export const CHECKLIST: ChecklistItem[] = [
   },
   {
     tag: "req-ct-utr-letter",
-    group: "HMRC and VAT",
+    group: "hmrc_vat",
     level: "required",
     title: "Corporation Tax UTR letter",
     what: "HMRC's letter with the company's 10-digit Unique Taxpayer Reference, needed for every Corporation Tax filing.",
@@ -106,7 +108,7 @@ export const CHECKLIST: ChecklistItem[] = [
   },
   {
     tag: "req-vat-certificate",
-    group: "HMRC and VAT",
+    group: "hmrc_vat",
     level: "required",
     title: "VAT registration certificate",
     what: "Shows the VAT number, the registration date and the VAT return periods.",
@@ -114,7 +116,7 @@ export const CHECKLIST: ChecklistItem[] = [
   },
   {
     tag: "req-vat-return",
-    group: "HMRC and VAT",
+    group: "hmrc_vat",
     level: "recommended",
     title: "Latest VAT return",
     what: "A copy of the most recent return submitted and the workings behind it.",
@@ -122,7 +124,7 @@ export const CHECKLIST: ChecklistItem[] = [
   },
   {
     tag: "req-annual-accounts",
-    group: "Accounts and tax",
+    group: "accounts_tax",
     level: "required",
     title: "Latest filed annual accounts",
     what: "The accounts filed with Companies House each year. The first set covers incorporation to 30 November 2026.",
@@ -131,7 +133,7 @@ export const CHECKLIST: ChecklistItem[] = [
   },
   {
     tag: "req-ct600",
-    group: "Accounts and tax",
+    group: "accounts_tax",
     level: "required",
     title: "Latest Company Tax Return",
     what: "The CT600 return with its tax computation, filed with HMRC for each accounting period.",
@@ -140,7 +142,7 @@ export const CHECKLIST: ChecklistItem[] = [
   },
   {
     tag: "req-dividend-records",
-    group: "Accounts and tax",
+    group: "accounts_tax",
     level: "recommended",
     title: "Dividend vouchers and minutes",
     what: "A voucher and a short board minute for every dividend paid. HMRC can treat undocumented payments as salary or a loan.",
@@ -148,7 +150,7 @@ export const CHECKLIST: ChecklistItem[] = [
   },
   {
     tag: "req-directors-loan",
-    group: "Accounts and tax",
+    group: "accounts_tax",
     level: "recommended",
     title: "Director's loan account",
     what: "A running record of money you lend the company or take from it outside salary and dividends.",
@@ -156,7 +158,7 @@ export const CHECKLIST: ChecklistItem[] = [
   },
   {
     tag: "req-bank-confirmation",
-    group: "Banking",
+    group: "banking",
     level: "required",
     title: "Business bank account confirmation",
     what: "A letter or statement showing the account is in the company's name, with sort code and account number. Payment providers ask for it.",
@@ -164,7 +166,7 @@ export const CHECKLIST: ChecklistItem[] = [
   },
   {
     tag: "req-ico-registration",
-    group: "Data protection",
+    group: "data_protection",
     level: "required",
     title: "ICO registration certificate",
     what: "Companies that process customers' personal data must pay the data protection fee to the Information Commissioner's Office each year.",
@@ -172,7 +174,7 @@ export const CHECKLIST: ChecklistItem[] = [
   },
   {
     tag: "req-privacy-policy",
-    group: "Data protection",
+    group: "data_protection",
     level: "required",
     title: "Privacy policy",
     what: "The current version of the notice shown to customers, kept with its date so you can show what applied when.",
@@ -180,7 +182,7 @@ export const CHECKLIST: ChecklistItem[] = [
   },
   {
     tag: "req-processor-agreements",
-    group: "Data protection",
+    group: "data_protection",
     level: "recommended",
     title: "Data processing agreements",
     what: "The agreements with suppliers that handle customer data for you, such as hosting, email and payments.",
@@ -188,7 +190,7 @@ export const CHECKLIST: ChecklistItem[] = [
   },
   {
     tag: "req-ip-assignment",
-    group: "Contracts and IP",
+    group: "contracts_ip",
     level: "recommended",
     title: "IP assignment to the company",
     what: "Confirms that code, brands and designs you created belong to the company. Investors and buyers ask for it.",
@@ -196,7 +198,7 @@ export const CHECKLIST: ChecklistItem[] = [
   },
   {
     tag: "req-director-agreement",
-    group: "Contracts and IP",
+    group: "contracts_ip",
     level: "recommended",
     title: "Director's service agreement",
     what: "Sets out your role and pay as director.",
@@ -204,7 +206,7 @@ export const CHECKLIST: ChecklistItem[] = [
   },
   {
     tag: "req-domains-trademarks",
-    group: "Contracts and IP",
+    group: "contracts_ip",
     level: "recommended",
     title: "Domain and trademark ownership",
     what: "Proof the company, not you personally, owns its domains and any registered marks.",
@@ -212,7 +214,7 @@ export const CHECKLIST: ChecklistItem[] = [
   },
   {
     tag: "req-insurance",
-    group: "Contracts and IP",
+    group: "contracts_ip",
     level: "recommended",
     title: "Business insurance policy",
     what: "Professional indemnity or cyber cover if you hold it. Employers' liability is not required while the only worker is the director who owns the company.",
@@ -241,4 +243,26 @@ export function checklistProgress(rows: ChecklistRow[]): { onFile: number; requi
   const due = rows.filter((row) => row.level === "required" && row.state !== "not_due");
   const onFile = due.filter((row) => row.state === "on_file").length;
   return { onFile, required: due.length, missing: due.length - onFile };
+}
+
+export function checklistGroupLabel(group: ChecklistGroup, t: BosTranslate): string {
+  return t(`company.checklist.groups.${group}`);
+}
+
+export function checklistItemTitle(tag: string, t: BosTranslate): string {
+  const path = `company.checklist.items.${tag}.title`;
+  const value = t(path);
+  return value !== path ? value : (CHECKLIST.find((item) => item.tag === tag)?.title ?? tag);
+}
+
+export function checklistItemWhat(tag: string, t: BosTranslate): string {
+  const path = `company.checklist.items.${tag}.what`;
+  const value = t(path);
+  return value !== path ? value : (CHECKLIST.find((item) => item.tag === tag)?.what ?? "");
+}
+
+export function checklistItemWhere(tag: string, t: BosTranslate): string {
+  const path = `company.checklist.items.${tag}.where`;
+  const value = t(path);
+  return value !== path ? value : (CHECKLIST.find((item) => item.tag === tag)?.where ?? "");
 }

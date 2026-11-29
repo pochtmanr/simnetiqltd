@@ -4,6 +4,8 @@ import { SeriesChart, type ChartRow } from "@/components/business-os/ui/charts";
 import { AudienceIcon, RepeatIcon } from "@/components/business-os/ui/icons";
 import { Markdown } from "@/components/business-os/ui/markdown";
 import { Card, CardHead, EmptyState, Notice, Section, StatusPill } from "@/components/business-os/ui/primitives";
+import { loadBosI18n } from "@/lib/business-os/dictionaries";
+import { bosT, type BosTranslate } from "@/lib/business-os/t";
 import { formatDateTime, formatShortDate, groupDigits, humanize } from "@/lib/business-os/workspace/format";
 import type { WorkspaceData } from "@/lib/business-os/workspace/load";
 import { funnelDenominators, operationRows, readTrafficReports, subscriptionView, trafficPresentation, type TrafficReport } from "@/lib/business-os/workspace/present";
@@ -13,16 +15,18 @@ const count = (value: string | null) => (value === null ? null : groupDigits(val
 
 /* ---------- Subscriptions ---------- */
 
-export function Subscriptions({ data }: { data: WorkspaceData }) {
-  if ("error" in data.snapshots) return <Notice>Subscription snapshots are unavailable.</Notice>;
+export async function Subscriptions({ data }: { data: WorkspaceData }) {
+  const { dictionary } = await loadBosI18n();
+  const t: BosTranslate = (path, vars) => bosT(dictionary, path, vars);
+  if ("error" in data.snapshots) return <Notice>{t("sections.insights.subscriptionsUnavailable")}</Notice>;
   const subscriptions = data.snapshots.rows.filter((row) => row.dataset === "subscriptions/summary");
   const operations = data.snapshots.rows.filter((row) => row.dataset === "operations/daily");
   return (
     <div className="flex flex-col gap-8">
       {subscriptions.length === 0 ? (
         <Card>
-          <EmptyState icon={<RepeatIcon />} title="No subscription data yet">
-            No subscription snapshot is imported. MRR stays unavailable.
+          <EmptyState icon={<RepeatIcon />} title={t("sections.insights.noSubscriptionsTitle")}>
+            {t("sections.insights.noSubscriptionsBody")}
           </EmptyState>
         </Card>
       ) : null}
@@ -32,17 +36,19 @@ export function Subscriptions({ data }: { data: WorkspaceData }) {
           <Section
             key={row.snapshotId}
             title={humanize(row.projectSlug ?? "Project")}
-            description={`As of ${formatDateTime(row.dataAsOf, "unknown")}`}
-            actions={<StatusPill status={row.status} />}
+            description={t("sections.insights.sectionAsOf", { when: formatDateTime(row.dataAsOf, "unknown") })}
+            actions={<StatusPill status={row.status} t={t} />}
           >
-            {view.state === "missing" ? <Notice>Subscription metrics are unavailable.</Notice> : null}
-            {view.state === "unsupported" ? <Notice>Not reported by this source · {humanize(view.reason).toLowerCase()}. MRR is not zero.</Notice> : null}
+            {view.state === "missing" ? <Notice>{t("sections.insights.metricsUnavailable")}</Notice> : null}
+            {view.state === "unsupported" ? (
+              <Notice>{t("sections.insights.notReported", { reason: humanize(view.reason).toLowerCase() })}</Notice>
+            ) : null}
             {view.state === "ready" ? (
               <div className="bos-kpis">
-                <KpiCard label="MRR" metric={view.mrr} />
-                <KpiCard label="Recurring contracts" value={count(view.contracts.value)} caption={view.contracts.reason ? humanize(view.contracts.reason) : undefined} />
-                <KpiCard label="Customers" value={count(view.customers.value)} caption={view.customers.reason ? humanize(view.customers.reason) : undefined} />
-                <KpiCard label="Paid access" value={count(view.paidAccess.value)} caption={view.paidAccess.reason ? humanize(view.paidAccess.reason) : undefined} />
+                <KpiCard label={t("sections.insights.mrr")} metric={view.mrr} />
+                <KpiCard label={t("sections.insights.contracts")} value={count(view.contracts.value)} caption={view.contracts.reason ? humanize(view.contracts.reason) : undefined} />
+                <KpiCard label={t("sections.insights.customers")} value={count(view.customers.value)} caption={view.customers.reason ? humanize(view.customers.reason) : undefined} />
+                <KpiCard label={t("sections.insights.paidAccess")} value={count(view.paidAccess.value)} caption={view.paidAccess.reason ? humanize(view.paidAccess.reason) : undefined} />
               </div>
             ) : null}
             {view.state !== "missing" ? view.warnings.map((warning) => <p key={warning} className="bos-caption">{warning}</p>) : null}
@@ -50,15 +56,15 @@ export function Subscriptions({ data }: { data: WorkspaceData }) {
         );
       })}
 
-      <Section title="Operations" description="Daily flows add up; stocks are a level per day and are not added across days.">
+      <Section title={t("sections.insights.operationsTitle")} description={t("sections.insights.operationsDesc")}>
         {operations.length === 0 ? (
           <Card>
-            <EmptyState title="No operations snapshot is imported." />
+            <EmptyState title={t("sections.insights.noOperationsTitle")} />
           </Card>
         ) : null}
         {operations.map((row) => {
           const view = operationRows(row.body);
-          if (!view) return <Notice key={row.snapshotId}>Operations snapshot is unreadable.</Notice>;
+          if (!view) return <Notice key={row.snapshotId}>{t("sections.insights.operationsUnreadable")}</Notice>;
           const flowNames = [...new Set(view.flows.map((flow) => flow.name))];
           const dates = [...new Set(view.flows.map((flow) => flow.date))].sort();
           const chart: ChartRow[] = dates.map((date) => {
@@ -73,14 +79,14 @@ export function Subscriptions({ data }: { data: WorkspaceData }) {
           return (
             <div key={row.snapshotId} className="bos-grid-2">
               <Card>
-                <CardHead title={`Daily flows · ${humanize(row.projectSlug ?? "project")}`} actions={<StatusPill status={row.status} />} />
+                <CardHead title={t("sections.insights.dailyFlows", { project: humanize(row.projectSlug ?? "project") })} actions={<StatusPill status={row.status} t={t} />} />
                 <div className="p-3 md:p-5">
-                  <SeriesChart kind="bar" unit="count" stacked data={chart} series={flowNames.map((name) => ({ key: name, label: humanize(name) }))} empty="No flows in this snapshot." />
+                  <SeriesChart kind="bar" unit="count" stacked data={chart} series={flowNames.map((name) => ({ key: name, label: humanize(name) }))} empty={t("sections.insights.noFlows")} />
                 </div>
               </Card>
               <Card className="overflow-hidden">
-                <CardHead title="Stocks" meta="Not added across days" />
-                <GenericTable label="Stocks" columns={["date", "name", "count"]} rows={stocks} />
+                <CardHead title={t("sections.insights.stocks")} meta={t("sections.insights.stocksMeta")} />
+                <GenericTable label={t("sections.insights.stocks")} columns={["date", "name", "count"]} rows={stocks} />
               </Card>
               {view.warnings.map((warning) => (
                 <p key={warning} className="bos-caption">
@@ -104,8 +110,10 @@ function headlineValue(report: TrafficReport): string | null {
   return numeric ? groupDigits(String(numeric[1])) : null;
 }
 
-export function Audience({ data }: { data: WorkspaceData }) {
-  if ("error" in data.snapshots) return <Notice>Analytics snapshots are unavailable.</Notice>;
+export async function Audience({ data }: { data: WorkspaceData }) {
+  const { dictionary } = await loadBosI18n();
+  const t: BosTranslate = (path, vars) => bosT(dictionary, path, vars);
+  if ("error" in data.snapshots) return <Notice>{t("sections.insights.audienceUnavailable")}</Notice>;
   const reports = readTrafficReports(data.snapshots.rows);
   const view = trafficPresentation(reports);
   const funnel = funnelDenominators(reports);
@@ -113,13 +121,11 @@ export function Audience({ data }: { data: WorkspaceData }) {
 
   return (
     <div className="bos-audience flex flex-col gap-8">
-      <Notice>
-        Distinct users stay with their provider, grain, and timezone. Daily rows are not a period total, and combined distinct users stay unavailable.
-      </Notice>
+      <Notice>{t("sections.insights.audienceNotice")}</Notice>
       {reports.length === 0 ? (
         <Card>
-          <EmptyState icon={<AudienceIcon />} title="No analytics yet">
-            No analytics snapshot has been imported. Visitor totals stay unavailable.
+          <EmptyState icon={<AudienceIcon />} title={t("sections.insights.noAnalyticsTitle")}>
+            {t("sections.insights.noAnalyticsBody")}
           </EmptyState>
         </Card>
       ) : null}
@@ -131,7 +137,7 @@ export function Audience({ data }: { data: WorkspaceData }) {
               key={`${report.project}-${report.report}`}
               label={`${humanize(report.provider)} · ${humanize(report.report)}`}
               value={report.availability === "available" ? headlineValue(report) : null}
-              caption={`${humanize(report.project)} · ${report.sourceTimezone ?? "timezone unavailable"}${report.reason ? ` · ${humanize(report.reason)}` : ""}`}
+              caption={`${humanize(report.project)} · ${report.sourceTimezone ?? t("sections.insights.timezoneUnavailable")}${report.reason ? ` · ${humanize(report.reason)}` : ""}`}
             />
           ))}
         </div>
@@ -149,7 +155,7 @@ export function Audience({ data }: { data: WorkspaceData }) {
         });
         return (
           <Card key={key} className="bos-audience__chart">
-            <CardHead title={`${humanize(provider)} · ${humanize(project)}`} meta="Daily, in the provider's timezone" />
+            <CardHead title={`${humanize(provider)} · ${humanize(project)}`} meta={t("sections.insights.dailyMeta")} />
             <div className="p-3 md:p-5">
               <SeriesChart kind="line" unit="count" data={chart} series={metrics.map((metric) => ({ key: metric, label: humanize(metric) }))} />
             </div>
@@ -163,7 +169,9 @@ export function Audience({ data }: { data: WorkspaceData }) {
           <Section
             key={`${report.project}-${report.report}`}
             title={`${humanize(report.provider)} · ${humanize(report.report)}`}
-            description={`These rows are not a property total${report.completePropertyTotal === false ? " and the page is not a complete property total" : ""}. Query rows are not joined to customers.`}
+            description={t("sections.insights.dimensionDesc", {
+              incomplete: report.completePropertyTotal === false ? t("sections.insights.dimensionIncomplete") : "",
+            })}
           >
             <Card className="overflow-hidden">
               <GenericTable label={humanize(report.report)} columns={table.columns} rows={table.rows} />
@@ -173,11 +181,15 @@ export function Audience({ data }: { data: WorkspaceData }) {
         );
       })}
 
-      <Section title="Funnel denominators" description="Where the first step of the funnel is attributed.">
+      <Section title={t("sections.insights.funnelTitle")} description={t("sections.insights.funnelDesc")}>
         <div className="bos-kpis">
-          <KpiCard label="App" value={count(funnel.app)} />
-          <KpiCard label="Web" value={count(funnel.web)} />
-          <KpiCard label="Unknown attribution" value={funnel.unknown} caption={funnel.unknown === null ? "Not present in the imported rows" : undefined} />
+          <KpiCard label={t("sections.insights.funnelApp")} value={count(funnel.app)} />
+          <KpiCard label={t("sections.insights.funnelWeb")} value={count(funnel.web)} />
+          <KpiCard
+            label={t("sections.insights.funnelUnknown")}
+            value={funnel.unknown}
+            caption={funnel.unknown === null ? t("sections.insights.funnelNotPresent") : undefined}
+          />
         </div>
       </Section>
     </div>

@@ -6,8 +6,6 @@
 
 export type NoteTemplate = {
   id: string;
-  label: string;
-  description: string;
   folder: string;
   title: (day: string) => string;
   body: (day: string) => string;
@@ -28,8 +26,6 @@ export function dailyBody(day: string): string {
 export const NOTE_TEMPLATES: NoteTemplate[] = [
   {
     id: "meeting",
-    label: "Meeting notes",
-    description: "Who was there, what was decided, who does what next.",
     folder: "Meetings",
     title: (day) => `Meeting ${day}`,
     body: (day) =>
@@ -37,8 +33,6 @@ export const NOTE_TEMPLATES: NoteTemplate[] = [
   },
   {
     id: "decision",
-    label: "Decision record",
-    description: "Write down a decision with its context and the options you rejected, so nobody has to ask why later.",
     folder: "Decisions",
     title: (day) => `Decision ${day}`,
     body: (day) =>
@@ -46,16 +40,12 @@ export const NOTE_TEMPLATES: NoteTemplate[] = [
   },
   {
     id: "contact",
-    label: "Client or contact",
-    description: "One note per person or company: details, history and open threads. Link it from meetings with [[ ]].",
     folder: "People",
     title: () => "New contact",
     body: () => `#contact\n\n**Company:** \n**Role:** \n**Email:** \n**Phone:** \n\n## How we know them\n\n\n## History\n- \n\n## Open threads\n- [ ] \n`,
   },
   {
     id: "project",
-    label: "Project brief",
-    description: "Goal, scope, budget and milestones for a project, in one page.",
     folder: "Projects",
     title: () => "New project",
     body: () =>
@@ -63,8 +53,6 @@ export const NOTE_TEMPLATES: NoteTemplate[] = [
   },
   {
     id: "weekly",
-    label: "Weekly review",
-    description: "Look back at the week: numbers, wins, problems, and next week's priorities.",
     folder: "Reviews",
     title: (day) => `Week of ${day}`,
     body: () => `#review\n\n## Numbers\n- Revenue: \n- Costs: \n\n## Wins\n- \n\n## Problems\n- \n\n## Next week\n- [ ] \n- [ ] \n- [ ] \n`,

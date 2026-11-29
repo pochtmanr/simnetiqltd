@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { useBosT } from "@/components/business-os/i18n-provider";
 import { businessPost, explainFinanceError, resultRecord } from "@/components/business-os/business-post";
 
 const fieldClass = "min-h-11 rounded-md border border-border bg-surface px-3 text-base";
@@ -14,6 +15,7 @@ export function EntryForm({
   categories: { code: string; name: string }[] | null;
   canWrite: boolean;
 }) {
+  const t = useBosT();
   const [message, setMessage] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -50,19 +52,19 @@ export function EntryForm({
     }
     const expenseId = resultRecord(draft.payload)?.expense_id;
     if (typeof expenseId !== "string") {
-      setMessage("The draft was not returned.");
+      setMessage(t("forms.entry.draftNotReturned"));
       setPending(false);
       return;
     }
     if (form.get("post") !== "yes") {
-      setMessage("Draft saved.");
+      setMessage(t("forms.entry.draftSaved"));
       setPending(false);
       window.location.reload();
       return;
     }
     const posted = await businessPost("/api/business-os/finance/drafts/post", { expenseId });
     if (!posted.ok) {
-      setMessage(`Draft saved. Posting failed: ${explainFinanceError(posted.payload)}`);
+      setMessage(t("forms.entry.draftPostFailed", { error: explainFinanceError(posted.payload) }));
       setPending(false);
       return;
     }
@@ -73,7 +75,7 @@ export function EntryForm({
         allocations: [{ projectSlug: scope, amount }],
       });
       if (!allocated.ok) {
-        setMessage(`Posted. Allocation failed: ${explainFinanceError(allocated.payload)}`);
+        setMessage(t("forms.entry.postedAllocFailed", { error: explainFinanceError(allocated.payload) }));
         setPending(false);
         return;
       }
@@ -81,8 +83,8 @@ export function EntryForm({
     window.location.reload();
   }
 
-  if (!canWrite) return <p className="text-sm text-text-dim">This membership is read-only. Drafts stay closed.</p>;
-  if (categories === null) return <p className="text-sm text-text-dim">Expense categories are unavailable.</p>;
+  if (!canWrite) return <p className="text-sm text-text-dim">{t("forms.entry.readOnly")}</p>;
+  if (categories === null) return <p className="text-sm text-text-dim">{t("forms.entry.categoriesUnavailable")}</p>;
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">

@@ -3,9 +3,11 @@
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
 import { RepeatIcon } from "@/components/business-os/ui/icons";
 import { cx } from "@/components/business-os/ui/primitives";
+import { useBosT } from "@/components/business-os/i18n-provider";
 import { dayShort } from "@/components/business-os/admin/calendar/clock";
-import { SOURCE_LEGEND, STATUS_LEGEND, isSettled, legendFor } from "@/components/business-os/admin/calendar/legend";
+import { isSettled, legendFor, sourceLegendLabel, statusLegendLabel } from "@/components/business-os/admin/calendar/legend";
 import { formatAmount } from "@/components/business-os/admin/calendar/money";
+import type { BosTranslate } from "@/lib/business-os/t";
 import type { WeekBar } from "@/lib/business-os/calendar/dates";
 import type { CalendarItem } from "@/lib/business-os/calendar/types";
 
@@ -36,24 +38,32 @@ export function isMovable(item: CalendarItem): boolean {
   return item.editable && !item.repeat && Boolean(item.record);
 }
 
-export function itemLabel(item: CalendarItem): string {
-  const when = item.start === item.end ? dayShort(item.start) : `${dayShort(item.start)} to ${dayShort(item.end)}`;
-  const parts = [item.title, legendFor(item).label, item.time ? `${when} at ${item.time}` : when];
+export function itemLabel(item: CalendarItem, t: BosTranslate): string {
+  const when =
+    item.start === item.end
+      ? dayShort(item.start)
+      : t("sections.calendar.item.dateRange", { start: dayShort(item.start), end: dayShort(item.end) });
+  const parts = [item.title, legendFor(item, t).label, item.time ? t("sections.calendar.item.atTime", { when, time: item.time }) : when];
   const amount = formatAmount(item.amount, item.currency, item.direction);
   if (amount) parts.push(amount);
-  if (item.status !== "planned") parts.push(STATUS_LEGEND[item.status].label);
-  if (item.repeat) parts.push("Repeats");
+  if (item.status !== "planned") parts.push(statusLegendLabel(item.status, t));
+  if (item.repeat) parts.push(t("sections.calendar.item.repeats"));
   return parts.join(", ");
 }
 
-export function toneStyle(item: Pick<CalendarItem, "category" | "source">): CSSProperties {
-  return { "--cal-tone": legendFor(item).color } as CSSProperties;
+export function toneStyle(item: Pick<CalendarItem, "category" | "source">, t: BosTranslate): CSSProperties {
+  return { "--cal-tone": legendFor(item, t).color } as CSSProperties;
 }
 
 export function SourceBadge({ item }: { item: CalendarItem }) {
-  const legend = legendFor(item);
+  const t = useBosT();
+  const legend = legendFor(item, t);
   return (
-    <span className="bos-cal-badge" style={toneStyle(item)} title={item.category ? `${legend.label} · ${SOURCE_LEGEND[item.source].label}` : legend.label}>
+    <span
+      className="bos-cal-badge"
+      style={toneStyle(item, t)}
+      title={item.category ? t("sections.calendar.item.badgeTitle", { category: legend.label, source: sourceLegendLabel(item.source, t) }) : legend.label}
+    >
       <span className="bos-cal-badge__glyph" aria-hidden>
         {legend.glyph}
       </span>
@@ -103,19 +113,21 @@ export function Bar({
   onClick: (item: CalendarItem) => void;
   onPointerDown?: (event: ReactPointerEvent<HTMLButtonElement>, item: CalendarItem) => void;
 }) {
+  const t = useBosT();
   const { item } = bar;
   const startsHere = !bar.continuesLeft;
+  const label = itemLabel(item, t);
   return (
     <button
       type="button"
       className={cx("bos-cal-bar", isMovable(item) && "bos-cal-bar--movable")}
-      style={{ ...toneStyle(item), gridColumn: `${bar.colStart} / span ${bar.span}`, gridRow: bar.lane + 1 }}
+      style={{ ...toneStyle(item, t), gridColumn: `${bar.colStart} / span ${bar.span}`, gridRow: bar.lane + 1 }}
       data-cl={bar.continuesLeft ? "" : undefined}
       data-cr={bar.continuesRight ? "" : undefined}
       data-dragging={dragging ? "" : undefined}
       {...itemData(item)}
-      aria-label={itemLabel(item)}
-      title={itemLabel(item)}
+      aria-label={label}
+      title={label}
       onClick={() => onClick(item)}
       onPointerDown={onPointerDown ? (event) => onPointerDown(event, item) : undefined}
     >

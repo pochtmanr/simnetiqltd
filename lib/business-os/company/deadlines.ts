@@ -14,7 +14,15 @@ export type CompanyDates = {
   oneOff: { id: string; title: string; due: string; detail: string }[];
 };
 
-export type Deadline = { id: string; title: string; due: string; detail: string };
+export type DeadlineMeta =
+  | { type: "one_off"; key: string }
+  | { type: "confirmation"; statement: string }
+  | { type: "accounts"; periodEnd: string }
+  | { type: "corp_tax"; periodStart: string; periodEnd: string }
+  | { type: "company_tax_return"; periodEnd: string; twoReturns: boolean }
+  | { type: "vat"; quarterEnd: string };
+
+export type Deadline = { id: string; title: string; due: string; detail: string; meta: DeadlineMeta };
 
 function parts(iso: string): [number, number, number] {
   const [year, month, day] = iso.split("-").map(Number);
@@ -64,7 +72,7 @@ function long(date: string): string {
 
 /** Every deadline over the company's first `years` accounting periods, oldest first. */
 export function companyDeadlines(dates: CompanyDates, years = 6): Deadline[] {
-  const out: Deadline[] = dates.oneOff.map((item) => ({ ...item }));
+  const out: Deadline[] = dates.oneOff.map((item) => ({ ...item, meta: { type: "one_off", key: item.id } as const }));
 
   // Confirmation statement: made up to the day before each anniversary, due 14 days later.
   for (let n = 1; n <= years; n += 1) {
@@ -74,6 +82,7 @@ export function companyDeadlines(dates: CompanyDates, years = 6): Deadline[] {
       title: "Confirmation statement",
       due: addDays(statement, 14),
       detail: `Made up to ${long(statement)}. File with Companies House.`,
+      meta: { type: "confirmation", statement },
     });
   }
 
@@ -85,6 +94,7 @@ export function companyDeadlines(dates: CompanyDates, years = 6): Deadline[] {
       title: "Annual accounts",
       due: accountsDue,
       detail: `For the period ending ${long(period.end)}. File with Companies House.`,
+      meta: { type: "accounts", periodEnd: period.end },
     });
 
     // A Corporation Tax period cannot exceed 12 months, so a long first period splits in two.
@@ -96,6 +106,7 @@ export function companyDeadlines(dates: CompanyDates, years = 6): Deadline[] {
         title: "Corporation Tax payment",
         due: addDays(addMonths(tax.end, 9), 1),
         detail: `For ${long(tax.start)} to ${long(tax.end)}. Pay HMRC, or tell them nothing is due.`,
+        meta: { type: "corp_tax", periodStart: tax.start, periodEnd: tax.end },
       });
     }
     out.push({
@@ -103,6 +114,7 @@ export function companyDeadlines(dates: CompanyDates, years = 6): Deadline[] {
       title: "Company Tax Return",
       due: addMonths(period.end, 12),
       detail: `CT600 for the period ending ${long(period.end)}${taxPeriods.length > 1 ? " (two returns, one per tax period)" : ""}. File with HMRC.`,
+      meta: { type: "company_tax_return", periodEnd: period.end, twoReturns: taxPeriods.length > 1 },
     });
   });
 
@@ -118,6 +130,7 @@ export function companyDeadlines(dates: CompanyDates, years = 6): Deadline[] {
           title: "VAT return and payment",
           due: addDays(addMonths(end, 1), 7),
           detail: `For the quarter ending ${long(end)}. Submit through Making Tax Digital software.`,
+          meta: { type: "vat", quarterEnd: end },
         });
       }
     }

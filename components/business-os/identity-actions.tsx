@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { businessPost } from "@/components/business-os/business-post";
+import { useBosT } from "@/components/business-os/i18n-provider";
 import { ensureStepUp } from "@/components/business-os/step-up";
 import { Button } from "@/components/business-os/ui/primitives";
 
@@ -34,6 +35,7 @@ export function IdentityActions({
   projects?: { slug: string; name: string }[];
   stepUpUntil?: number | null;
 }) {
+  const t = useBosT();
   const [message, setMessage] = useState<string | null>(null);
   const [initData, setInitData] = useState("");
   const [provider, setProvider] = useState("");
@@ -48,18 +50,18 @@ export function IdentityActions({
   }
 
   async function confirm() {
-    if (await ensureStepUp("Trust this browser")) window.location.reload();
+    if (await ensureStepUp(t("identity.trustPrompt"))) window.location.reload();
   }
 
   async function link() {
     setMessage(null);
     const raw = telegramInitData() || initData;
     if (!raw) {
-      setMessage("Telegram init data is not available.");
+      setMessage(t("identity.initDataMissing"));
       return;
     }
     const response = await businessPost("/api/business-os/auth/telegram/link", { initData: raw });
-    setMessage(response.ok ? "Telegram identity linked." : typeof response.payload.error === "string" ? response.payload.error : "Link failed.");
+    setMessage(response.ok ? t("identity.linked") : typeof response.payload.error === "string" ? response.payload.error : t("identity.linkFailed"));
     if (response.ok) window.location.reload();
   }
 
@@ -67,63 +69,62 @@ export function IdentityActions({
     event.preventDefault();
     setMessage(null);
     const response = await businessPost("/api/business-os/integrations", { projectSlug, provider, environment, secretReference });
-    setMessage(response.ok ? "Secret reference saved." : typeof response.payload.error === "string" ? response.payload.error : "Save failed.");
+    setMessage(response.ok ? t("identity.secretSaved") : typeof response.payload.error === "string" ? response.payload.error : t("identity.saveFailed"));
   }
+
+  const trustDate =
+    stepUpUntil &&
+    new Date(stepUpUntil).toLocaleDateString([], { day: "numeric", month: "long" });
 
   return (
     <div className="flex flex-col gap-6">
       {focus === "session" ? (
         <>
-          {/* The admin Account page has its own Log out under Settings. */}
           {surface === "admin" ? null : (
             <button type="button" onClick={logout} className="min-h-11 w-fit rounded-md border border-border px-3 py-2 text-sm">
-              Log out
+              {t("identity.logout")}
             </button>
           )}
           <section className="flex flex-col gap-3">
-            <h2 className="text-sm font-medium">Confirm with Telegram</h2>
+            <h2 className="text-sm font-medium">{t("identity.confirmTitle")}</h2>
             {assurance === "aal2" ? (
               <p className="text-sm text-text-dim">
-                {stepUpUntil
-                  ? `This browser is trusted until ${new Date(stepUpUntil).toLocaleDateString([], { day: "numeric", month: "long" })}. Logging out ends it.`
-                  : "This session is confirmed."}
+                {stepUpUntil ? t("identity.trustedUntil", { date: String(trustDate) }) : t("identity.sessionConfirmed")}
               </p>
             ) : telegramConfigured ? (
               <>
-                <p className="text-sm text-text-dim">
-                  Money, bank and integration changes and deleting files ask you to tap Approve in Telegram. You can do it now so nothing interrupts you later.
-                </p>
+                <p className="text-sm text-text-dim">{t("identity.stepUpExplain")}</p>
                 {surface === "admin" ? (
                   <Button variant="primary" className="w-fit" onClick={confirm}>
-                    Trust this browser
+                    {t("identity.trustBrowser")}
                   </Button>
                 ) : (
                   <button type="button" onClick={confirm} className="min-h-11 w-fit rounded-md bg-primary px-3 py-2 text-sm text-white">
-                    Trust this browser
+                    {t("identity.trustBrowser")}
                   </button>
                 )}
               </>
             ) : (
-              <p className="text-sm text-text-dim">Telegram bot configuration is not set.</p>
+              <p className="text-sm text-text-dim">{t("identity.telegramNotConfigured")}</p>
             )}
           </section>
           {role === "owner" && surface === "tg" ? (
             <section className="flex flex-col gap-3">
-              <h2 className="text-sm font-medium">Link Telegram</h2>
+              <h2 className="text-sm font-medium">{t("identity.linkTitle")}</h2>
               {telegramConfigured ? (
                 <>
                   <textarea
                     value={initData}
                     onChange={(event) => setInitData(event.target.value)}
-                    placeholder="Used when the Telegram client does not inject init data"
+                    placeholder={t("identity.initDataPlaceholder")}
                     className="min-h-24 rounded-md border border-border bg-surface px-3 py-2 font-mono text-base"
                   />
                   <button type="button" onClick={link} className="min-h-11 w-fit rounded-md bg-primary px-3 py-2 text-sm text-white">
-                    Link this Telegram account
+                    {t("identity.linkAccount")}
                   </button>
                 </>
               ) : (
-                <p className="text-sm text-text-dim">Telegram bot configuration is not set.</p>
+                <p className="text-sm text-text-dim">{t("identity.telegramNotConfigured")}</p>
               )}
             </section>
           ) : null}
@@ -131,9 +132,9 @@ export function IdentityActions({
       ) : null}
       {focus === "integration" && role === "owner" ? (
         <form onSubmit={saveIntegration} className="flex flex-col gap-3">
-          <h2 className="text-sm font-medium">Integration reference</h2>
+          <h2 className="text-sm font-medium">{t("identity.integrationTitle")}</h2>
           <label className="flex flex-col gap-1 text-sm">
-            Project
+            {t("identity.project")}
             <select
               value={projectSlug}
               onChange={(event) => setProjectSlug(event.target.value)}
@@ -147,7 +148,7 @@ export function IdentityActions({
             </select>
           </label>
           <label className="flex flex-col gap-1 text-sm">
-            Provider
+            {t("identity.provider")}
             <input
               value={provider}
               onChange={(event) => setProvider(event.target.value)}
@@ -156,7 +157,7 @@ export function IdentityActions({
             />
           </label>
           <label className="flex flex-col gap-1 text-sm">
-            Environment
+            {t("identity.environment")}
             <select
               value={environment}
               onChange={(event) => setEnvironment(event.target.value)}
@@ -168,7 +169,7 @@ export function IdentityActions({
             </select>
           </label>
           <label className="flex flex-col gap-1 text-sm">
-            Secret reference
+            {t("identity.secretReference")}
             <input
               value={secretReference}
               onChange={(event) => setSecretReference(event.target.value)}
@@ -178,13 +179,11 @@ export function IdentityActions({
             />
           </label>
           <button type="submit" className="min-h-11 w-fit rounded-md bg-primary px-3 py-2 text-sm text-white">
-            Save reference
+            {t("identity.saveReference")}
           </button>
         </form>
       ) : null}
-      {focus === "integration" && role !== "owner" ? (
-        <p className="text-sm text-text-dim">Saving a secret reference needs the owner.</p>
-      ) : null}
+      {focus === "integration" && role !== "owner" ? <p className="text-sm text-text-dim">{t("identity.ownerRequired")}</p> : null}
       {message ? <p className="text-sm text-text-dim">{message}</p> : null}
     </div>
   );

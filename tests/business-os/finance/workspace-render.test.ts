@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { bosStaticMarkup, bosWrap } from "@/tests/business-os/bos-render";
 import { AdminSection } from "@/components/business-os/admin/sections";
 import { WorkspaceSection } from "@/components/business-os/sections";
 import { BusinessWorkspace } from "@/components/business-os/workspace";
@@ -96,8 +97,8 @@ const data: WorkspaceData = {
   quarantine: { rows: [] },
 };
 
-function tgSection(section: WorkspaceQuery["section"], extra: Partial<WorkspaceData> = {}) {
-  return renderToStaticMarkup(
+async function tgSection(section: WorkspaceQuery["section"], extra: Partial<WorkspaceData> = {}) {
+  return bosStaticMarkup(
     createElement(WorkspaceSection, {
       surface: "tg",
       base: "/tg",
@@ -124,8 +125,8 @@ const profile = {
 /** Client sections call useRouter; static rendering has no app router, so give them an inert one. */
 const router = { back() {}, forward() {}, refresh() {}, push() {}, replace() {}, prefetch() {} };
 
-function html(section: WorkspaceQuery["section"], extra: Partial<WorkspaceData> = {}) {
-  return renderToStaticMarkup(
+async function html(section: WorkspaceQuery["section"], extra: Partial<WorkspaceData> = {}) {
+  return bosStaticMarkup(
     createElement(
       AppRouterContext.Provider,
       { value: router as never },
@@ -141,7 +142,7 @@ function html(section: WorkspaceQuery["section"], extra: Partial<WorkspaceData> 
   );
 }
 
-function workspaceHtml(surface: "admin" | "tg", section: WorkspaceQuery["section"], extra: Partial<WorkspaceData> = {}) {
+async function workspaceHtml(surface: "admin" | "tg", section: WorkspaceQuery["section"], extra: Partial<WorkspaceData> = {}) {
   const workspace = createElement(BusinessWorkspace, {
     surface,
     base: surface === "tg" ? "/tg" : "/admin",
@@ -151,16 +152,15 @@ function workspaceHtml(surface: "admin" | "tg", section: WorkspaceQuery["section
     brokerEnabled: false,
     telegramConfigured: false,
   });
-  // TG Files uses useRouter; admin BusinessWorkspace is an async server tree and must not go through AppRouterContext here.
   if (surface === "tg") {
-    return renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: router as never }, workspace));
+    return bosStaticMarkup(createElement(AppRouterContext.Provider, { value: router as never }, workspace));
   }
-  return renderToStaticMarkup(createElement(ThemeProvider, { initialChoice: "dark" }, workspace));
+  return bosStaticMarkup(createElement(ThemeProvider, { initialChoice: "dark" }, workspace));
 }
 
 /** One project's own tab, where its sites, consoles and servers live. */
-function projectHtml(project: string) {
-  return renderToStaticMarkup(
+async function projectHtml(project: string) {
+  return bosStaticMarkup(
     createElement(
       AppRouterContext.Provider,
       { value: router as never },
@@ -176,38 +176,38 @@ function projectHtml(project: string) {
   );
 }
 
-test("overview renders unavailable money distinctly from an estimate and an actual zero", () => {
-  const markup = html("overview");
+test("overview renders unavailable money distinctly from an estimate and an actual zero", async () => {
+  const markup = await html("overview");
   assert.match(markup, /Unavailable/);
   assert.match(markup, /Estimated/);
   assert.match(markup, /Unverified cash balance/);
   assert.match(markup, /Source health is outage/);
   assert.doesNotMatch(markup, /placeholder/i);
-  const statements = html("reports");
+  const statements = await html("reports");
   assert.match(statements, /£0\.00/);
   assert.match(statements, /Unavailable/);
   assert.match(statements, /Frozen SMS legacy snapshot is absent/);
-  const cash = html("accounts");
+  const cash = await html("accounts");
   assert.match(cash, /not revenue/);
   assert.match(cash, /£10\.00/);
   assert.match(cash, /not additive/);
 });
 
-test("source expenses stay read-only and the company checklist counts tagged files", () => {
-  assert.match(html("expenses"), /edited in the source project and stays read-only/);
-  assert.match(html("records"), /The checklist could not be loaded/);
-  const checklist = html("records", { checklist: { filesByTag: { "req-articles": [{ id: "d1", title: "Articles.pdf" }] }, recent: [] } });
+test("source expenses stay read-only and the company checklist counts tagged files", async () => {
+  assert.match(await html("expenses"), /edited in the source project and stays read-only/);
+  assert.match(await html("records"), /The checklist could not be loaded/);
+  const checklist = await html("records", { checklist: { filesByTag: { "req-articles": [{ id: "d1", title: "Articles.pdf" }] }, recent: [] } });
   assert.match(checklist, /1 of \d+ required documents on file/);
   assert.match(checklist, /Certificate of incorporation/);
   assert.match(checklist, /On file: Articles\.pdf/);
   assert.match(checklist, /Confirmation statement/);
-  assert.match(html("traffic"), /Distinct users stay with their provider/);
-  assert.match(html("traffic"), /Visitor totals stay unavailable/);
-  assert.match(html("subscriptions"), /MRR stays unavailable/);
+  assert.match(await html("traffic"), /Distinct users stay with their provider/);
+  assert.match(await html("traffic"), /Visitor totals stay unavailable/);
+  assert.match(await html("subscriptions"), /MRR stays unavailable/);
 });
 
-test("overview shows project performance and does not invent a figure for a failed project", () => {
-  const markup = html("overview", {
+test("overview shows project performance and does not invent a figure for a failed project", async () => {
+  const markup = await html("overview", {
     byProject: [
       {
         slug: "doppler",
@@ -255,10 +255,10 @@ test("overview shows project performance and does not invent a figure for a fail
   assert.doesNotMatch(markup, /smscode[\s\S]{0,240}0\.00/);
 });
 
-test("gbp statement lines drill through with basis and window", () => {
+test("gbp statement lines drill through with basis and window", async () => {
   const report = data.company.report;
   assert.ok(report);
-  const markup = html("reports", {
+  const markup = await html("reports", {
     company: {
       error: null,
       report: {
@@ -275,8 +275,8 @@ test("gbp statement lines drill through with basis and window", () => {
   assert.match(markup, /fx-v1/);
 });
 
-test("overview shows the last successful sync", () => {
-  const markup = html("overview", {
+test("overview shows the last successful sync", async () => {
+  const markup = await html("overview", {
     connections: [
       {
         id: "c1",
@@ -294,22 +294,22 @@ test("overview shows the last successful sync", () => {
   assert.match(markup, /title="2026-09-29T12:00:00.000Z"/);
 });
 
-test("money and more link the remaining desktop sections", () => {
-  assert.match(tgSection("money"), /section=subscriptions/);
-  assert.match(tgSection("money"), /section=reports/);
-  assert.match(tgSection("more"), /section=integrations/);
+test("money and more link the remaining desktop sections", async () => {
+  assert.match(await tgSection("money"), /section=subscriptions/);
+  assert.match(await tgSection("money"), /section=reports/);
+  assert.match(await tgSection("more"), /section=integrations/);
 });
 
-test("statements show the active figures and the csv link", () => {
-  const markup = html("reports");
+test("statements show the active figures and the csv link", async () => {
+  const markup = await html("reports");
   assert.ok(markup.indexOf(">Sales<") >= 0);
   assert.ok(markup.indexOf("Download CSV") >= 0);
   assert.match(markup, /\/api\/business-os\/finance\/exports\/csv\?/);
   assert.match(markup, /£4\.00/);
 });
 
-test("tg home shows the period, headline figures, and project rows", () => {
-  const markup = workspaceHtml("tg", "overview", {
+test("tg home shows the period, headline figures, and project rows", async () => {
+  const markup = await workspaceHtml("tg", "overview", {
     byProject: [
       {
         slug: "doppler",
@@ -372,10 +372,10 @@ test("tg home shows the period, headline figures, and project rows", () => {
   assert.match(markup, /No source connection is registered/);
 });
 
-test("tg home shows verified cash when attention is empty", () => {
+test("tg home shows verified cash when attention is empty", async () => {
   const report = data.company.report;
   assert.ok(report);
-  const markup = workspaceHtml("tg", "overview", {
+  const markup = await workspaceHtml("tg", "overview", {
     company: {
       error: null,
       report: {
@@ -398,15 +398,15 @@ test("tg home shows verified cash when attention is empty", () => {
   assert.doesNotMatch(markup, /Attention/);
 });
 
-test("tg money, more, documents, and reports stay in the same system", () => {
-  assert.match(workspaceHtml("tg", "money"), /section=subscriptions/);
-  assert.match(workspaceHtml("tg", "money"), /section=reports/);
-  assert.match(workspaceHtml("tg", "money"), /Source health is outage/);
-  assert.match(workspaceHtml("tg", "more"), /section=integrations/);
-  assert.match(workspaceHtml("tg", "more"), /section=timeline/);
-  assert.match(workspaceHtml("tg", "documents", { documents: { rows: [] } }), /Company info/);
-  assert.match(workspaceHtml("tg", "documents", { documents: { rows: [] } }), /No files yet/);
-  const reports = workspaceHtml("tg", "reports");
+test("tg money, more, documents, and reports stay in the same system", async () => {
+  assert.match(await workspaceHtml("tg", "money"), /section=subscriptions/);
+  assert.match(await workspaceHtml("tg", "money"), /section=reports/);
+  assert.match(await workspaceHtml("tg", "money"), /Source health is outage/);
+  assert.match(await workspaceHtml("tg", "more"), /section=integrations/);
+  assert.match(await workspaceHtml("tg", "more"), /section=timeline/);
+  assert.match(await workspaceHtml("tg", "documents", { documents: { rows: [] } }), /Company info/);
+  assert.match(await workspaceHtml("tg", "documents", { documents: { rows: [] } }), /No files yet/);
+  const reports = await workspaceHtml("tg", "reports");
   assert.match(reports, /0\.00 GBP/);
   assert.match(reports, /Unavailable/);
   assert.match(reports, /not revenue/);
@@ -415,8 +415,8 @@ test("tg money, more, documents, and reports stay in the same system", () => {
   assert.match(reports, /Frozen SMS legacy snapshot is absent/);
 });
 
-test("admin keeps the grouped sidebar, the mobile tab bar, and the period filters", () => {
-  const markup = workspaceHtml("admin", "overview");
+test("admin keeps the grouped sidebar, the mobile tab bar, and the period filters", async () => {
+  const markup = await workspaceHtml("admin", "overview");
   assert.match(markup, /<h1[^>]*>Overview<\/h1>/);
   assert.match(markup, /class="bos-sidebar"/);
   assert.match(markup, />Dashboard<[\s\S]*>Money<[\s\S]*>Apps<[\s\S]*>Brain<[\s\S]*>Plan<[\s\S]*>System</);
@@ -434,8 +434,8 @@ test("admin keeps the grouped sidebar, the mobile tab bar, and the period filter
   assert.match(markup, /class="bos-side-foot"[\s\S]*>Account</);
 });
 
-test("today lists every product with its status and links each to its own tab", () => {
-  const markup = html("home");
+test("today lists every product with its status and links each to its own tab", async () => {
+  const markup = await html("home");
   assert.match(markup, /Doppler VPN[\s\S]*SMS Code[\s\S]*Physics\.explained[\s\S]*VisaPassage[\s\S]*Simnetiq[\s\S]*Calendar/);
   assert.match(markup, /class="bos-row bos-project-row" href="\/admin\?section=project[^"]*project=doppler"/);
   assert.match(markup, /class="bos-row bos-project-row" href="\/admin\?section=project[^"]*project=smscode"/);
@@ -445,14 +445,14 @@ test("today lists every product with its status and links each to its own tab", 
   assert.match(markup, /Not connected/);
   assert.doesNotMatch(markup, /Unverified<|dataset gates/);
   assert.match(markup, /monthly users/);
-  assert.match(html("home", { tasks: { rows: [] } }), /class="bos-icon-title"><svg[^>]*>.*?<\/svg>Tasks</);
+  assert.match(await html("home", { tasks: { rows: [] } }), /class="bos-icon-title"><svg[^>]*>.*?<\/svg>Tasks</);
   assert.doesNotMatch(markup, /Next steps|Up next/);
   // Links, consoles and servers moved to the project tab.
   assert.doesNotMatch(markup, /db\.dopplervpn\.org|bos-hub-link/);
 });
 
-test("monthly users come from the imported analytics snapshot, per product and in total", () => {
-  const markup = html("home", {
+test("monthly users come from the imported analytics snapshot, per product and in total", async () => {
+  const markup = await html("home", {
     snapshots: {
       rows: [
         {
@@ -474,8 +474,8 @@ test("monthly users come from the imported analytics snapshot, per product and i
   assert.match(markup, /Monthly users[\s\S]*12,345[\s\S]*Website visitors, last 30 days · 1 product</);
 });
 
-test("a project tab holds its backend, hosting, sites and servers", () => {
-  const markup = projectHtml("doppler");
+test("a project tab holds its backend, hosting, sites and servers", async () => {
+  const markup = await projectHtml("doppler");
   assert.match(markup, /db\.dopplervpn\.org/);
   assert.match(markup, /Azure · doppler-core/);
   assert.match(markup, /href="https:\/\/admin\.dopplervpn\.org\/admin-dvpn\/statistics"/);
@@ -489,25 +489,25 @@ test("a project tab holds its backend, hosting, sites and servers", () => {
   assert.match(markup, /src="\/logos\/providers\/digitalcloud\.png"/);
   assert.match(markup, /section=overview(?:&amp;|&)[^"]*project=doppler|project=doppler[^"]*section=overview/);
   assert.match(markup, /Not connected/);
-  const sms = projectHtml("smscode");
+  const sms = await projectHtml("smscode");
   assert.match(sms, /supabase\.com\/dashboard\/project\/zkuwqvtwlomktysuymyw/);
   assert.match(sms, /href="https:\/\/simnetiq\.xyz\/admin"/);
 });
 
-test("hub links carry their brand icon, with dark marks flagged for the dark theme", () => {
-  const markup = PROJECT_SLUGS.map(projectHtml).join("");
+test("hub links carry their brand icon, with dark marks flagged for the dark theme", async () => {
+  const markup = (await Promise.all(PROJECT_SLUGS.map((slug) => projectHtml(slug)))).join("");
   assert.match(markup, /src="\/logos\/brands\/supabase\.svg"/);
   assert.match(markup, /src="\/logos\/brands\/telegram\.svg"[^>]*>[\s\S]*?Telegram mini app/);
   assert.match(markup, /src="\/logos\/brands\/vercel\.svg"[^>]*bos-hub-brand--dark/);
   assert.match(markup, /class="bos-hub-link__label">App Store Connect</);
 });
 
-test("each project has its own sidebar tab and page", () => {
-  const markup = workspaceHtml("admin", "project", { ...data });
+test("each project has its own sidebar tab and page", async () => {
+  const markup = await workspaceHtml("admin", "project", { ...data });
   assert.match(markup, /href="\/admin\?section=project[^"]*project=doppler"[^>]*>[\s\S]*?Doppler VPN/);
   assert.match(markup, /href="\/admin\?section=project[^"]*project=smscode"[^>]*>[\s\S]*?SMS Code/);
 
-  const page = renderToStaticMarkup(
+  const page = await bosStaticMarkup(
     createElement(
       ThemeProvider,
       { initialChoice: "dark" },
@@ -541,20 +541,20 @@ const bankBase = {
   rules: [],
 };
 
-test("bank before connecting explains setup, and only the owner sees Connect", () => {
-  const unconfigured = html("bank", { bank: { ...bankBase, configured: false } });
+test("bank before connecting explains setup, and only the owner sees Connect", async () => {
+  const unconfigured = await html("bank", { bank: { ...bankBase, configured: false } });
   assert.match(unconfigured, /Not connected/);
   assert.match(unconfigured, /REVOLUT_CLIENT_ID/);
   assert.doesNotMatch(unconfigured, />Connect Revolut</);
 
-  const ready = html("bank", { bank: bankBase });
+  const ready = await html("bank", { bank: bankBase });
   assert.match(ready, />Connect Revolut</);
   assert.match(ready, /No bank data yet/);
-  assert.match(html("bank", { bank: { error: "unavailable" } }), /Bank data is unavailable/);
+  assert.match(await html("bank", { bank: { error: "unavailable" } }), /Bank data is unavailable/);
 });
 
-test("bank shows balances, cash flow by category, transactions and the callback notice", () => {
-  const markup = html("bank", {
+test("bank shows balances, cash flow by category, transactions and the callback notice", async () => {
+  const markup = await html("bank", {
     bankNotice: "connected",
     bank: {
       ...bankBase,
@@ -581,19 +581,24 @@ test("bank shows balances, cash flow by category, transactions and the callback 
   assert.match(markup, />Disconnect</);
 });
 
-test("an unknown project says so", () => {
-  assert.match(renderToStaticMarkup(createElement(AdminSection, { query: { ...query, section: "project", project: "nope" }, data, profile, canWrite: true, brokerEnabled: false, telegramConfigured: false })), /No project called/);
+test("an unknown project says so", async () => {
+  assert.match(
+    await bosStaticMarkup(
+      createElement(AppRouterContext.Provider, { value: router as never }, createElement(AdminSection, { query: { ...query, section: "project", project: "nope" }, data, profile, canWrite: true, brokerEnabled: false, telegramConfigured: false })),
+    ),
+    /No project called/,
+  );
 });
 
-test("account page holds account, security and app settings", () => {
-  const markup = workspaceHtml("admin", "settings");
+test("account page holds account, security and app settings", async () => {
+  const markup = await workspaceHtml("admin", "settings");
   assert.match(markup, />Account<[\s\S]*>Security<[\s\S]*>Settings</);
   assert.match(markup, />Match device</);
   assert.match(markup, />Log out</);
 });
 
-test("admin sources page lists connections, datasets, and unknown datasets generically", () => {
-  const markup = html("integrations", {
+test("admin sources page lists connections, datasets, and unknown datasets generically", async () => {
+  const markup = await html("integrations", {
     connections: [{ id: "c1", projectSlug: "doppler", environment: "production", baseUrl: "https://example.test", secretReference: "BUSINESS_OS_SOURCE_DOPPLER_PRODUCTION", enabled: true }],
     health: { rows: [{ connectionId: "c1", status: "degraded", lastSuccessAt: null, lastErrorCode: "timeout" }] },
     snapshots: {
@@ -610,8 +615,8 @@ test("admin sources page lists connections, datasets, and unknown datasets gener
   assert.match(markup, /BUSINESS_OS_SOURCE_DOPPLER_PRODUCTION/);
 });
 
-test("sources shows an unconnected project with a way to connect it", () => {
-  const markup = html("integrations");
+test("sources shows an unconnected project with a way to connect it", async () => {
+  const markup = await html("integrations");
   assert.match(markup, /Doppler/);
   assert.match(markup, /Not connected/);
   assert.match(markup, />Connect</);
@@ -625,8 +630,8 @@ function isoDay(offset: number): string {
   return value.toISOString().slice(0, 10);
 }
 
-test("today shows overdue actions, upcoming items, and skips past events", () => {
-  const markup = html("home", {
+test("today shows overdue actions, upcoming items, and skips past events", async () => {
+  const markup = await html("home", {
     upcoming: {
       rows: [
         { kind: "service_renewal", sourceId: "r1", occursOn: isoDay(-3), title: "Domain renewal", projectSlug: null, editable: false },
@@ -642,14 +647,14 @@ test("today shows overdue actions, upcoming items, and skips past events", () =>
   assert.match(markup, /section=timeline/);
 });
 
-test("today says when the timeline cannot be read instead of showing nothing due", () => {
-  assert.match(html("home", { upcoming: { error: "unavailable" } }), /timeline is unavailable/);
-  assert.match(html("home", { upcoming: { rows: [] } }), /Nothing due/);
+test("today says when the timeline cannot be read instead of showing nothing due", async () => {
+  assert.match(await html("home", { upcoming: { error: "unavailable" } }), /timeline is unavailable/);
+  assert.match(await html("home", { upcoming: { rows: [] } }), /Nothing due/);
 });
 
-test("phase placeholders render for ask and app store", () => {
-  assert.match(html("ask"), /Ask is coming next/);
-  assert.match(html("appstore"), /App Store is coming next/);
+test("phase placeholders render for ask and app store", async () => {
+  assert.match(await html("ask"), /Ask is coming next/);
+  assert.match(await html("appstore"), /App Store is coming next/);
 });
 
 const documentRow = {
@@ -669,8 +674,8 @@ const documentRow = {
   createdAt: "2026-11-01T10:00:00.000Z",
 };
 
-test("files shows the folder tree, upload controls, and an empty root", () => {
-  const markup = html("documents", { documents: { rows: [documentRow, { ...documentRow, id: "d2", title: "Half upload", folder: "", uploadStatus: "pending" }] } });
+test("files shows the folder tree, upload controls, and an empty root", async () => {
+  const markup = await html("documents", { documents: { rows: [documentRow, { ...documentRow, id: "d2", title: "Half upload", folder: "", uploadStatus: "pending" }] } });
   assert.match(markup, /Company info/);
   assert.match(markup, /Simnetiq Ltd/);
   assert.match(markup, /aria-label="Folders"/);
@@ -684,14 +689,14 @@ test("files shows the folder tree, upload controls, and an empty root", () => {
   assert.doesNotMatch(markup, /Hetzner invoice/);
 });
 
-test("files says when it cannot load instead of showing an empty folder", () => {
-  assert.match(html("documents", { documents: { error: "unavailable" } }), /Files are unavailable/);
-  assert.match(html("documents", { documents: { error: "unavailable" } }), /Company info/);
-  assert.match(html("documents", { documents: { rows: [] } }), /No files yet/);
+test("files says when it cannot load instead of showing an empty folder", async () => {
+  assert.match(await html("documents", { documents: { error: "unavailable" } }), /Files are unavailable/);
+  assert.match(await html("documents", { documents: { error: "unavailable" } }), /Company info/);
+  assert.match(await html("documents", { documents: { rows: [] } }), /No files yet/);
 });
 
-test("notes lists titles with counts and waits for a pick", () => {
-  const markup = html("notes", {
+test("notes lists titles with counts and waits for a pick", async () => {
+  const markup = await html("notes", {
     notes: {
       rows: [
         { id: "n1", title: "Roadmap", key: "roadmap", folder: "Plans", tags: ["plan"], documentId: null, updatedAt: "2026-11-08T10:00:00.000Z" },
@@ -708,7 +713,7 @@ test("notes lists titles with counts and waits for a pick", () => {
   assert.match(markup, />Vault</);
 });
 
-test("notes says when it cannot load", () => {
-  assert.match(html("notes", { notes: { error: "unavailable" } }), /Notes are unavailable/);
-  assert.match(html("notes", { notes: { rows: [], links: [] } }), /Write your first note/);
+test("notes says when it cannot load", async () => {
+  assert.match(await html("notes", { notes: { error: "unavailable" } }), /Notes are unavailable/);
+  assert.match(await html("notes", { notes: { rows: [], links: [] } }), /Write your first note/);
 });

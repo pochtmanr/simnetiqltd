@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { NAV_GROUPS, SETTINGS_ITEM, isCurrent, navHref, navKey, type NavGroup, type NavItem } from "@/components/business-os/admin/nav";
+import { NAV_GROUPS, SETTINGS_ITEM, isCurrent, navGroupLabel, navHref, navItemLabel, navKey, type NavGroup, type NavItem } from "@/components/business-os/admin/nav";
+import { BosLocaleSwitcher } from "@/components/business-os/locale-switcher";
+import { useBosT } from "@/components/business-os/i18n-provider";
 import { sectionIcon } from "@/components/business-os/admin/nav-icons";
 import { SIDEBAR_COOKIE, serializeSidebarPrefs, type SidebarPrefs } from "@/components/business-os/admin/sidebar-prefs";
 import { businessPost } from "@/components/business-os/business-post";
@@ -34,9 +36,11 @@ export function AdminSidebar({
   sourcesAlert: boolean;
   account: { name: string; role: string };
 }) {
+  const t = useBosT();
   const [prefs, setPrefs] = useState(initialPrefs);
   const [editing, setEditing] = useState(false);
   const hidden = new Set(prefs.hidden);
+  const collapseLabel = prefs.collapsed ? t("chrome.expandSidebar") : t("chrome.collapseSidebar");
 
   function update(next: Partial<SidebarPrefs>) {
     setPrefs((current) => {
@@ -49,14 +53,14 @@ export function AdminSidebar({
   function badge(item: NavItem): ReactNode {
     if (item.section === "home" && attentionCount > 0) {
       return (
-        <span className="bos-side-link__badge bos-count" aria-label={`${attentionCount} items need attention`}>
+        <span className="bos-side-link__badge bos-count" aria-label={t("chrome.attentionCountAria", { n: attentionCount })}>
           {attentionCount}
         </span>
       );
     }
     if (item.section === "integrations" && sourcesAlert) {
       return (
-        <span className="bos-side-link__badge bos-count" aria-label="A source needs attention">
+        <span className="bos-side-link__badge bos-count" aria-label={t("chrome.sourceNeedsAttentionAria")}>
           !
         </span>
       );
@@ -65,29 +69,29 @@ export function AdminSidebar({
   }
 
   return (
-    <aside className="bos-sidebar" aria-label="Workspace" data-collapsed={prefs.collapsed && !editing ? "" : undefined} data-editing={editing ? "" : undefined}>
+    <aside className="bos-sidebar" aria-label={t("chrome.workspace")} data-collapsed={prefs.collapsed && !editing ? "" : undefined} data-editing={editing ? "" : undefined}>
       <div className="bos-side-head">
-        <a href={navHref(BASE, query, NAV_GROUPS[0].items[0])} className="bos-side-brand" title="Business OS">
+        <a href={navHref(BASE, query, NAV_GROUPS[0].items[0])} className="bos-side-brand" title={t("chrome.brand")}>
           <Logo width={22} height={22} />
-          <span>Business OS</span>
+          <span>{t("chrome.brand")}</span>
         </a>
         <button
           type="button"
           className="bos-side-icon-btn bos-side-toggle"
-          aria-label={prefs.collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          title={prefs.collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-label={collapseLabel}
+          title={collapseLabel}
           onClick={() => update({ collapsed: !prefs.collapsed })}
         >
           <SidebarIcon size={18} />
         </button>
       </div>
 
-      <nav aria-label="Admin" className="bos-side-scroll">
+      <nav aria-label={t("chrome.admin")} className="bos-side-scroll">
         {editing ? (
           <div className="bos-side-editbar">
-            <span>Choose what the sidebar shows</span>
+            <span>{t("chrome.sidebarSettings")}</span>
             <button type="button" className="bos-side-editbar__done" onClick={() => setEditing(false)}>
-              Done
+              {t("chrome.done")}
             </button>
           </div>
         ) : null}
@@ -101,6 +105,7 @@ export function AdminSidebar({
             folded={prefs.folded.includes(group.id)}
             alert={group.items.some((item) => badge(item) !== null)}
             badge={badge}
+            t={t}
             onFold={(fold) => update({ folded: toggled(prefs.folded, group.id, fold) })}
             onHide={(keys, hide) => update({ hidden: keys.reduce((list, key) => toggled(list, key, hide), prefs.hidden) })}
           />
@@ -137,6 +142,7 @@ function SideGroup({
   folded,
   alert,
   badge,
+  t,
   onFold,
   onHide,
 }: {
@@ -147,23 +153,25 @@ function SideGroup({
   folded: boolean;
   alert: boolean;
   badge: (item: NavItem) => ReactNode;
+  t: ReturnType<typeof useBosT>;
   onFold: (fold: boolean) => void;
   onHide: (keys: string[], hide: boolean) => void;
 }) {
   const keys = group.items.map(navKey);
+  const groupLabel = navGroupLabel(group, t);
 
   if (editing) {
     const allHidden = keys.every((key) => hidden.has(key));
     return (
       <div className="bos-side-group">
-        {group.label ? (
+        {groupLabel ? (
           <div className="bos-side-group__head">
-            <span className="bos-side-group__title">{group.label}</span>
+            <span className="bos-side-group__title">{groupLabel}</span>
             <button
               type="button"
               className="bos-side-icon-btn"
-              aria-label={allHidden ? `Show all of ${group.label}` : `Hide all of ${group.label}`}
-              title={allHidden ? "Show group" : "Hide group"}
+              aria-label={allHidden ? t("chrome.showAllOf", { name: groupLabel }) : t("chrome.hideAllOf", { name: groupLabel })}
+              title={allHidden ? t("chrome.showGroup") : t("chrome.hideGroup")}
               onClick={() => onHide(keys, !allHidden)}
             >
               {allHidden ? <EyeOffIcon size={16} /> : <EyeIcon size={16} />}
@@ -176,7 +184,7 @@ function SideGroup({
           return (
             <button key={key} type="button" className="bos-side-link" data-off={off ? "" : undefined} aria-pressed={!off} onClick={() => onHide([key], !off)}>
               <ItemIcon item={item} />
-              <span className="bos-side-link__text">{item.label}</span>
+              <span className="bos-side-link__text">{navItemLabel(item, t)}</span>
               <span className="bos-side-link__eye" aria-hidden>
                 {off ? <EyeOffIcon size={16} /> : <EyeIcon size={16} />}
               </span>
@@ -194,10 +202,10 @@ function SideGroup({
 
   return (
     <div className="bos-side-group" data-folded={folded ? "" : undefined}>
-      {group.label ? (
+      {groupLabel ? (
         <button type="button" className="bos-side-group__head bos-side-group__toggle" aria-expanded={!folded} aria-controls={panelId} onClick={() => onFold(!folded)}>
-          <span className="bos-side-group__title">{group.label}</span>
-          {folded && alert ? <span className="bos-side-group__dot" aria-label="Something here needs attention" /> : null}
+          <span className="bos-side-group__title">{groupLabel}</span>
+          {folded && alert ? <span className="bos-side-group__dot" aria-label={t("chrome.groupNeedsAttentionAria")} /> : null}
           <ChevronDownIcon size={14} className="bos-side-group__chevron" />
         </button>
       ) : null}
@@ -208,10 +216,10 @@ function SideGroup({
             href={navHref(BASE, query, item)}
             className="bos-side-link"
             aria-current={isCurrent(query, item) ? "page" : undefined}
-            title={item.label}
+            title={navItemLabel(item, t)}
           >
             <ItemIcon item={item} />
-            <span className="bos-side-link__text">{item.label}</span>
+            <span className="bos-side-link__text">{navItemLabel(item, t)}</span>
             {badge(item)}
           </a>
         ))}
@@ -238,6 +246,7 @@ function AccountMenu({
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLDivElement>(null);
   const panelId = useId();
+  const t = useBosT();
   const { choice, setChoice } = useTheme();
 
   useEffect(() => {
@@ -267,9 +276,9 @@ function AccountMenu({
   }
 
   const themes: [ThemeChoice, string, ReactNode][] = [
-    ["system", "System", <MonitorIcon key="s" size={16} />],
-    ["light", "Light", <SunIcon key="l" size={16} />],
-    ["dark", "Dark", <MoonIcon key="d" size={16} />],
+    ["system", t("chrome.themeSystem"), <MonitorIcon key="s" size={16} />],
+    ["light", t("chrome.themeLight"), <SunIcon key="l" size={16} />],
+    ["dark", t("chrome.themeDark"), <MoonIcon key="d" size={16} />],
   ];
 
   return (
@@ -281,15 +290,15 @@ function AccountMenu({
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
-        title="Settings"
+        title={t("chrome.settings")}
         onClick={() => setOpen((value) => !value)}
       >
         {sectionIcon("settings")}
-        <span className="bos-side-link__text bos-side-account__meta">Settings</span>
+        <span className="bos-side-link__text bos-side-account__meta">{t("chrome.settings")}</span>
         <SortIcon size={14} className="bos-side-account__chevron" />
       </button>
       {open ? (
-        <div id={panelId} className="bos-pop bos-side-account__menu" role="dialog" aria-label="Settings">
+        <div id={panelId} className="bos-pop bos-side-account__menu" role="dialog" aria-label={t("chrome.settings")}>
           <div className="bos-side-account__who">
             <span className="bos-avatar" aria-hidden>
               {account.name.charAt(0).toUpperCase()}
@@ -300,8 +309,8 @@ function AccountMenu({
             </span>
           </div>
           <div className="bos-menu-sep" />
-          <p className="bos-side-account__label">Theme</p>
-          <div className="bos-side-account__themes" role="group" aria-label="Theme">
+          <p className="bos-side-account__label">{t("chrome.theme")}</p>
+          <div className="bos-side-account__themes" role="group" aria-label={t("chrome.theme")}>
             {themes.map(([value, label, icon]) => (
               <button key={value} type="button" className="bos-side-account__theme" aria-pressed={choice === value} onClick={() => setChoice(value)}>
                 {icon}
@@ -309,10 +318,11 @@ function AccountMenu({
               </button>
             ))}
           </div>
+          <BosLocaleSwitcher className="px-3" />
           <div className="bos-menu-sep" />
           <a className="bos-menu-item" href={settingsHref} onClick={() => setOpen(false)}>
             {sectionIcon("settings", 16)}
-            Account and security
+            {t("chrome.accountAndSecurity")}
           </a>
           <button
             type="button"
@@ -324,7 +334,7 @@ function AccountMenu({
             }}
           >
             <EyeIcon size={16} />
-            Show or hide sections
+            {t("chrome.showOrHideSections")}
           </button>
           <button
             type="button"
@@ -336,12 +346,12 @@ function AccountMenu({
             }}
           >
             <SidebarIcon size={16} />
-            {collapsed ? "Expand sidebar" : "Icons only"}
+            {collapsed ? t("chrome.expandSidebar") : t("chrome.iconsOnly")}
           </button>
           <div className="bos-menu-sep" />
           <button type="button" className="bos-menu-item bos-side-account__logout" onClick={logout}>
             <LogoutIcon size={16} />
-            Log out
+            {t("chrome.logOut")}
           </button>
         </div>
       ) : null}

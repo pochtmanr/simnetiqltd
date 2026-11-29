@@ -6,6 +6,7 @@ import { DayPicker, type DateRange } from "react-day-picker";
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon } from "@/components/business-os/ui/icons";
 import { Popover, useIsMobile, useSheetClose } from "@/components/business-os/ui/overlay";
 import { Button, ButtonLink } from "@/components/business-os/ui/primitives";
+import { useBosLocale, useBosT } from "@/components/business-os/i18n-provider";
 import { workspaceHref, type WorkspaceQuery } from "@/lib/business-os/workspace/filters";
 import { customWindow, formatDate, periodLabel, periodPresets, shiftPeriod, windowDates } from "@/lib/business-os/workspace/format";
 
@@ -40,7 +41,7 @@ export function DateField({
   defaultValue,
   withTime = false,
   defaultTime = "09:00",
-  placeholder = "Pick a date",
+  placeholder,
   clearable = true,
 }: {
   name: string;
@@ -51,6 +52,9 @@ export function DateField({
   placeholder?: string;
   clearable?: boolean;
 }) {
+  const t = useBosT();
+  const locale = useBosLocale();
+  const resolvedPlaceholder = placeholder ?? t("format.periodPanel.pickDate");
   const [value, setValue] = useState(defaultValue ?? "");
   const [time, setTime] = useState(defaultTime);
   return (
@@ -58,13 +62,13 @@ export function DateField({
       <input type="hidden" name={name} value={value} />
       <div className="min-w-0 flex-1">
         <Popover
-          title="Choose a date"
+          title={t("format.periodPanel.chooseDate")}
           buttonId={id}
           buttonClassName="bos-input !justify-start !font-normal w-full"
           label={
             <span className="flex w-full min-w-0 items-center gap-2">
               <CalendarIcon size={16} className="shrink-0 text-[var(--color-text-dim)]" />
-              <span className={value ? "truncate" : "truncate text-[var(--color-text-dim)]"}>{value ? formatDate(value) : placeholder}</span>
+              <span className={value ? "truncate" : "truncate text-[var(--color-text-dim)]"}>{value ? formatDate(value, "—", locale) : resolvedPlaceholder}</span>
             </span>
           }
         >
@@ -79,11 +83,11 @@ export function DateField({
           step={60}
           onChange={(event) => setTime(event.target.value)}
           className="bos-input !w-[7.5rem]"
-          aria-label="Time"
+          aria-label={t("format.periodPanel.time")}
         />
       ) : null}
       {clearable && value ? (
-        <Button variant="ghost" iconOnly aria-label="Clear date" onClick={() => setValue("")}>
+        <Button variant="ghost" iconOnly aria-label={t("format.periodPanel.clearDate")} onClick={() => setValue("")}>
           <CloseIcon size={16} />
         </Button>
       ) : null}
@@ -92,6 +96,7 @@ export function DateField({
 }
 
 function SingleCalendar({ value, onPick }: { value: string; onPick: (day: string) => void }) {
+  const t = useBosT();
   const close = useSheetClose();
   const selected = toDate(value);
   const today = toDay(new Date());
@@ -114,7 +119,7 @@ function SingleCalendar({ value, onPick }: { value: string; onPick: (day: string
             close();
           }}
         >
-          Today
+          {t("format.periodPanel.today")}
         </Button>
       </div>
     </div>
@@ -128,25 +133,27 @@ function SingleCalendar({ value, onPick }: { value: string; onPick: (day: string
  * calendar. Presets and arrows are plain links, so they work before hydration.
  */
 export function PeriodControl({ base, query }: { base: "/admin"; query: WorkspaceQuery }) {
+  const t = useBosT();
+  const locale = useBosLocale();
   const previous = workspaceHref(base, query, { ...shiftPeriod(query, -1), metric: null });
   const next = workspaceHref(base, query, { ...shiftPeriod(query, 1), metric: null });
   return (
     <div className="bos-period">
-      <ButtonLink href={previous} iconOnly aria-label="Previous period" variant="ghost">
+      <ButtonLink href={previous} iconOnly aria-label={t("format.periodPanel.previous")} variant="ghost">
         <ChevronLeftIcon />
       </ButtonLink>
       <Popover
-        title="Period"
+        title={t("format.periodPanel.title")}
         label={
           <>
             <CalendarIcon size={16} />
-            <span className="bos-period__label">{periodLabel(query)}</span>
+            <span className="bos-period__label">{periodLabel(query, locale)}</span>
           </>
         }
       >
         <PeriodPanel base={base} query={query} />
       </Popover>
-      <ButtonLink href={next} iconOnly aria-label="Next period" variant="ghost">
+      <ButtonLink href={next} iconOnly aria-label={t("format.periodPanel.next")} variant="ghost">
         <ChevronRightIcon />
       </ButtonLink>
     </div>
@@ -154,12 +161,14 @@ export function PeriodControl({ base, query }: { base: "/admin"; query: Workspac
 }
 
 function PeriodPanel({ base, query }: { base: "/admin"; query: WorkspaceQuery }) {
+  const t = useBosT();
+  const locale = useBosLocale();
   const router = useRouter();
   const close = useSheetClose();
   const mobile = useIsMobile();
   const current = windowDates(query);
   const [range, setRange] = useState<DateRange | undefined>({ from: toDate(current.from), to: toDate(current.to) });
-  const presets = periodPresets();
+  const presets = periodPresets(undefined, t);
   const activePreset = presets.find((preset) => workspaceHref(base, query, preset.patch) === workspaceHref(base, query));
 
   function apply() {
@@ -171,7 +180,7 @@ function PeriodPanel({ base, query }: { base: "/admin"; query: WorkspaceQuery })
 
   return (
     <div className="flex flex-col gap-4 p-1 md:w-[min(42rem,80vw)]">
-      <div className="bos-presets" role="group" aria-label="Quick periods">
+      <div className="bos-presets" role="group" aria-label={t("format.periodPanel.quickPeriods")}>
         {presets.map((preset) => (
           <a
             key={preset.id}
@@ -194,10 +203,13 @@ function PeriodPanel({ base, query }: { base: "/admin"; query: WorkspaceQuery })
       />
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-border)] pt-3">
         <p className="bos-caption">
-          {range?.from ? `${formatDate(toDay(range.from))} – ${formatDate(toDay(range.to ?? range.from))}` : "Pick a start day"} · UK time
+          {range?.from
+            ? `${formatDate(toDay(range.from), "—", locale)} – ${formatDate(toDay(range.to ?? range.from), "—", locale)}`
+            : t("format.periodPanel.pickStart")}{" "}
+          · {t("format.ukTime")}
         </p>
         <Button variant="primary" onClick={apply} disabled={!range?.from}>
-          Apply range
+          {t("format.periodPanel.applyRange")}
         </Button>
       </div>
     </div>

@@ -1,3 +1,4 @@
+import type { BosTranslate } from "@/lib/business-os/t";
 import { humanize, relativeTime } from "@/lib/business-os/workspace/format";
 import type { WorkspaceData } from "@/lib/business-os/workspace/load";
 import { describeDataset } from "@/lib/business-os/workspace/sources";
@@ -27,18 +28,34 @@ export type SourceState = {
   lastSuccessAt: string | null;
 };
 
+function sourceStateLabel(
+  status: SourceState["status"],
+  last: string | null,
+  t?: BosTranslate,
+): string {
+  if (!t) {
+    if (status === "not_connected") return "Not connected";
+    if (status === "off") return "Not switched on";
+    if (status === "failing") return last ? `Sync failing · last ${relativeTime(last)}` : "Sync failing";
+    if (status === "syncing") return "First sync running";
+    return `Synced ${relativeTime(last)}`;
+  }
+  if (status === "failing" && last) return t("sections.sources.state.failingLast", { when: relativeTime(last, undefined, t) });
+  return t(`sections.sources.state.${status}`, last ? { when: relativeTime(last, undefined, t) } : undefined);
+}
+
 /** Where a project's data source stands, in the words the dashboard shows. */
-export function sourceStateFor(data: WorkspaceData, slug: string): SourceState {
+export function sourceStateFor(data: WorkspaceData, slug: string, t?: BosTranslate): SourceState {
   const connection = data.connections.find((row) => row.projectSlug === slug);
-  if (!connection) return { status: "not_connected", label: "Not connected", tone: "muted", lastSuccessAt: null };
-  if (!connection.enabled) return { status: "off", label: "Not switched on", tone: "muted", lastSuccessAt: null };
+  if (!connection) return { status: "not_connected", label: sourceStateLabel("not_connected", null, t), tone: "muted", lastSuccessAt: null };
+  if (!connection.enabled) return { status: "off", label: sourceStateLabel("off", null, t), tone: "muted", lastSuccessAt: null };
   const health = "error" in data.health ? undefined : data.health.rows.find((row) => row.connectionId === connection.id);
   const last = health?.lastSuccessAt ?? null;
   if (health && (health.status === "outage" || health.status === "degraded")) {
-    return { status: "failing", label: last ? `Sync failing · last ${relativeTime(last)}` : "Sync failing", tone: "bad", lastSuccessAt: last };
+    return { status: "failing", label: sourceStateLabel("failing", last, t), tone: "bad", lastSuccessAt: last };
   }
-  if (!last) return { status: "syncing", label: "First sync running", tone: "info", lastSuccessAt: null };
-  return { status: "synced", label: `Synced ${relativeTime(last)}`, tone: "ok", lastSuccessAt: last };
+  if (!last) return { status: "syncing", label: sourceStateLabel("syncing", null, t), tone: "info", lastSuccessAt: null };
+  return { status: "synced", label: sourceStateLabel("synced", last, t), tone: "ok", lastSuccessAt: last };
 }
 
 /** Projects whose source has delivered data at least once. */

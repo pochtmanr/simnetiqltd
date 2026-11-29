@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import { Files } from "@/components/business-os/admin/sections/files";
+import { loadBosI18n } from "@/lib/business-os/dictionaries";
+import { bosT, type BosTranslate } from "@/lib/business-os/t";
 import { EntryForm } from "@/components/business-os/entry-form";
 import { ExpenseActions } from "@/components/business-os/expense-actions";
 import { ToastProvider } from "@/components/business-os/ui/overlay";
@@ -36,13 +38,11 @@ const METRIC_LABELS: Record<string, string> = {
 const TG_CARD = "rounded-2xl border border-border bg-surface";
 const TG_ROW = "flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-3 text-start text-sm font-semibold";
 
-function LaterPanel({ title }: { title: string }) {
+function LaterPanel({ title, t }: { title: string; t: BosTranslate }) {
   return (
     <section className={`${TG_CARD} px-4 py-4`}>
       <h2 className="font-display text-lg font-bold">{title}</h2>
-      <p className="mt-2 text-sm text-text-dim">
-        This section is the next step. Document search, the business registry, and the timeline are not available in this workspace yet.
-      </p>
+      <p className="mt-2 text-sm text-text-dim">{t("tg.laterBody")}</p>
     </section>
   );
 }
@@ -309,7 +309,7 @@ function salesRows(data: WorkspaceData, query: WorkspaceQuery) {
   };
 }
 
-export function WorkspaceSection({
+export async function WorkspaceSection({
   surface,
   base,
   query,
@@ -322,6 +322,8 @@ export function WorkspaceSection({
   data: WorkspaceData;
   canWrite: boolean;
 }) {
+  const { dictionary } = await loadBosI18n();
+  const t: BosTranslate = (path, vars) => bosT(dictionary, path, vars);
   const section = query.section;
   if (section === "documents") {
     const docs = data.documents;
@@ -338,10 +340,10 @@ export function WorkspaceSection({
     );
   }
   if (section === "records" || section === "timeline") {
-    const title = section === "records" ? "Business records" : "Timeline";
-    return <LaterPanel title={title} />;
+    const title = section === "records" ? t("tg.businessRecords") : t("tg.timeline");
+    return <LaterPanel title={title} t={t} />;
   }
-  if (section === "more") return <MoreLinks base={base} query={query} />;
+  if (section === "more") return <MoreLinks base={base} query={query} t={t} />;
   if (section === "add" || section === "expenses") {
     return (
       <div className="flex flex-col gap-6" data-surface={surface}>
@@ -359,10 +361,10 @@ export function WorkspaceSection({
   if (section === "integrations") return <Integrations data={data} surface={surface} />;
   if (section === "settings") return null;
   if (section === "money") return <Money data={data} query={query} base={base} />;
-  return <TgHome data={data} query={query} base={base} />;
+  return <TgHome data={data} query={query} base={base} t={t} />;
 }
 
-function TgHome({ data, query, base }: { data: WorkspaceData; query: WorkspaceQuery; base: "/admin" | "/tg" }) {
+function TgHome({ data, query, base, t }: { data: WorkspaceData; query: WorkspaceQuery; base: "/admin" | "/tg"; t: BosTranslate }) {
   const primary = primaryReport(data);
   const attention = attentionFor(data);
   const block = homeBlock(primary.report);
@@ -371,10 +373,10 @@ function TgHome({ data, query, base }: { data: WorkspaceData; query: WorkspaceQu
   return (
     <div className="flex flex-col gap-5">
       {primary.error ? <p className={`${TG_CARD} px-4 py-4 text-sm`}>Report {primary.error.replaceAll("_", " ")}.</p> : null}
-      {"error" in data.gates ? <p className={`${TG_CARD} px-4 py-4 text-sm`}>Dataset gates are unavailable.</p> : null}
-      {"error" in data.health ? <p className={`${TG_CARD} px-4 py-4 text-sm`}>Source health is unavailable.</p> : null}
+      {"error" in data.gates ? <p className={`${TG_CARD} px-4 py-4 text-sm`}>{t("tg.gatesUnavailable")}</p> : null}
+      {"error" in data.health ? <p className={`${TG_CARD} px-4 py-4 text-sm`}>{t("tg.healthUnavailable")}</p> : null}
       {missing ? (
-        <p className={`${TG_CARD} px-4 py-4 text-sm`}>No report bucket for this window.</p>
+        <p className={`${TG_CARD} px-4 py-4 text-sm`}>{t("tg.noReportBucket")}</p>
       ) : (
         <div className="grid grid-cols-2 gap-2">
           {(["gross_customer_sales", "net_proceeds", "operating_profit"] as const).map((metric) => (
@@ -390,7 +392,7 @@ function TgHome({ data, query, base }: { data: WorkspaceData; query: WorkspaceQu
           {attention.length > 0 ? (
             <StatTile
               href={workspaceHref(base, query, { section: "money", metric: null })}
-              label="Attention"
+              label={t("tg.attention")}
               value={String(attention.length)}
               detail={attention[0] ?? ""}
               icon={<AttentionIcon />}
@@ -404,14 +406,14 @@ function TgHome({ data, query, base }: { data: WorkspaceData; query: WorkspaceQu
         base={base}
         query={query}
         links={[
-          ["money", "Money"],
-          ["add", "Add"],
-          ["documents", "Documents"],
-          ["projects", "Projects"],
+          ["money", t("tg.tabs.money")],
+          ["add", t("tg.tabs.add")],
+          ["documents", t("tg.tabs.documents")],
+          ["projects", t("nav.groups.projects")],
         ]}
       />
       <ProjectRows data={data} query={query} base={base} />
-      {data.connections.length === 0 ? <p className={`${TG_CARD} px-4 py-4 text-sm`}>No source connection is registered.</p> : null}
+      {data.connections.length === 0 ? <p className={`${TG_CARD} px-4 py-4 text-sm`}>{t("tg.noSourceRegistered")}</p> : null}
     </div>
   );
 }
@@ -873,17 +875,17 @@ function Integrations({ data, surface }: { data: WorkspaceData; surface: "admin"
   );
 }
 
-function MoreLinks({ base, query }: { base: "/admin" | "/tg"; query: WorkspaceQuery }) {
+function MoreLinks({ base, query, t }: { base: "/admin" | "/tg"; query: WorkspaceQuery; t: BosTranslate }) {
   const links = [
-    ["projects", "Projects"],
-    ["traffic", "Traffic"],
-    ["timeline", "Timeline"],
-    ["records", "Business records"],
-    ["integrations", "Integrations"],
-    ["settings", "Settings"],
+    ["projects", t("nav.groups.projects")],
+    ["traffic", t("tg.traffic")],
+    ["timeline", t("tg.timeline")],
+    ["records", t("tg.businessRecords")],
+    ["integrations", t("tg.integrations")],
+    ["settings", t("chrome.settings")],
   ] as const;
   return (
-    <nav className={`${TG_CARD} divide-y divide-border p-1`} aria-label="More">
+    <nav className={`${TG_CARD} divide-y divide-border p-1`} aria-label={t("tg.moreAria")}>
       {links.map(([section, label]) => (
         <a key={section} className={TG_ROW} href={workspaceHref(base, query, { section, metric: null })}>
           <span className="flex-1">{label}</span>

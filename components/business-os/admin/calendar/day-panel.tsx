@@ -5,7 +5,8 @@ import { CheckIcon, ExternalIcon, PlusIcon, TrashIcon } from "@/components/busin
 import { Sheet } from "@/components/business-os/ui/overlay";
 import { Button, ButtonLink, StatusPill, cx } from "@/components/business-os/ui/primitives";
 import { dayLong, dayShort, minutesOf, useNowMinutes } from "@/components/business-os/admin/calendar/clock";
-import { SOURCE_LEGEND, STATUS_LEGEND, isSettled } from "@/components/business-os/admin/calendar/legend";
+import { useBosT } from "@/components/business-os/i18n-provider";
+import { STATUS_TONE, isSettled, sourceLegendTab, statusLegendLabel } from "@/components/business-os/admin/calendar/legend";
 import { formatAmount } from "@/components/business-os/admin/calendar/money";
 import { RepeatGlyph, SourceBadge, isTimed, itemData, toneStyle, type CalendarActions } from "@/components/business-os/admin/calendar/parts";
 import { itemsOnDay } from "@/lib/business-os/calendar/dates";
@@ -16,24 +17,29 @@ const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 const hh = (hour: number) => `${String(hour).padStart(2, "0")}:00`;
 
 function ItemCard({ item, actions }: { item: CalendarItem; actions: CalendarActions }) {
+  const t = useBosT();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const amount = formatAmount(item.amount, item.currency, item.direction);
-  const tab = SOURCE_LEGEND[item.source].tab;
+  const tab = sourceLegendTab(item.source, t);
   const canEdit = actions.canWrite && item.editable && Boolean(item.record);
   return (
-    <article className="bos-cal-card" {...itemData(item)} style={toneStyle(item)}>
+    <article className="bos-cal-card" {...itemData(item)} style={toneStyle(item, t)}>
       <div className="bos-cal-card__top">
         <SourceBadge item={item} />
-        <StatusPill tone={STATUS_LEGEND[item.status].tone} label={STATUS_LEGEND[item.status].label} compact />
+        <StatusPill tone={STATUS_TONE[item.status]} label={statusLegendLabel(item.status, t)} compact />
       </div>
       <h3 className="bos-cal-card__title">
         {item.title}
         {item.repeat ? <RepeatGlyph /> : null}
       </h3>
       <p className="bos-caption bos-num">
-        {item.start !== item.end ? `${dayShort(item.start)} to ${dayShort(item.end)}` : item.time ? `${item.time}${item.endTime ? `–${item.endTime}` : ""}` : "All day"}
-        {item.repeat ? " · repeats" : ""}
+        {item.start !== item.end
+          ? t("sections.calendar.dayPanel.allDayRange", { start: dayShort(item.start), end: dayShort(item.end) })
+          : item.time
+            ? `${item.time}${item.endTime ? `–${item.endTime}` : ""}`
+            : t("sections.calendar.agenda.allDay")}
+        {item.repeat ? ` · ${t("sections.calendar.dayPanel.repeats")}` : ""}
       </p>
       {amount ? (
         <p className="bos-cal-card__amount bos-num" data-direction={item.direction ?? undefined}>
@@ -44,18 +50,18 @@ function ItemCard({ item, actions }: { item: CalendarItem; actions: CalendarActi
         {item.href ? (
           <ButtonLink size="sm" variant="ghost" href={item.href}>
             <ExternalIcon size={14} />
-            Open in {tab ?? "its tab"}
+            {tab ? t("sections.calendar.dayPanel.openInTab", { tab }) : t("sections.calendar.dayPanel.openInItsTab")}
           </ButtonLink>
         ) : null}
         {canEdit ? (
           <>
             <Button size="sm" onClick={() => actions.editEvent(item)}>
-              {item.repeat ? "Edit series" : "Edit"}
+              {item.repeat ? t("sections.calendar.dayPanel.editSeries") : t("sections.calendar.dayPanel.edit")}
             </Button>
             {!item.repeat && !isSettled(item) ? (
               <Button size="sm" onClick={() => actions.markDone(item)}>
                 <CheckIcon size={14} />
-                Mark done
+                {t("sections.calendar.dayPanel.markDone")}
               </Button>
             ) : null}
             {confirming ? (
@@ -71,16 +77,16 @@ function ItemCard({ item, actions }: { item: CalendarItem; actions: CalendarActi
                     if (!ok) setConfirming(false);
                   }}
                 >
-                  {busy ? "Deleting…" : item.repeat ? "Delete the whole series" : "Delete event"}
+                  {busy ? t("sections.calendar.dayPanel.deleting") : item.repeat ? t("sections.calendar.dayPanel.deleteSeries") : t("sections.calendar.dayPanel.deleteEvent")}
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>
-                  Keep
+                  {t("sections.calendar.dayPanel.keep")}
                 </Button>
               </>
             ) : (
-              <Button size="sm" variant="ghost" onClick={() => setConfirming(true)} aria-label={`Delete ${item.title}`}>
+              <Button size="sm" variant="ghost" onClick={() => setConfirming(true)} aria-label={t("sections.calendar.dayPanel.delete")}>
                 <TrashIcon size={14} />
-                Delete
+                {t("sections.calendar.dayPanel.delete")}
               </Button>
             )}
           </>
@@ -91,6 +97,7 @@ function ItemCard({ item, actions }: { item: CalendarItem; actions: CalendarActi
 }
 
 function Timeline({ day, items, today, actions }: { day: string; items: CalendarItem[]; today: string; actions: CalendarActions }) {
+  const t = useBosT();
   const now = useNowMinutes();
   const box = useRef<HTMLDivElement>(null);
   const byHour = new Map<number, CalendarItem[]>();
@@ -125,7 +132,7 @@ function Timeline({ day, items, today, actions }: { day: string; items: Calendar
                 <button
                   type="button"
                   className="bos-cal-timeline__empty"
-                  aria-label={`New event at ${hh(hour)}`}
+                  aria-label={t("sections.calendar.dayPanel.newAt", { time: hh(hour) })}
                   onClick={() => actions.newEvent({ startsOn: day, endsOn: day, startTime: hh(hour), endTime: hour === 23 ? "23:59" : hh(hour + 1) })}
                 >
                   <PlusIcon size={14} />
@@ -141,6 +148,7 @@ function Timeline({ day, items, today, actions }: { day: string; items: Calendar
 }
 
 export function DayPanel({ day, items, today, actions, onClose }: { day: string | null; items: CalendarItem[]; today: string; actions: CalendarActions; onClose: () => void }) {
+  const t = useBosT();
   const onDay = day ? itemsOnDay(items, day) : [];
   const allDay = onDay.filter((item) => !isTimed(item));
   const timed = onDay.filter(isTimed);
@@ -148,29 +156,29 @@ export function DayPanel({ day, items, today, actions, onClose }: { day: string 
     <Sheet
       open={day !== null}
       onClose={onClose}
-      title={day ? `${dayLong(day)}${day === today ? " · Today" : ""}` : ""}
+      title={day ? `${dayLong(day)}${day === today ? ` · ${t("sections.calendar.dayPanel.today")}` : ""}` : ""}
       footer={
         day && actions.canWrite ? (
           <Button variant="primary" block onClick={() => actions.newEvent({ startsOn: day, endsOn: day })}>
             <PlusIcon size={16} />
-            Add event on this day
+            {t("sections.calendar.dayPanel.addOnDay")}
           </Button>
         ) : null
       }
     >
       {day ? (
         <div className="bos-cal-panel">
-          {onDay.length === 0 ? <p className="bos-caption">Nothing is dated on this day.</p> : null}
+          {onDay.length === 0 ? <p className="bos-caption">{t("sections.calendar.dayPanel.nothingOnDay")}</p> : null}
           {allDay.length ? (
-            <section className="bos-cal-panel__group" aria-label="All day">
-              <h3 className="bos-label">All day</h3>
+            <section className="bos-cal-panel__group" aria-label={t("sections.calendar.dayPanel.allDay")}>
+              <h3 className="bos-label">{t("sections.calendar.dayPanel.allDay")}</h3>
               {allDay.map((item) => (
                 <ItemCard key={item.id} item={item} actions={actions} />
               ))}
             </section>
           ) : null}
-          <section className="bos-cal-panel__group" aria-label="By hour">
-            <h3 className="bos-label">By hour</h3>
+          <section className="bos-cal-panel__group" aria-label={t("sections.calendar.dayPanel.byHour")}>
+            <h3 className="bos-label">{t("sections.calendar.dayPanel.byHour")}</h3>
             <Timeline key={day} day={day} items={timed} today={today} actions={actions} />
           </section>
         </div>

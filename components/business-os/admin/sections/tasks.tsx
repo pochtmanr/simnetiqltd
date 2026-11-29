@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { useBosT } from "@/components/business-os/i18n-provider";
 import { businessPost, explainFinanceError } from "@/components/business-os/business-post";
 import { CheckCircleIcon, TrashIcon } from "@/components/business-os/ui/icons";
 import { useToast } from "@/components/business-os/ui/overlay";
@@ -9,23 +10,21 @@ import { isClosed, TaskMeta } from "@/components/business-os/admin/sections/task
 import { Button, Card, CardHead, EmptyState, Input, Notice, Select } from "@/components/business-os/ui/primitives";
 import type { TaskList, TaskRow } from "@/lib/business-os/tasks/load";
 
-const TASK_ERRORS: Record<string, string> = {
-  invalid_body: "Check the title and the date, then try again.",
-  forbidden: "This membership cannot change tasks.",
-};
-
-function explain(payload: Record<string, unknown>): string {
-  return (typeof payload.error === "string" && TASK_ERRORS[payload.error]) || explainFinanceError(payload);
+function explain(payload: Record<string, unknown>, t: ReturnType<typeof useBosT>): string {
+  const code = typeof payload.error === "string" ? payload.error : "";
+  if (code === "invalid_body" || code === "forbidden") return t(`sections.tasks.errors.${code}`);
+  return explainFinanceError(payload);
 }
 
 /** Next steps for the owner and for the agent. The agent reads and updates the same list over MCP. */
 export function Tasks({ tasks, projects, today, canWrite }: { tasks: TaskList | undefined; projects: { slug: string; name: string }[]; today: string; canWrite: boolean }) {
   const router = useRouter();
   const toast = useToast();
+  const t = useBosT();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
-  if (!tasks || "error" in tasks) return <Notice tone="bad">Tasks could not be loaded. Reload the page.</Notice>;
+  if (!tasks || "error" in tasks) return <Notice tone="bad">{t("sections.tasks.loadError")}</Notice>;
   const open = tasks.rows.filter((task) => !isClosed(task));
   const closed = tasks.rows.filter(isClosed).slice(0, 30);
 
@@ -35,7 +34,7 @@ export function Tasks({ tasks, projects, today, canWrite }: { tasks: TaskList | 
     const saved = await businessPost(path, body);
     setBusy(false);
     if (!saved.ok) {
-      setProblem(explain(saved.payload));
+      setProblem(explain(saved.payload, t));
       return false;
     }
     toast(done);
@@ -50,7 +49,7 @@ export function Tasks({ tasks, projects, today, canWrite }: { tasks: TaskList | 
     const ok = await send(
       "/api/business-os/tasks",
       { title: String(data.get("title") ?? ""), dueOn: String(data.get("dueOn") ?? ""), assignee: String(data.get("assignee") ?? "owner"), project: String(data.get("project") ?? "") },
-      "Task added",
+      t("sections.tasks.toast.added"),
     );
     if (ok) form.reset();
   }
@@ -62,9 +61,15 @@ export function Tasks({ tasks, projects, today, canWrite }: { tasks: TaskList | 
           type="button"
           className="bos-task__check"
           aria-pressed={task.status === "done"}
-          aria-label={task.status === "done" ? `Reopen ${task.title}` : `Mark ${task.title} done`}
+          aria-label={task.status === "done" ? t("sections.tasks.reopen", { title: task.title }) : t("sections.tasks.markDone", { title: task.title })}
           disabled={busy}
-          onClick={() => void send("/api/business-os/tasks", { id: task.id, status: task.status === "done" ? "open" : "done" }, task.status === "done" ? "Task reopened" : "Task done")}
+          onClick={() =>
+            void send(
+              "/api/business-os/tasks",
+              { id: task.id, status: task.status === "done" ? "open" : "done" },
+              task.status === "done" ? t("sections.tasks.toast.reopened") : t("sections.tasks.toast.done"),
+            )
+          }
         >
           <CheckCircleIcon size={20} />
         </button>
@@ -75,7 +80,7 @@ export function Tasks({ tasks, projects, today, canWrite }: { tasks: TaskList | 
         <TaskMeta task={task} today={today} projects={projects} />
       </span>
       {canWrite ? (
-        <Button variant="ghost" size="sm" iconOnly aria-label={`Delete ${task.title}`} disabled={busy} onClick={() => void send("/api/business-os/tasks/delete", { taskId: task.id }, "Task deleted")}>
+        <Button variant="ghost" size="sm" iconOnly aria-label={t("sections.tasks.delete", { title: task.title })} disabled={busy} onClick={() => void send("/api/business-os/tasks/delete", { taskId: task.id }, t("sections.tasks.toast.deleted"))}>
           <TrashIcon size={16} />
         </Button>
       ) : null}
@@ -88,14 +93,14 @@ export function Tasks({ tasks, projects, today, canWrite }: { tasks: TaskList | 
       {canWrite ? (
         <Card pad>
           <form className="bos-task-add" onSubmit={add}>
-            <Input name="title" required maxLength={200} placeholder="What needs doing next?" aria-label="Task" />
-            <Input name="dueOn" type="date" aria-label="Due date" />
-            <Select name="assignee" aria-label="Who does it" defaultValue="owner">
-              <option value="owner">For me</option>
-              <option value="agent">For the agent</option>
+            <Input name="title" required maxLength={200} placeholder={t("sections.tasks.placeholder")} aria-label={t("sections.tasks.taskLabel")} />
+            <Input name="dueOn" type="date" aria-label={t("sections.tasks.dueLabel")} />
+            <Select name="assignee" aria-label={t("sections.tasks.assigneeLabel")} defaultValue="owner">
+              <option value="owner">{t("sections.tasks.forMe")}</option>
+              <option value="agent">{t("sections.tasks.forAgent")}</option>
             </Select>
-            <Select name="project" aria-label="Project" defaultValue="">
-              <option value="">Whole company</option>
+            <Select name="project" aria-label={t("sections.tasks.projectLabel")} defaultValue="">
+              <option value="">{t("sections.tasks.wholeCompany")}</option>
               {projects.map((project) => (
                 <option key={project.slug} value={project.slug}>
                   {project.name}
@@ -103,17 +108,17 @@ export function Tasks({ tasks, projects, today, canWrite }: { tasks: TaskList | 
               ))}
             </Select>
             <Button type="submit" variant="primary" disabled={busy}>
-              Add
+              {t("sections.tasks.add")}
             </Button>
           </form>
         </Card>
       ) : null}
 
       <Card className="bos-tasks__list">
-        <CardHead title="To do" meta={`${open.length} open`} />
+        <CardHead title={t("sections.tasks.todoTitle")} meta={t("sections.tasks.openMeta", { n: open.length })} />
         {open.length === 0 ? (
-          <EmptyState icon={<CheckCircleIcon />} title="Nothing open">
-            Add the next step above, or ask the agent to plan the week.
+          <EmptyState icon={<CheckCircleIcon />} title={t("sections.tasks.emptyTitle")}>
+            {t("sections.tasks.emptyBody")}
           </EmptyState>
         ) : (
           <ul className="bos-rows">{open.map(row)}</ul>
@@ -124,7 +129,7 @@ export function Tasks({ tasks, projects, today, canWrite }: { tasks: TaskList | 
         <Card className="bos-tasks__list">
           <details>
             <summary className="bos-card__head cursor-pointer">
-              <h3 className="bos-h3">Done and cancelled ({closed.length})</h3>
+              <h3 className="bos-h3">{t("sections.tasks.doneTitle", { n: closed.length })}</h3>
             </summary>
             <ul className="bos-rows">{closed.map(row)}</ul>
           </details>

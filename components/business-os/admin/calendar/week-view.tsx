@@ -3,6 +3,7 @@
 import { useEffect, useRef, type CSSProperties } from "react";
 import { cx } from "@/components/business-os/ui/primitives";
 import { dayHead, dayLong, minutesOf, useNowMinutes } from "@/components/business-os/admin/calendar/clock";
+import { useBosT } from "@/components/business-os/i18n-provider";
 import { Bar, ItemText, SourceBadge, isTimed, itemData, itemLabel, toneStyle, type CalendarActions } from "@/components/business-os/admin/calendar/parts";
 import { itemsOnDay, layoutWeekBars, overflowByDay, weekDays } from "@/lib/business-os/calendar/dates";
 import type { CalendarItem } from "@/lib/business-os/calendar/types";
@@ -51,6 +52,7 @@ function placeTimed(items: CalendarItem[]): Placed[] {
 }
 
 export function WeekView({ anchor, items, today, actions }: { anchor: string; items: CalendarItem[]; today: string; actions: CalendarActions }) {
+  const t = useBosT();
   const days = weekDays(anchor);
   const allDay = items.filter((item) => !isTimed(item));
   const laid = layoutWeekBars(allDay, days[0]);
@@ -134,14 +136,14 @@ export function WeekView({ anchor, items, today, actions }: { anchor: string; it
                       {...itemData(entry.item)}
                       data-compact={entry.height < COMPACT_PX ? "" : undefined}
                       style={{
-                        ...toneStyle(entry.item),
+                        ...toneStyle(entry.item, t),
                         top: entry.top,
                         height: entry.height,
                         left: `calc(${(entry.column / entry.columns) * 100}% + 2px)`,
                         width: `calc(${100 / entry.columns}% - 4px)`,
                       }}
-                      aria-label={itemLabel(entry.item)}
-                      title={itemLabel(entry.item)}
+                      aria-label={itemLabel(entry.item, t)}
+                      title={itemLabel(entry.item, t)}
                       onClick={() => open(entry.item)}
                     >
                       <ItemText item={entry.item} />
@@ -155,20 +157,20 @@ export function WeekView({ anchor, items, today, actions }: { anchor: string; it
         </div>
       </div>
 
-      <ol className="bos-cal-daylist" aria-label="Week">
+      <ol className="bos-cal-daylist" aria-label={t("sections.calendar.grid.week")}>
         {days.map((day) => {
           const onDay = itemsOnDay(items, day);
           return (
             <li key={day}>
-              <button type="button" className={cx("bos-cal-daylist__day", day === today && "is-today")} onClick={() => actions.openDay(day)} aria-label={`Open ${dayLong(day)}`}>
+              <button type="button" className={cx("bos-cal-daylist__day", day === today && "is-today")} onClick={() => actions.openDay(day)} aria-label={t("sections.calendar.dayPanel.openDay", { day: dayLong(day) })}>
                 <span className="bos-cal-daylist__date">
                   <span>{dayHead(day).split(" ")[0]}</span>
                   <strong>{Number(day.slice(8, 10))}</strong>
                 </span>
                 <span className="bos-cal-daylist__items">
-                  {onDay.length === 0 ? <span className="bos-caption">Nothing planned</span> : null}
+                  {onDay.length === 0 ? <span className="bos-caption">{t("sections.calendar.grid.nothingPlanned")}</span> : null}
                   {onDay.map((item) => (
-                    <span key={item.id} className="bos-cal-chipline" {...itemData(item)} style={toneStyle(item)}>
+                    <span key={item.id} className="bos-cal-chipline" {...itemData(item)} style={toneStyle(item, t)}>
                       <SourceBadge item={item} />
                       <ItemText item={item} />
                     </span>

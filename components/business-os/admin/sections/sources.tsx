@@ -6,6 +6,8 @@ import { Markdown } from "@/components/business-os/ui/markdown";
 import { SheetButton } from "@/components/business-os/ui/overlay";
 import { Card, CardHead, EmptyState, KeyValues, Notice, Section, StatusPill } from "@/components/business-os/ui/primitives";
 import type { IdentityProfile } from "@/lib/business-os/auth/authorize";
+import { loadBosI18n } from "@/lib/business-os/dictionaries";
+import { bosT, type BosTranslate } from "@/lib/business-os/t";
 import { workspaceHref, type WorkspaceQuery } from "@/lib/business-os/workspace/filters";
 import { formatDateTime, humanize, relativeTime } from "@/lib/business-os/workspace/format";
 import type { SnapshotRow, WorkspaceData } from "@/lib/business-os/workspace/load";
@@ -18,49 +20,50 @@ const EXPORT_HOSTS: Record<string, string> = {
   smscode: "https://simnetiq.xyz",
 };
 
-const NOT_CONNECTED: Record<string, string> = {
-  not_connected: "Business OS has not pulled anything from this product yet. Connect its export API to bring in sales, costs and visitors.",
-  off: "The connection is registered but not switched on.",
-};
-
 /**
  * Sources: one card per project, connected or not, with its health, datasets
  * and gates, then sync runs and quarantine. Datasets come from what was
  * imported, so a new integration appears here without UI changes.
  */
-export function Sources({ query, data, profile }: { query: WorkspaceQuery; data: WorkspaceData; profile: IdentityProfile }) {
+export async function Sources({ query, data, profile }: { query: WorkspaceQuery; data: WorkspaceData; profile: IdentityProfile }) {
+  const { dictionary } = await loadBosI18n();
+  const t: BosTranslate = (path, vars) => bosT(dictionary, path, vars);
+
   const healthRows = "error" in data.health ? null : data.health.rows;
   const snapshots = "error" in data.snapshots ? [] : data.snapshots.rows;
   const gates = "error" in data.gates ? [] : data.gates.rows;
   const orphanSnapshots = snapshots.filter((row) => !row.connectionId || !data.connections.some((connection) => connection.id === row.connectionId));
   const owner = profile.role === "owner";
 
+  const notConnectedBody = (status: string) =>
+    status === "off" ? t("sections.sources.offBody") : t("sections.sources.notConnectedBody");
+
   return (
     <div className="flex flex-col gap-8">
-      {healthRows === null ? <Notice>Source health is unavailable.</Notice> : null}
+      {healthRows === null ? <Notice>{t("sections.sources.healthUnavailable")}</Notice> : null}
 
-      <Section title="Connections" description="Each product has its own export API. Business OS pulls signed data from it on a timer.">
+      <Section title={t("sections.sources.connectionsTitle")} description={t("sections.sources.connectionsDesc")}>
         {data.projects.length === 0 ? (
           <Card>
-            <EmptyState icon={<SourcesIcon />} title="No projects yet">
-              No project is registered, so there is nothing to connect.
+            <EmptyState icon={<SourcesIcon />} title={t("sections.sources.noProjectsTitle")}>
+              {t("sections.sources.noProjectsBody")}
             </EmptyState>
           </Card>
         ) : (
           <div className="bos-grid-3">
             {data.projects.map((project) => {
               const connection = data.connections.find((row) => row.projectSlug === project.slug);
-              const state = sourceStateFor(data, project.slug);
+              const state = sourceStateFor(data, project.slug, t);
               const health = connection ? healthRows?.find((row) => row.connectionId === connection.id) : undefined;
               const datasets = connection ? snapshots.filter((row) => row.connectionId === connection.id) : [];
               const projectGates = gates.filter((gate) => gate.projectSlug === project.slug);
               const verified = projectGates.filter((gate) => gate.state === "verified").length;
               const connect = owner ? (
                 <SheetButton
-                  title={connection ? `Refresh ${project.name}` : `Connect ${project.name}`}
+                  title={connection ? t("sections.sources.sheetRefresh", { name: project.name }) : t("sections.sources.sheetConnect", { name: project.name })}
                   size="sm"
                   variant={connection?.enabled ? "ghost" : "primary"}
-                  label={connection?.enabled ? "Refresh datasets" : connection ? "Switch on" : "Connect"}
+                  label={connection?.enabled ? t("sections.sources.refreshDatasets") : connection ? t("sections.sources.switchOn") : t("sections.sources.connectBtn")}
                 >
                   <SourceConnect
                     projectSlug={project.slug}
@@ -80,43 +83,43 @@ export function Sources({ query, data, profile }: { query: WorkspaceQuery; data:
                       </span>
                     }
                     meta={connection ? humanize(connection.environment) : undefined}
-                    actions={<StatusPill tone={state.tone} label={state.label} />}
+                    actions={<StatusPill tone={state.tone} label={state.label} t={t} />}
                   />
                   <div className="flex flex-col gap-4 p-4 md:p-5">
                     {connection?.enabled ? (
                       <>
                         <KeyValues
                           rows={[
-                            ["Last sync", <span key="s" title={health?.lastSuccessAt ?? undefined}>{health?.lastSuccessAt ? relativeTime(health.lastSuccessAt) : "Not yet"}</span>],
-                            ["Last error", health?.lastErrorCode ? humanize(health.lastErrorCode) : "None"],
-                            ["Endpoint", <span key="u" className="bos-mono break-all">{connection.baseUrl}</span>],
-                            ["Secret reference", <span key="r" className="bos-mono break-all">{connection.secretReference}</span>],
+                            [t("sections.sources.lastSync"), <span key="s" title={health?.lastSuccessAt ?? undefined}>{health?.lastSuccessAt ? relativeTime(health.lastSuccessAt, undefined, t) : t("sections.sources.notYet")}</span>],
+                            [t("sections.sources.lastError"), health?.lastErrorCode ? humanize(health.lastErrorCode) : t("sections.sources.lastErrorNone")],
+                            [t("sections.sources.endpoint"), <span key="u" className="bos-mono break-all">{connection.baseUrl}</span>],
+                            [t("sections.sources.secretReference"), <span key="r" className="bos-mono break-all">{connection.secretReference}</span>],
                           ]}
                         />
                         <div className="flex flex-col gap-2">
-                          <p className="bos-label">Datasets</p>
-                          {datasets.length === 0 ? <p className="bos-caption">Nothing imported yet. The first pass takes a while: one page per timer tick.</p> : <DatasetList rows={datasets} query={query} />}
+                          <p className="bos-label">{t("sections.sources.datasets")}</p>
+                          {datasets.length === 0 ? <p className="bos-caption">{t("sections.sources.datasetsEmpty")}</p> : <DatasetList rows={datasets} query={query} t={t} />}
                         </div>
                       </>
                     ) : (
-                      <p className="bos-body">{NOT_CONNECTED[state.status] ?? NOT_CONNECTED.not_connected}</p>
+                      <p className="bos-body">{notConnectedBody(state.status)}</p>
                     )}
                     {projectGates.length > 0 ? (
                       <details className="flex flex-col gap-2">
                         <summary className="bos-caption cursor-pointer">
-                          Verification gates · {verified} of {projectGates.length} verified
+                          {t("sections.sources.gatesSummary", { verified: String(verified), total: String(projectGates.length) })}
                         </summary>
-                        <p className="bos-caption mt-2">A gate turns green once imported figures are checked against the product&apos;s own admin. That check is not built yet.</p>
+                        <p className="bos-caption mt-2">{t("sections.sources.gatesHint")}</p>
                         <ul className="mt-2 flex flex-wrap gap-1.5">
                           {projectGates.map((gate) => (
                             <li key={`${gate.dataset}-${gate.basis}`}>
-                              <StatusPill status={gate.state} label={`${describeDataset(gate.dataset).label} · ${humanize(gate.basis).toLowerCase()}`} />
+                              <StatusPill status={gate.state} label={`${describeDataset(gate.dataset).label} · ${humanize(gate.basis).toLowerCase()}`} t={t} />
                             </li>
                           ))}
                         </ul>
                       </details>
                     ) : null}
-                    {connect ? <div>{connect}</div> : !connection ? <p className="bos-caption">Connecting a source needs the owner.</p> : null}
+                    {connect ? <div>{connect}</div> : !connection ? <p className="bos-caption">{t("sections.sources.ownerRequired")}</p> : null}
                   </div>
                 </Card>
               );
@@ -126,22 +129,22 @@ export function Sources({ query, data, profile }: { query: WorkspaceQuery; data:
       </Section>
 
       {orphanSnapshots.length > 0 ? (
-        <Section title="Other imported data" description="Datasets not tied to a registered connection.">
+        <Section title={t("sections.sources.otherDataTitle")} description={t("sections.sources.otherDataDesc")}>
           <Card pad>
-            <DatasetList rows={orphanSnapshots} query={query} />
+            <DatasetList rows={orphanSnapshots} query={query} t={t} />
           </Card>
         </Section>
       ) : null}
 
       <div className="bos-grid-2" data-even="">
-        <Section title="Recent sync runs">
+        <Section title={t("sections.sources.recentSyncRuns")}>
           <Card className="overflow-hidden">
             {"error" in data.runs ? (
               <div className="p-4">
-                <Notice>Sync runs are unavailable.</Notice>
+                <Notice>{t("sections.sources.syncRunsUnavailable")}</Notice>
               </div>
             ) : data.runs.rows.length === 0 ? (
-              <EmptyState title="No sync runs yet." />
+              <EmptyState title={t("sections.sources.noSyncRuns")} />
             ) : (
               <ul className="bos-rows">
                 {data.runs.rows.map((run, index) => (
@@ -153,21 +156,21 @@ export function Sources({ query, data, profile }: { query: WorkspaceQuery; data:
                         {run.errorCode ? ` · ${humanize(run.errorCode)}` : ""}
                       </span>
                     </span>
-                    <StatusPill status={run.status} />
+                    <StatusPill status={run.status} t={t} />
                   </li>
                 ))}
               </ul>
             )}
           </Card>
         </Section>
-        <Section title="Quarantine" description="Pages that failed validation and were held back.">
+        <Section title={t("sections.sources.quarantineTitle")} description={t("sections.sources.quarantineDesc")}>
           <Card className="overflow-hidden">
             {"error" in data.quarantine ? (
               <div className="p-4">
-                <Notice>Quarantine is unavailable.</Notice>
+                <Notice>{t("sections.sources.quarantineUnavailable")}</Notice>
               </div>
             ) : data.quarantine.rows.length === 0 ? (
-              <EmptyState title="Nothing in quarantine." />
+              <EmptyState title={t("sections.sources.quarantineEmpty")} />
             ) : (
               <ul className="bos-rows">
                 {data.quarantine.rows.map((row, index) => (
@@ -176,7 +179,7 @@ export function Sources({ query, data, profile }: { query: WorkspaceQuery; data:
                       <span className="bos-row__title bos-mono">{row.endpoint}</span>
                       <span className="bos-caption">{formatDateTime(row.createdAt)}</span>
                     </span>
-                    <StatusPill status="quarantined" label={humanize(row.reason)} />
+                    <StatusPill status="quarantined" label={humanize(row.reason)} t={t} />
                   </li>
                 ))}
               </ul>
@@ -185,12 +188,12 @@ export function Sources({ query, data, profile }: { query: WorkspaceQuery; data:
         </Section>
       </div>
 
-      {"error" in data.gates ? <Notice>Dataset gates are unavailable.</Notice> : null}
+      {"error" in data.gates ? <Notice>{t("sections.sources.gatesUnavailable")}</Notice> : null}
     </div>
   );
 }
 
-function DatasetList({ rows, query }: { rows: SnapshotRow[]; query: WorkspaceQuery }) {
+function DatasetList({ rows, query, t }: { rows: SnapshotRow[]; query: WorkspaceQuery; t: BosTranslate }) {
   return (
     <ul className="flex flex-col divide-y divide-[var(--color-border)]">
       {rows.map((row) => {
@@ -201,20 +204,20 @@ function DatasetList({ rows, query }: { rows: SnapshotRow[]; query: WorkspaceQue
             <DatabaseIcon size={16} className="shrink-0 text-[var(--color-text-dim)]" />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-medium">{descriptor.label}</span>
-              <span className="bos-caption block">as of {formatDateTime(row.dataAsOf, "unknown")}</span>
+              <span className="bos-caption block">{t("sections.sources.metaAsOf", { when: formatDateTime(row.dataAsOf, "unknown") })}</span>
             </span>
-            <StatusPill status={row.status} />
+            <StatusPill status={row.status} t={t} />
             <DatasetButton
               title={descriptor.label}
               notes={<Markdown size="sm">{descriptor.notes}</Markdown>}
               href={descriptor.section ? workspaceHref("/admin", query, { section: descriptor.section, metric: null }) : null}
               meta={[
-                ["Dataset", row.dataset],
-                ["Status", humanize(row.status)],
-                ["Grain", row.grain ?? "—"],
-                ["Timezone", row.timezone ?? "—"],
-                ["Coverage", row.coverage ?? "—"],
-                ["As of", formatDateTime(row.dataAsOf, "unknown")],
+                [t("sections.sources.dataset.metaDataset"), row.dataset],
+                [t("sections.sources.dataset.metaStatus"), humanize(row.status)],
+                [t("sections.sources.dataset.metaGrain"), row.grain ?? "—"],
+                [t("sections.sources.dataset.metaTimezone"), row.timezone ?? "—"],
+                [t("sections.sources.dataset.metaCoverage"), row.coverage ?? "—"],
+                [t("sections.sources.dataset.metaAsOf"), formatDateTime(row.dataAsOf, "unknown")],
               ]}
               columns={table.columns}
               rows={table.rows}

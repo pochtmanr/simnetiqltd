@@ -1,20 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useBosT } from "@/components/business-os/i18n-provider";
 
 type TelegramWebApp = { initData?: string; ready?: () => void; close?: () => void };
 type Outcome = "working" | "approved" | "denied" | "gone" | "failed";
 
-const TEXT: Record<Outcome, [string, string]> = {
-  working: ["One moment…", "Checking with Business OS."],
-  approved: ["Approved", "Go back to your browser. It continues by itself."],
-  denied: ["Blocked", "Nothing was changed. If someone else asked for this, change your password."],
-  gone: ["This request has expired", "Start the action again in your browser to get a new one."],
-  failed: ["That did not work", "Open this from the button in the bot's message and try again."],
-};
-
 /** Opened from the Approve / Not me buttons in the bot message. Telegram's signed init data is the proof. */
 export function StepUpApprove() {
+  const t = useBosT();
   const [outcome, setOutcome] = useState<Outcome>("working");
 
   useEffect(() => {
@@ -45,7 +39,27 @@ export function StepUpApprove() {
     return () => clearTimeout(closing);
   }, []);
 
-  const [title, detail] = TEXT[outcome];
+  const title =
+    outcome === "working"
+      ? t("auth.approve.workingTitle")
+      : outcome === "approved"
+        ? t("auth.approve.approvedTitle")
+        : outcome === "denied"
+          ? t("auth.approve.deniedTitle")
+          : outcome === "gone"
+            ? t("auth.approve.goneTitle")
+            : t("auth.approve.failedTitle");
+  const detail =
+    outcome === "working"
+      ? t("auth.approve.workingDetail")
+      : outcome === "approved"
+        ? t("auth.approve.approvedDetail")
+        : outcome === "denied"
+          ? t("auth.approve.deniedDetail")
+          : outcome === "gone"
+            ? t("auth.approve.goneDetail")
+            : t("auth.approve.failedDetail");
+
   return (
     <main className="flex min-h-[70dvh] flex-col items-center justify-center gap-2 text-center" aria-live="polite">
       <h1 className="text-xl font-semibold">{title}</h1>

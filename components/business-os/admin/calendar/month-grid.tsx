@@ -3,13 +3,14 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { cx } from "@/components/business-os/ui/primitives";
 import { dayLong } from "@/components/business-os/admin/calendar/clock";
+import { useBosT } from "@/components/business-os/i18n-provider";
 import { legendFor } from "@/components/business-os/admin/calendar/legend";
 import { addSigned, entries, formatUnits, type Totals } from "@/components/business-os/admin/calendar/money";
 import { Bar, MAX_LANES, isMovable, type CalendarActions } from "@/components/business-os/admin/calendar/parts";
 import { addDays, diffDays, itemsOnDay, layoutWeekBars, monthGrid, overflowByDay } from "@/lib/business-os/calendar/dates";
 import type { CalendarItem } from "@/lib/business-os/calendar/types";
 
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const WEEKDAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 /** Pixels a press has to travel before it counts as a drag rather than a click. */
 const DRAG_SLOP = 4;
 const MOBILE_DOTS = 4;
@@ -52,6 +53,7 @@ export function MonthGrid({
   flashKey: number;
   actions: CalendarActions;
 }) {
+  const t = useBosT();
   const days = monthGrid(anchor);
   const month = anchor.slice(0, 7);
   const weeks = Array.from({ length: 6 }, (_, index) => days.slice(index * 7, index * 7 + 7));
@@ -158,11 +160,11 @@ export function MonthGrid({
   return (
     <div className="bos-cal-month">
       <div className="bos-cal-weekdays" aria-hidden>
-        {WEEKDAYS.map((label) => (
-          <span key={label}>{label}</span>
+        {WEEKDAY_KEYS.map((key) => (
+          <span key={key}>{t(`sections.calendar.weekdays.${key}`)}</span>
         ))}
       </div>
-      <div className={cx("bos-cal-grid", drag && "is-dragging")} role="group" aria-label="Month">
+      <div className={cx("bos-cal-grid", drag && "is-dragging")} role="group" aria-label={t("sections.calendar.grid.month")}>
         {weeks.map((week) => {
           const bars = layoutWeekBars(items, week[0]);
           const hidden = overflowByDay(bars, MAX_LANES);
@@ -203,7 +205,7 @@ export function MonthGrid({
                     {onDay.length ? (
                       <span className="bos-cal-dots" aria-hidden>
                         {onDay.slice(0, MOBILE_DOTS).map((item) => (
-                          <span key={item.id} className="bos-cal-dot" data-overdue={item.status === "overdue" ? "" : undefined} style={{ background: legendFor(item).color }} />
+                          <span key={item.id} className="bos-cal-dot" data-overdue={item.status === "overdue" ? "" : undefined} style={{ background: legendFor(item, t).color }} />
                         ))}
                         {onDay.length > MOBILE_DOTS ? <span className="bos-cal-dots__more">+{onDay.length - MOBILE_DOTS}</span> : null}
                       </span>

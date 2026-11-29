@@ -6,6 +6,7 @@ import { businessPost, explainFinanceError, resultRecord } from "@/components/bu
 import { DateField } from "@/components/business-os/ui/date-picker";
 import { ChevronDownIcon } from "@/components/business-os/ui/icons";
 import { useSheetClose, useToast } from "@/components/business-os/ui/overlay";
+import { useBosT } from "@/components/business-os/i18n-provider";
 import { Button, Field, Input, MoneyInput, Notice, Select } from "@/components/business-os/ui/primitives";
 
 export const CURRENCIES = ["GBP", "USD", "EUR", "ILS"] as const;
@@ -40,6 +41,7 @@ export function ExpenseForm({
   defaultKind?: "expense" | "manual_income";
   defaultProject?: string | null;
 }) {
+  const t = useBosT();
   const router = useRouter();
   const close = useSheetClose();
   const toast = useToast();
@@ -94,13 +96,13 @@ export function ExpenseForm({
     const expenseId = resultRecord(draft.payload)?.expense_id;
     if (typeof expenseId !== "string") {
       setPending(null);
-      setError("The draft was saved but not returned. Refresh to see it.");
+      setError(t("forms.expense.draftNotReturned"));
       return;
     }
-    if (!post) return finish("Draft saved");
+    if (!post) return finish(t("forms.expense.draftSaved"));
     const posted = await businessPost("/api/business-os/finance/drafts/post", { expenseId });
     if (!posted.ok) {
-      toast(`Draft saved, not posted: ${explainFinanceError(posted.payload)}`, "bad");
+      toast(t("forms.expense.draftSavedNotPosted", { error: explainFinanceError(posted.payload) }), "bad");
       setPending(null);
       close();
       router.refresh();
@@ -113,25 +115,25 @@ export function ExpenseForm({
         allocations: [{ projectSlug: scope, amount }],
       });
       if (!allocated.ok) {
-        toast(`Posted, allocation failed: ${explainFinanceError(allocated.payload)}. Allocate it from the expense.`, "bad");
+        toast(t("forms.expense.postedAllocFailed", { error: explainFinanceError(allocated.payload) }), "bad");
         setPending(null);
         close();
         router.refresh();
         return;
       }
     }
-    finish(kind === "expense" ? "Expense posted" : "Income posted");
+    finish(kind === "expense" ? t("forms.expense.expensePosted") : t("forms.expense.incomePosted"));
   }
 
-  if (categories === null) return <Notice tone="warn">Expense categories are unavailable, so new entries cannot be saved right now.</Notice>;
+  if (categories === null) return <Notice tone="warn">{t("forms.expense.categoriesUnavailable")}</Notice>;
 
   return (
     <form onSubmit={submit} className="bos-form" noValidate={false}>
-      <div className="bos-seg self-start" role="radiogroup" aria-label="Kind">
+      <div className="bos-seg self-start" role="radiogroup" aria-label={t("forms.expense.kindAria")}>
         {(
           [
-            ["expense", "Expense"],
-            ["manual_income", "Income"],
+            ["expense", t("forms.expense.expense")],
+            ["manual_income", t("forms.expense.income")],
           ] as const
         ).map(([value, label]) => (
           <button key={value} type="button" role="radio" aria-checked={kind === value} className="bos-seg__item" onClick={() => setKind(value)}>
@@ -139,13 +141,13 @@ export function ExpenseForm({
           </button>
         ))}
       </div>
-      <Field label="Amount" htmlFor="entry-amount">
+      <Field label={t("forms.expense.amount")} htmlFor="entry-amount">
         <MoneyInput id="entry-amount" name="amount" currencies={CURRENCIES} currency={currency} required autoFocus />
       </Field>
       <div className="bos-form__grid" data-cols="2">
-        <Field label="Project" htmlFor="entry-scope" hint="Shared costs can be split later.">
+        <Field label={t("forms.expense.project")} htmlFor="entry-scope" hint={t("forms.expense.projectHint")}>
           <Select id="entry-scope" name="scope" defaultValue={defaultProject ?? "shared"}>
-            <option value="shared">Shared</option>
+            <option value="shared">{t("forms.expense.shared")}</option>
             {projects.map((project) => (
               <option key={project.slug} value={project.slug}>
                 {project.name}
@@ -154,9 +156,9 @@ export function ExpenseForm({
           </Select>
         </Field>
         {kind === "expense" ? (
-          <Field label="Category" htmlFor="entry-category">
+          <Field label={t("forms.expense.category")} htmlFor="entry-category">
             <Select id="entry-category" name="category" required={categories.length > 0} defaultValue="">
-              <option value="">{categories.length === 0 ? "No category configured" : "Choose a category"}</option>
+              <option value="">{categories.length === 0 ? t("forms.expense.noCategory") : t("forms.expense.chooseCategory")}</option>
               {categories.map((category) => (
                 <option key={category.code} value={category.code}>
                   {category.name}
@@ -166,51 +168,51 @@ export function ExpenseForm({
           </Field>
         ) : null}
       </div>
-      <Field label="Service date" htmlFor="entry-service">
+      <Field label={t("forms.expense.serviceDate")} htmlFor="entry-service">
         <DateField id="entry-service" name="serviceOn" defaultValue={today()} />
       </Field>
       <Button variant="ghost" size="sm" className="self-start !px-1" aria-expanded={more} onClick={() => setMore((value) => !value)}>
         <ChevronDownIcon size={16} style={{ transform: more ? "rotate(180deg)" : undefined }} />
-        Vendor, tax and payment dates
+        {t("forms.expense.moreFields")}
       </Button>
       {more ? (
         <div className="bos-form__grid" data-cols="2">
-          <Field label="Vendor" htmlFor="entry-vendor" className="sm:col-span-2">
+          <Field label={t("forms.expense.vendor")} htmlFor="entry-vendor" className="sm:col-span-2">
             <Input id="entry-vendor" name="vendor" autoComplete="organization" />
           </Field>
-          <Field label="Tax amount" htmlFor="entry-tax">
+          <Field label={t("forms.expense.taxAmount")} htmlFor="entry-tax">
             <Input id="entry-tax" name="taxAmount" inputMode="decimal" className="bos-money" placeholder="0.00" />
           </Field>
-          <Field label="Tax" htmlFor="entry-tax-inclusion">
+          <Field label={t("forms.expense.tax")} htmlFor="entry-tax-inclusion">
             <Select id="entry-tax-inclusion" name="taxInclusion">
-              <option value="">Unspecified</option>
-              <option value="exclusive">Added on top</option>
-              <option value="inclusive">Included in amount</option>
-              <option value="unknown">Unknown</option>
+              <option value="">{t("forms.expense.taxUnspecified")}</option>
+              <option value="exclusive">{t("forms.expense.taxExclusive")}</option>
+              <option value="inclusive">{t("forms.expense.taxInclusive")}</option>
+              <option value="unknown">{t("forms.expense.taxUnknown")}</option>
             </Select>
           </Field>
-          <Field label="VAT recoverable" htmlFor="entry-vat">
+          <Field label={t("forms.expense.vatRecoverable")} htmlFor="entry-vat">
             <Select id="entry-vat" name="vatRecoverable">
-              <option value="">Unspecified</option>
-              <option value="yes">Yes</option>
-              <option value="no">No</option>
+              <option value="">{t("forms.expense.taxUnspecified")}</option>
+              <option value="yes">{t("forms.expense.yes")}</option>
+              <option value="no">{t("forms.expense.no")}</option>
             </Select>
           </Field>
-          <Field label="Due on" htmlFor="entry-due">
-            <DateField id="entry-due" name="dueOn" placeholder="No due date" />
+          <Field label={t("forms.expense.dueOn")} htmlFor="entry-due">
+            <DateField id="entry-due" name="dueOn" placeholder={t("forms.expense.noDueDate")} />
           </Field>
-          <Field label="Paid on" htmlFor="entry-paid">
-            <DateField id="entry-paid" name="paidOn" placeholder="Not paid yet" />
+          <Field label={t("forms.expense.paidOn")} htmlFor="entry-paid">
+            <DateField id="entry-paid" name="paidOn" placeholder={t("forms.expense.notPaidYet")} />
           </Field>
         </div>
       ) : null}
       {error ? <Notice tone="bad">{error}</Notice> : null}
       <div className="flex flex-wrap justify-end gap-2 border-t border-[var(--color-border)] pt-4">
         <Button type="submit" value="draft" disabled={pending !== null}>
-          {pending === "draft" ? "Saving…" : "Save draft"}
+          {pending === "draft" ? t("forms.expense.saving") : t("forms.expense.saveDraft")}
         </Button>
         <Button type="submit" value="post" variant="primary" disabled={pending !== null}>
-          {pending === "post" ? "Posting…" : "Save and post"}
+          {pending === "post" ? t("forms.expense.posting") : t("forms.expense.saveAndPost")}
         </Button>
       </div>
     </form>

@@ -1,3 +1,5 @@
+import type { BosTranslate } from "@/lib/business-os/t";
+
 export type MoneyMetric = {
   amount: string | null;
   currency: string | null;
@@ -266,7 +268,14 @@ export function balancesVerified(gates: { dataset: string; basis: string; state:
   return rows.length > 0 && rows.every((gate) => gate.state === "verified");
 }
 
-export function cashCaption(kind: string, verified: boolean): string {
+export function cashCaption(kind: string, verified: boolean, t?: BosTranslate): string {
+  if (t) {
+    if (kind === "cash" && verified) return t("format.cash.verified");
+    if (kind === "cash") return t("format.cash.unverified");
+    const path = `format.cash.kind.${kind}`;
+    const labelled = t(path);
+    if (labelled !== path) return labelled;
+  }
   if (kind === "cash" && verified) return "Verified cash";
   if (kind === "cash") return "Unverified cash balance";
   return `${kind.replaceAll("_", " ")} balance`;

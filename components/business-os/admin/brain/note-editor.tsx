@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { businessGet, businessPost } from "@/components/business-os/business-post";
 import { FolderColorPicker, useFolderColors } from "@/components/business-os/admin/brain/folder-colors";
-import { explain, NOTE_ERRORS, type SaveResult } from "@/components/business-os/admin/brain/note-shared";
+import { explainNoteError, type SaveResult } from "@/components/business-os/admin/brain/note-shared";
+import { useBosT } from "@/components/business-os/i18n-provider";
 import { DocumentIcon, DownloadIcon, MoreIcon, PlusIcon, TrashIcon } from "@/components/business-os/ui/icons";
 import { Markdown } from "@/components/business-os/ui/markdown";
 import { Popover, useIsMobile, useSheetClose, useToast } from "@/components/business-os/ui/overlay";
@@ -30,25 +31,32 @@ type SaveState = "idle" | "dirty" | "saving" | "saved" | "error";
 type Mode = "edit" | "split" | "preview";
 
 const AUTOSAVE_MS = 900;
-const PLACEHOLDER = "Start writing…\n\n# Heading   **bold**   - list   - [ ] task\n[[Note title]] links a note · #tag adds a tag";
-
 type Tool = { label: ReactNode; name: string; keys?: string; run: (text: string, start: number, end: number) => Edit };
 
-const TOOLS: Tool[] = [
-  { label: "H1", name: "Heading 1", run: (t, s, e) => toggleLinePrefix(t, s, e, "# ") },
-  { label: "H2", name: "Heading 2", run: (t, s, e) => toggleLinePrefix(t, s, e, "## ") },
-  { label: <b>B</b>, name: "Bold", keys: "B", run: (t, s, e) => wrapSelection(t, s, e, "**", "**", "bold text") },
-  { label: <i>I</i>, name: "Italic", keys: "I", run: (t, s, e) => wrapSelection(t, s, e, "_", "_", "italic text") },
-  { label: "•", name: "Bulleted list", run: (t, s, e) => toggleLinePrefix(t, s, e, "- ") },
-  { label: "1.", name: "Numbered list", run: (t, s, e) => toggleLinePrefix(t, s, e, "1. ") },
-  { label: "☐", name: "Checklist", run: (t, s, e) => toggleLinePrefix(t, s, e, "- [ ] ") },
-  { label: "❝", name: "Quote", run: (t, s, e) => toggleLinePrefix(t, s, e, "> ") },
-  { label: "</>", name: "Inline code", run: (t, s, e) => wrapSelection(t, s, e, "`", "`", "code") },
-  { label: "Link", name: "Link", keys: "K", run: insertMarkdownLink },
-  { label: "[[ ]]", name: "Note link", keys: "Shift K", run: (t, s, e) => wrapSelection(t, s, e, "[[", "]]", "") },
-  // A blank line before keeps `---` from turning the previous line into a heading.
-  { label: "—", name: "Divider", run: (t, s, e) => insertText(t, s, e, `${s > 0 ? "\n" : ""}---\n`, true) },
-];
+function editorTools(t: ReturnType<typeof useBosT>): Tool[] {
+  return [
+    { label: "H1", name: t("brain.editor.toolHeading1"), run: (text, s, e) => toggleLinePrefix(text, s, e, "# ") },
+    { label: "H2", name: t("brain.editor.toolHeading2"), run: (text, s, e) => toggleLinePrefix(text, s, e, "## ") },
+    { label: <b>B</b>, name: t("brain.editor.toolBold"), keys: "B", run: (text, s, e) => wrapSelection(text, s, e, "**", "**", "bold text") },
+    { label: <i>I</i>, name: t("brain.editor.toolItalic"), keys: "I", run: (text, s, e) => wrapSelection(text, s, e, "_", "_", "italic text") },
+    { label: "•", name: t("brain.editor.toolBullet"), run: (text, s, e) => toggleLinePrefix(text, s, e, "- ") },
+    { label: "1.", name: t("brain.editor.toolNumber"), run: (text, s, e) => toggleLinePrefix(text, s, e, "1. ") },
+    { label: "☐", name: t("brain.editor.toolChecklist"), run: (text, s, e) => toggleLinePrefix(text, s, e, "- [ ] ") },
+    { label: "❝", name: t("brain.editor.toolQuote"), run: (text, s, e) => toggleLinePrefix(text, s, e, "> ") },
+    { label: "</>", name: t("brain.editor.toolCode"), run: (text, s, e) => wrapSelection(text, s, e, "`", "`", "code") },
+    { label: "Link", name: t("brain.editor.toolLink"), keys: "K", run: insertMarkdownLink },
+    { label: "[[ ]]", name: t("brain.editor.toolNoteLink"), keys: "Shift K", run: (text, s, e) => wrapSelection(text, s, e, "[[", "]]", "") },
+    { label: "—", name: t("brain.editor.toolDivider"), run: (text, s, e) => insertText(text, s, e, `${s > 0 ? "\n" : ""}---\n`, true) },
+  ];
+}
+
+function titleErrorMessage(title: string, t: ReturnType<typeof useBosT>): string | null {
+  const problem = titleProblem(title);
+  if (!problem) return null;
+  if (problem.startsWith("A note")) return t("brain.editor.titleRequired");
+  if (problem.includes("200")) return t("brain.editor.titleTooLong");
+  return t("brain.errors.title_invalid");
+}
 
 const MIRROR_STYLES = [
   "box-sizing", "width", "padding-top", "padding-right", "padding-bottom", "padding-left",
@@ -100,16 +108,30 @@ function MenuAction({ onClick, children, danger }: { onClick: () => void; childr
   );
 }
 
-function NoteActions({ canWrite, onDuplicate, onDownload, onCopyLink, onDelete }: { canWrite: boolean; onDuplicate?: () => void; onDownload: () => void; onCopyLink: () => void; onDelete: () => void }) {
+function NoteActions({
+  canWrite,
+  onDuplicate,
+  onDownload,
+  onCopyLink,
+  onDelete,
+  t,
+}: {
+  canWrite: boolean;
+  onDuplicate?: () => void;
+  onDownload: () => void;
+  onCopyLink: () => void;
+  onDelete: () => void;
+  t: ReturnType<typeof useBosT>;
+}) {
   const [confirm, setConfirm] = useState(false);
   const close = useSheetClose();
   if (confirm) {
     return (
       <div className="bos-note-confirm">
-        <p className="text-sm">Delete this note? This cannot be undone.</p>
+        <p className="text-sm">{t("brain.editor.deleteConfirm")}</p>
         <div className="flex justify-end gap-2">
           <Button size="sm" onClick={() => setConfirm(false)}>
-            Cancel
+            {t("common.cancel")}
           </Button>
           <Button
             size="sm"
@@ -119,7 +141,7 @@ function NoteActions({ canWrite, onDuplicate, onDownload, onCopyLink, onDelete }
               onDelete();
             }}
           >
-            Delete
+            {t("common.delete")}
           </Button>
         </div>
       </div>
@@ -130,23 +152,23 @@ function NoteActions({ canWrite, onDuplicate, onDownload, onCopyLink, onDelete }
       {canWrite && onDuplicate ? (
         <MenuAction onClick={onDuplicate}>
           <PlusIcon size={16} />
-          Duplicate
+          {t("brain.editor.duplicate")}
         </MenuAction>
       ) : null}
       <MenuAction onClick={onDownload}>
         <DownloadIcon size={16} />
-        Download .md
+        {t("brain.editor.downloadMd")}
       </MenuAction>
       <MenuAction onClick={onCopyLink}>
         <DocumentIcon size={16} />
-        Copy link
+        {t("brain.editor.copyLink")}
       </MenuAction>
       {canWrite ? (
         <>
           <div className="bos-menu-sep" />
           <button type="button" role="menuitem" className="bos-menu-item" data-danger="" onClick={() => setConfirm(true)}>
             <TrashIcon size={16} />
-            Delete note
+            {t("brain.editor.deleteNote")}
           </button>
         </>
       ) : null}
@@ -196,6 +218,8 @@ export function NoteEditor({
   /** Called when a tag chip is clicked, to filter the list by that tag. */
   onTag?: (tag: string) => void;
 }) {
+  const t = useBosT();
+  const tools = useMemo(() => editorTools(t), [t]);
   const [pickedColors, pickColor] = useFolderColors();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -243,7 +267,7 @@ export function NoteEditor({
       const payload = response ? ((await response.json().catch(() => ({}))) as { result?: Loaded; error?: string }) : {};
       if (cancelled) return;
       if (!response?.ok || !payload.result) {
-        setLoadError(payload.error === "note_missing" ? NOTE_ERRORS.note_missing : "This note could not be loaded.");
+        setLoadError(payload.error === "note_missing" ? t("brain.errors.note_missing") : t("brain.editor.loadFailed"));
         return;
       }
       setLoaded(payload.result);
@@ -281,7 +305,7 @@ export function NoteEditor({
       return;
     }
     const snapshot = { ...latest.current, title: commitTitle ? latest.current.title : committedTitle.current };
-    const problem = titleProblem(snapshot.title);
+    const problem = titleErrorMessage(snapshot.title, t);
     if (problem) {
       setState("error");
       setSaveError(problem);
@@ -299,7 +323,7 @@ export function NoteEditor({
       pending.current = false;
       pendingCommit.current = false;
       setState("error");
-      setSaveError(explain(response.payload));
+      setSaveError(explainNoteError(response.payload, t));
       return;
     }
     lastSaved.current = { folder: snapshot.folder, body: snapshot.body };
@@ -317,7 +341,7 @@ export function NoteEditor({
     }
     const current = latest.current;
     setState(current.body === snapshot.body && current.folder === snapshot.folder ? "saved" : "dirty");
-  }, [canWrite, meta.id]);
+  }, [canWrite, meta.id, t]);
 
   useEffect(() => {
     saveAgain.current = (commitTitle) => void save(commitTitle);
@@ -397,9 +421,9 @@ export function NoteEditor({
     const contains = q ? others.filter((note) => !note.title.toLowerCase().startsWith(q) && note.title.toLowerCase().includes(q)) : [];
     const list: { title: string; label: string }[] = [...starts, ...contains].slice(0, 8).map((note) => ({ title: note.title, label: note.title }));
     const typed = open.query.trim();
-    if (typed && !titleProblem(typed) && !others.some((note) => note.key === noteKey(typed))) list.push({ title: typed, label: `Link to “${typed}”` });
+    if (typed && !titleProblem(typed) && !others.some((note) => note.key === noteKey(typed))) list.push({ title: typed, label: t("brain.editor.linkToTitle", { title: typed }) });
     return list;
-  }, [open, allNotes, meta.id]);
+  }, [open, allNotes, meta.id, t]);
   const showList = open !== null && options.length > 0;
   const activeIndex = Math.min(active, Math.max(options.length - 1, 0));
 
@@ -457,7 +481,7 @@ export function NoteEditor({
     }
     if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
     const key = event.key.toLowerCase();
-    const tool = key === "b" ? TOOLS[2] : key === "i" ? TOOLS[3] : key === "k" ? (event.shiftKey ? TOOLS[10] : TOOLS[9]) : null;
+    const tool = key === "b" ? tools[2] : key === "i" ? tools[3] : key === "k" ? (event.shiftKey ? tools[10] : tools[9]) : null;
     if (!tool) return;
     event.preventDefault();
     runTool(tool);
@@ -498,8 +522,8 @@ export function NoteEditor({
   function copyLink() {
     const url = `${window.location.origin}/admin?section=notes&note=${meta.id}`;
     navigator.clipboard.writeText(url).then(
-      () => toast("Link copied"),
-      () => toast("The link could not be copied.", "bad"),
+      () => toast(t("brain.editor.linkCopied")),
+      () => toast(t("brain.editor.linkCopyFailed"), "bad"),
     );
   }
 
@@ -510,7 +534,7 @@ export function NoteEditor({
     const url = typeof response.payload.url === "string" ? response.payload.url : null;
     if (!url) {
       popup?.close();
-      setSaveError("The linked file could not be opened.");
+      setSaveError(t("brain.editor.fileOpenFailed"));
       return;
     }
     if (popup) popup.location.href = url;
@@ -518,10 +542,22 @@ export function NoteEditor({
   }
 
   if (loadError) return <Notice tone="bad">{loadError}</Notice>;
-  if (!loaded) return <Card pad><p className="bos-caption">Opening…</p></Card>;
+  if (!loaded) return <Card pad><p className="bos-caption">{t("brain.editor.opening")}</p></Card>;
 
-  const status = state === "saving" ? "Saving…" : state === "dirty" ? "Unsaved" : state === "saved" ? "Saved" : state === "error" ? "Not saved" : `Edited ${relativeTime(meta.updatedAt)}`;
-  const counts = words > 0 ? ` · ${words} ${words === 1 ? "word" : "words"} · ${readingMinutes(words)} min read` : "";
+  const status =
+    state === "saving"
+      ? t("brain.editor.saving")
+      : state === "dirty"
+        ? t("brain.editor.unsaved")
+        : state === "saved"
+          ? t("brain.editor.saved")
+          : state === "error"
+            ? t("brain.editor.notSaved")
+            : t("brain.editor.edited", { when: relativeTime(meta.updatedAt, new Date(), t) });
+  const counts =
+    words > 0
+      ? ` · ${words === 1 ? t("brain.editor.wordOne") : t("brain.editor.wordMany", { n: words })} · ${t("brain.editor.minRead", { n: readingMinutes(words) })}`
+      : "";
   const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+";
 
   const renderedPreview = body.trim() ? (
@@ -529,7 +565,7 @@ export function NoteEditor({
       {preview}
     </Markdown>
   ) : (
-    <p className="bos-caption">This note is empty.</p>
+    <p className="bos-caption">{t("brain.editor.emptyPreview")}</p>
   );
 
   return (
@@ -538,21 +574,21 @@ export function NoteEditor({
         <div className="flex flex-wrap items-center gap-2">
           {onBack ? (
             <Button variant="ghost" size="sm" onClick={onBack}>
-              ← Notes
+              {t("brain.editor.backToNotes")}
             </Button>
           ) : null}
           {canWrite ? (
-            <div className="bos-seg" role="tablist" aria-label="Mode">
+            <div className="bos-seg" role="tablist" aria-label={t("brain.editor.modeAria")}>
               <button type="button" role="tab" className="bos-seg__item" aria-selected={view === "edit"} onClick={() => setMode("edit")}>
-                Edit
+                {t("brain.editor.edit")}
               </button>
               {mobile ? null : (
                 <button type="button" role="tab" className="bos-seg__item" aria-selected={view === "split"} onClick={() => setMode("split")}>
-                  Split
+                  {t("brain.editor.split")}
                 </button>
               )}
               <button type="button" role="tab" className="bos-seg__item" aria-selected={view === "preview"} onClick={() => setMode("preview")}>
-                Preview
+                {t("brain.editor.preview")}
               </button>
             </div>
           ) : null}
@@ -561,20 +597,21 @@ export function NoteEditor({
             {status}
             {counts}
           </span>
-          <Popover label={<MoreIcon />} title="Note actions" ariaLabel="Note actions" variant="ghost" size="sm" iconOnly align="end">
+          <Popover label={<MoreIcon />} title={t("brain.editor.actionsTitle")} ariaLabel={t("brain.editor.actionsAria")} variant="ghost" size="sm" iconOnly align="end">
             <NoteActions
               canWrite={canWrite}
               onDuplicate={onCreate ? () => onCreate({ title: `${title.trim()} copy`, body, folder }) : undefined}
               onDownload={download}
               onCopyLink={copyLink}
               onDelete={onDelete}
+              t={t}
             />
           </Popover>
         </div>
         {saveError ? <Notice tone="bad">{saveError}</Notice> : null}
         <input
           className="bos-note-title"
-          aria-label="Title"
+          aria-label={t("brain.editor.titleAria")}
           value={title}
           readOnly={!canWrite}
           maxLength={200}
@@ -590,13 +627,13 @@ export function NoteEditor({
           <div className="flex items-center gap-2">
             <FolderColorPicker folder={folder} picked={pickedColors} onPick={pickColor} disabled={!canWrite} />
             <label className="bos-caption flex flex-1 items-center gap-2">
-              Folder
+              {t("brain.editor.folder")}
               <input
                 className="bos-input"
                 data-size="sm"
                 value={folder}
                 readOnly={!canWrite}
-                placeholder="Top level"
+                placeholder={t("brain.editor.folderPlaceholder")}
                 maxLength={200}
                 list={canWrite ? folderListId : undefined}
                 onChange={(event) => {
@@ -609,7 +646,7 @@ export function NoteEditor({
               />
             </label>
           </div>
-          {canWrite ? <span className="bos-caption">Group related notes, e.g. Clients or Meetings/2026</span> : null}
+          {canWrite ? <span className="bos-caption">{t("brain.editor.folderHint")}</span> : null}
           {canWrite ? (
             <datalist id={folderListId}>
               {folders.map((name) => (
@@ -619,8 +656,8 @@ export function NoteEditor({
           ) : null}
         </div>
         {editing ? (
-          <div className="bos-note-toolbar" role="toolbar" aria-label="Formatting">
-            {TOOLS.map((tool) => {
+          <div className="bos-note-toolbar" role="toolbar" aria-label={t("brain.editor.toolbarAria")}>
+            {tools.map((tool) => {
               const hint = tool.keys ? `${tool.name} (${mod}${tool.keys.replace(" ", "+")})` : tool.name;
               return (
                 <button
@@ -644,10 +681,10 @@ export function NoteEditor({
               <textarea
                 ref={area}
                 className="bos-note-editor"
-                aria-label="Note text"
+                aria-label={t("brain.editor.noteTextAria")}
                 value={body}
                 spellCheck
-                placeholder={PLACEHOLDER}
+                placeholder={t("brain.editor.placeholder")}
                 role="combobox"
                 aria-expanded={showList}
                 aria-controls={showList ? listId : undefined}
@@ -665,7 +702,7 @@ export function NoteEditor({
                 onKeyDown={onEditorKey}
               />
               {showList ? (
-                <ul id={listId} role="listbox" aria-label="Link to a note" className="bos-note-suggest" style={{ top: popTop + 26 }}>
+                <ul id={listId} role="listbox" aria-label={t("brain.editor.linkSuggestAria")} className="bos-note-suggest" style={{ top: popTop + 26 }}>
                   {options.map((option, index) => (
                     <li
                       key={option.label}
@@ -694,7 +731,7 @@ export function NoteEditor({
 
       <aside className="bos-note-side">
         {headings.length >= 2 ? (
-          <SideCard label="Outline">
+          <SideCard label={t("brain.editor.outline")}>
             <ul className="flex flex-col gap-1">
               {headings.map((heading) => (
                 <li key={heading.line} style={{ paddingInlineStart: `${(Math.min(heading.level, 4) - 1) * 12}px` }}>
@@ -706,7 +743,7 @@ export function NoteEditor({
             </ul>
           </SideCard>
         ) : null}
-        <SideCard label={`Linked from · ${backlinks.length}`} caption={backlinks.length === 0 ? "No other note links here yet." : null}>
+        <SideCard label={t("brain.editor.linkedFrom", { n: backlinks.length })} caption={backlinks.length === 0 ? t("brain.editor.noBacklinks") : null}>
           {backlinks.length > 0 ? (
             <ul className="flex flex-col gap-1">
               {backlinks.map((note) => (
@@ -721,8 +758,8 @@ export function NoteEditor({
         </SideCard>
         {searchMentions && mentions ? (
           <SideCard
-            label={`Mentions this title · ${mentions.length}`}
-            caption={mentions.length === 0 ? "No other note uses the words in this title." : "These notes use the words in this title but do not link here yet."}
+            label={t("brain.editor.mentions", { n: mentions.length })}
+            caption={mentions.length === 0 ? t("brain.editor.noMentions") : t("brain.editor.mentionsHint")}
           >
             {mentions.length > 0 ? (
               <ul className="flex flex-col gap-1">
@@ -738,7 +775,10 @@ export function NoteEditor({
           </SideCard>
         ) : null}
         {unresolved.length > 0 ? (
-          <SideCard label={`Not written yet · ${unresolved.length}`} caption={canWrite ? "Click to create the note." : "These links point to notes that do not exist yet."}>
+          <SideCard
+            label={t("brain.editor.unresolved", { n: unresolved.length })}
+            caption={canWrite ? t("brain.editor.unresolvedHintWrite") : t("brain.editor.unresolvedHintRead")}
+          >
             <ul className="flex flex-col gap-1">
               {unresolved.map((key) => (
                 <li key={key}>
@@ -750,12 +790,12 @@ export function NoteEditor({
             </ul>
           </SideCard>
         ) : null}
-        <SideCard label="Tags" caption={meta.tags.length === 0 ? (canWrite ? "Type #tag anywhere in the text to add one." : "No tags.") : null}>
+        <SideCard label={t("brain.editor.tags")} caption={meta.tags.length === 0 ? (canWrite ? t("brain.editor.tagsHintWrite") : t("brain.editor.tagsHintRead")) : null}>
           {meta.tags.length > 0 ? (
             <div className="bos-chips flex flex-wrap gap-1">
               {meta.tags.map((tag) =>
                 onTag ? (
-                  <button key={tag} type="button" className="bos-chip bos-note-tag" title={`Show notes tagged #${tag}`} onClick={() => onTag(tag)}>
+                  <button key={tag} type="button" className="bos-chip bos-note-tag" title={t("brain.editor.tagFilterTitle", { tag })} onClick={() => onTag(tag)}>
                     #{tag}
                   </button>
                 ) : (
@@ -768,10 +808,10 @@ export function NoteEditor({
           ) : null}
         </SideCard>
         {loaded.documentId ? (
-          <SideCard label="Linked file">
+          <SideCard label={t("brain.editor.linkedFile")}>
             <Button size="sm" onClick={() => void openFile()}>
               <DocumentIcon size={16} />
-              Open file
+              {t("brain.editor.openFile")}
             </Button>
           </SideCard>
         ) : null}

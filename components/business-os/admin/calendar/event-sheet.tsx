@@ -7,7 +7,9 @@ import { businessPost, explainFinanceError } from "@/components/business-os/busi
 import { DateField } from "@/components/business-os/ui/date-picker";
 import { Sheet, useToast } from "@/components/business-os/ui/overlay";
 import { Button, Checkbox, Field, Input, MoneyInput, Notice, Select, Textarea } from "@/components/business-os/ui/primitives";
-import { CATEGORY_LEGEND } from "@/components/business-os/admin/calendar/legend";
+import { useBosT } from "@/components/business-os/i18n-provider";
+import { CATEGORY_VISUAL, categoryLegendLabel } from "@/components/business-os/admin/calendar/legend";
+import type { BosTranslate } from "@/lib/business-os/t";
 import type { EventPrefill } from "@/components/business-os/admin/calendar/parts";
 import { isDay } from "@/lib/business-os/calendar/dates";
 import { fiatScale } from "@/lib/business-os/finance/money";
@@ -24,12 +26,20 @@ const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const MAX_INTERVAL = 52;
 
 /** Why an amount can't be saved, or null when it can: above zero and no finer than the currency's minor unit. */
-export function amountError(amount: string, currency: string): string | null {
-  if (!AMOUNT.test(amount) || !/[1-9]/.test(amount)) return "Enter an amount above zero, like 120 or 120.50.";
+export function amountError(amount: string, currency: string, t?: BosTranslate): string | null {
+  if (!AMOUNT.test(amount) || !/[1-9]/.test(amount)) {
+    return t ? t("sections.calendar.validation.amountPositive") : "Enter an amount above zero, like 120 or 120.50.";
+  }
   const scale = fiatScale(currency);
-  if (scale === null) return `${currency} isn't a supported currency.`;
+  if (scale === null) return t ? t("sections.calendar.validation.currencyUnsupported", { currency }) : `${currency} isn't a supported currency.`;
   if ((amount.split(".")[1]?.length ?? 0) > scale) {
-    return scale === 0 ? `${currency} amounts are whole numbers.` : `Use at most ${scale} decimal places for ${currency}.`;
+    return scale === 0
+      ? t
+        ? t("sections.calendar.validation.currencyWhole", { currency })
+        : `${currency} amounts are whole numbers.`
+      : t
+        ? t("sections.calendar.validation.currencyDecimals", { scale, currency })
+        : `Use at most ${scale} decimal places for ${currency}.`;
   }
   return null;
 }
@@ -55,6 +65,7 @@ function EventForm({
   const [errors, setErrors] = useState<Errors>({});
   const categoryButtons = useRef<(HTMLButtonElement | null)[]>([]);
   const [failure, setFailure] = useState<string | null>(null);
+  const t = useBosT();
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -71,21 +82,21 @@ function EventForm({
     const until = text("until") || null;
 
     const next: Errors = {};
-    if (!title) next.title = "Give the event a title.";
-    else if (title.length > 200) next.title = "Keep the title under 200 characters.";
-    if (!isDay(startsOn)) next.startsOn = "Pick the day it starts.";
-    if (!isDay(endsOn)) next.endsOn = "Pick the day it ends.";
-    else if (isDay(startsOn) && endsOn < startsOn) next.endsOn = "It can't end before it starts.";
+    if (!title) next.title = t("sections.calendar.validation.titleRequired");
+    else if (title.length > 200) next.title = t("sections.calendar.validation.titleLong");
+    if (!isDay(startsOn)) next.startsOn = t("sections.calendar.validation.startsOn");
+    if (!isDay(endsOn)) next.endsOn = t("sections.calendar.validation.endsOn");
+    else if (isDay(startsOn) && endsOn < startsOn) next.endsOn = t("sections.calendar.validation.endsBeforeStart");
     if (!allDay) {
-      if (!startTime || !TIME.test(startTime)) next.startTime = "Enter a start time, or make it all day.";
-      if (endTime && !TIME.test(endTime)) next.endTime = "Enter the end as HH:MM.";
-      else if (startTime && endTime && startsOn === endsOn && endTime < startTime) next.endTime = "It can't end before it starts.";
+      if (!startTime || !TIME.test(startTime)) next.startTime = t("sections.calendar.validation.startTime");
+      if (endTime && !TIME.test(endTime)) next.endTime = t("sections.calendar.validation.endTime");
+      else if (startTime && endTime && startsOn === endsOn && endTime < startTime) next.endTime = t("sections.calendar.validation.endsBeforeStart");
     }
-    const badAmount = amount === null ? null : amountError(amount, currency);
+    const badAmount = amount === null ? null : amountError(amount, currency, t);
     if (badAmount) next.amount = badAmount;
     if (freq !== "none") {
-      if (!Number.isInteger(interval) || interval < 1 || interval > MAX_INTERVAL) next.interval = `Repeat every 1 to ${MAX_INTERVAL}.`;
-      if (until && (!isDay(until) || until < startsOn)) next.until = "The last repeat can't come before the start.";
+      if (!Number.isInteger(interval) || interval < 1 || interval > MAX_INTERVAL) next.interval = t("sections.calendar.validation.interval", { max: MAX_INTERVAL });
+      if (until && (!isDay(until) || until < startsOn)) next.until = t("sections.calendar.validation.until");
     }
     setErrors(next);
     if (Object.keys(next).length) return;
@@ -115,7 +126,7 @@ function EventForm({
       setFailure(explainFinanceError(response.payload));
       return;
     }
-    onDone(record ? "Event saved" : "Event added");
+    onDone(record ? t("sections.calendar.eventSheet.saved") : t("sections.calendar.eventSheet.added"));
   }
 
   /** Arrow keys move the choice round the group, as in a native radio group. */
@@ -134,13 +145,13 @@ function EventForm({
   return (
     <form id={formId} className="bos-form" onSubmit={submit} noValidate>
       {failure ? <Notice tone="bad">{failure}</Notice> : null}
-      <Field label="Title" htmlFor={`${formId}-title`} error={errors.title}>
+      <Field label={t("sections.calendar.eventSheet.title")} htmlFor={`${formId}-title`} error={errors.title}>
         <Input id={`${formId}-title`} name="title" defaultValue={record?.title ?? ""} autoFocus autoComplete="off" maxLength={200} aria-invalid={errors.title ? true : undefined} />
       </Field>
 
       <div className="bos-field">
         <span className="bos-field__label" id={`${formId}-cat`}>
-          Category
+          {t("sections.calendar.eventSheet.category")}
         </span>
         <div className="bos-cal-cats" role="radiogroup" aria-labelledby={`${formId}-cat`}>
           {CALENDAR_CATEGORIES.map((value, index) => (
@@ -154,67 +165,71 @@ function EventForm({
               aria-checked={category === value}
               tabIndex={category === value ? 0 : -1}
               className="bos-cal-cat"
-              style={{ "--cal-tone": CATEGORY_LEGEND[value].color } as CSSProperties}
+              style={{ "--cal-tone": CATEGORY_VISUAL[value].color } as CSSProperties}
               onClick={() => setCategory(value)}
               onKeyDown={(event) => onCategoryKey(event, index)}
             >
               <span className="bos-cal-cat__dot" aria-hidden />
-              {CATEGORY_LEGEND[value].label}
+              {categoryLegendLabel(value, t)}
             </button>
           ))}
         </div>
       </div>
 
       <div className="bos-form__grid" data-cols="2">
-        <Field label="Starts" htmlFor={`${formId}-start`} error={errors.startsOn}>
+        <Field label={t("sections.calendar.eventSheet.starts")} htmlFor={`${formId}-start`} error={errors.startsOn}>
           <DateField id={`${formId}-start`} name="startsOn" defaultValue={record?.startsOn ?? prefill?.startsOn} clearable={false} />
         </Field>
-        <Field label="Ends" htmlFor={`${formId}-end`} error={errors.endsOn} hint="Same day if left as is.">
+        <Field label={t("sections.calendar.eventSheet.ends")} htmlFor={`${formId}-end`} error={errors.endsOn} hint={t("sections.calendar.eventSheet.endsHint")}>
           <DateField id={`${formId}-end`} name="endsOn" defaultValue={record?.endsOn ?? prefill?.endsOn ?? prefill?.startsOn} clearable={false} />
         </Field>
       </div>
 
-      <Checkbox label="All day" checked={allDay} onChange={(event) => setAllDay(event.target.checked)} />
+      <Checkbox label={t("sections.calendar.eventSheet.allDay")} checked={allDay} onChange={(event) => setAllDay(event.target.checked)} />
       {allDay ? null : (
         <div className="bos-form__grid" data-cols="2">
-          <Field label="Start time" htmlFor={`${formId}-st`} error={errors.startTime}>
+          <Field label={t("sections.calendar.eventSheet.startTime")} htmlFor={`${formId}-st`} error={errors.startTime}>
             <Input id={`${formId}-st`} name="startTime" type="time" step={60} defaultValue={startTimeDefault} aria-invalid={errors.startTime ? true : undefined} />
           </Field>
-          <Field label="End time" htmlFor={`${formId}-et`} error={errors.endTime}>
+          <Field label={t("sections.calendar.eventSheet.endTime")} htmlFor={`${formId}-et`} error={errors.endTime}>
             <Input id={`${formId}-et`} name="endTime" type="time" step={60} defaultValue={endTimeDefault} aria-invalid={errors.endTime ? true : undefined} />
           </Field>
         </div>
       )}
 
-      <Field label="Amount" htmlFor={`${formId}-amount`} error={errors.amount} hint="Optional. Planned spend for a campaign, or what a bill will cost.">
+      <Field label={t("sections.calendar.eventSheet.amount")} htmlFor={`${formId}-amount`} error={errors.amount} hint={t("sections.calendar.eventSheet.amountHint")}>
         <MoneyInput id={`${formId}-amount`} name="amount" currencies={CURRENCIES} currency={record?.currency ?? "GBP"} defaultValue={record?.amount ?? undefined} invalid={Boolean(errors.amount)} />
       </Field>
 
       <div className="bos-form__grid" data-cols="2">
-        <Field label="Repeat" htmlFor={`${formId}-freq`}>
+        <Field label={t("sections.calendar.eventSheet.repeat")} htmlFor={`${formId}-freq`}>
           <Select id={`${formId}-freq`} value={freq} onChange={(event) => setFreq(event.target.value as RecurrenceFreq | "none")}>
-            <option value="none">Does not repeat</option>
-            <option value="weekly">Weekly</option>
-            <option value="monthly">Monthly</option>
-            <option value="yearly">Yearly</option>
+            <option value="none">{t("sections.calendar.eventSheet.doesNotRepeat")}</option>
+            <option value="weekly">{t("sections.calendar.eventSheet.weekly")}</option>
+            <option value="monthly">{t("sections.calendar.eventSheet.monthly")}</option>
+            <option value="yearly">{t("sections.calendar.eventSheet.yearly")}</option>
           </Select>
         </Field>
         {freq === "none" ? null : (
-          <Field label={`Every how many ${freq === "weekly" ? "weeks" : freq === "monthly" ? "months" : "years"}`} htmlFor={`${formId}-interval`} error={errors.interval}>
+          <Field
+            label={freq === "weekly" ? t("sections.calendar.eventSheet.everyWeeks") : freq === "monthly" ? t("sections.calendar.eventSheet.everyMonths") : t("sections.calendar.eventSheet.everyYears")}
+            htmlFor={`${formId}-interval`}
+            error={errors.interval}
+          >
             <Input id={`${formId}-interval`} name="interval" type="number" min={1} max={MAX_INTERVAL} defaultValue={record?.recurrence?.interval ?? 1} inputMode="numeric" />
           </Field>
         )}
       </div>
       {freq === "none" ? null : (
-        <Field label="Until" htmlFor={`${formId}-until`} error={errors.until} hint="Leave empty to keep repeating.">
-          <DateField id={`${formId}-until`} name="until" defaultValue={record?.recurrence?.until ?? null} placeholder="No end date" />
+        <Field label={t("sections.calendar.eventSheet.until")} htmlFor={`${formId}-until`} error={errors.until} hint={t("sections.calendar.eventSheet.untilHint")}>
+          <DateField id={`${formId}-until`} name="until" defaultValue={record?.recurrence?.until ?? null} placeholder={t("sections.calendar.eventSheet.noEndDate")} />
         </Field>
       )}
 
       <div className="bos-form__grid" data-cols="2">
-        <Field label="Project" htmlFor={`${formId}-project`}>
+        <Field label={t("sections.calendar.eventSheet.project")} htmlFor={`${formId}-project`}>
           <Select id={`${formId}-project`} name="projectSlug" defaultValue={record?.projectSlug ?? ""}>
-            <option value="">Whole company</option>
+            <option value="">{t("sections.calendar.eventSheet.wholeCompany")}</option>
             {projects.map((project) => (
               <option key={project.slug} value={project.slug}>
                 {project.name}
@@ -222,16 +237,16 @@ function EventForm({
             ))}
           </Select>
         </Field>
-        <Field label="Status" htmlFor={`${formId}-status`}>
+        <Field label={t("sections.calendar.eventSheet.status")} htmlFor={`${formId}-status`}>
           <Select id={`${formId}-status`} name="status" defaultValue={record?.status ?? "planned"}>
-            <option value="planned">Planned</option>
-            <option value="done">Done</option>
-            <option value="cancelled">Cancelled</option>
+            <option value="planned">{t("sections.calendar.eventSheet.statusPlanned")}</option>
+            <option value="done">{t("sections.calendar.eventSheet.statusDone")}</option>
+            <option value="cancelled">{t("sections.calendar.eventSheet.statusCancelled")}</option>
           </Select>
         </Field>
       </div>
 
-      <Field label="Notes" htmlFor={`${formId}-notes`}>
+      <Field label={t("sections.calendar.eventSheet.notes")} htmlFor={`${formId}-notes`}>
         <Textarea id={`${formId}-notes`} name="notes" rows={3} defaultValue={record?.notes ?? ""} />
       </Field>
     </form>
@@ -242,6 +257,7 @@ export function EventSheet({ state, projects, onClose }: { state: EventSheetStat
   const formId = useId().replace(/:/g, "");
   const router = useRouter();
   const toast = useToast();
+  const t = useBosT();
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -267,38 +283,38 @@ export function EventSheet({ state, projects, onClose }: { state: EventSheetStat
       setConfirming(false);
       return;
     }
-    done("Event deleted");
+    done(t("sections.calendar.eventSheet.deleted"));
   }
 
   return (
     <Sheet
       open={state !== null}
       onClose={close}
-      title={record ? "Edit event" : "New event"}
+      title={record ? t("sections.calendar.eventSheet.edit") : t("sections.calendar.eventSheet.new")}
       footer={
         <div className="bos-cal-sheetfoot">
           {record ? (
             confirming ? (
               <>
                 <Button variant="danger" disabled={deleting} onClick={remove}>
-                  {deleting ? "Deleting…" : record.recurrence ? "Delete the whole series" : "Delete event"}
+                  {deleting ? t("sections.calendar.eventSheet.deleting") : record.recurrence ? t("sections.calendar.eventSheet.deleteSeries") : t("sections.calendar.eventSheet.deleteEvent")}
                 </Button>
                 <Button variant="ghost" onClick={() => setConfirming(false)}>
-                  Keep
+                  {t("sections.calendar.eventSheet.keep")}
                 </Button>
               </>
             ) : (
               <Button variant="ghost" onClick={() => setConfirming(true)}>
-                Delete
+                {t("sections.calendar.eventSheet.delete")}
               </Button>
             )
           ) : null}
           <span className="flex-1" />
           <Button variant="ghost" onClick={close}>
-            Cancel
+            {t("sections.calendar.eventSheet.cancel")}
           </Button>
           <Button variant="primary" type="submit" form={formId} disabled={saving}>
-            {saving ? "Saving…" : record ? "Save" : "Add event"}
+            {saving ? t("sections.calendar.eventSheet.saving") : record ? t("sections.calendar.eventSheet.save") : t("sections.calendar.eventSheet.add")}
           </Button>
         </div>
       }

@@ -1,7 +1,25 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useBosT } from "@/components/business-os/i18n-provider";
+import { BosLocaleSwitcher } from "@/components/business-os/locale-switcher";
 import { Logo } from "@/components/logo";
+import type { BosTranslate } from "@/lib/business-os/t";
+
+function mapAuthError(code: string | undefined, t: BosTranslate): string {
+  switch (code) {
+    case "invalid_credentials":
+      return t("auth.errors.invalidCredentials");
+    case "business_os_unconfigured":
+      return t("auth.errors.unconfigured");
+    case "csrf":
+      return t("auth.errors.csrf");
+    case "rate_limited":
+      return t("auth.errors.rateLimited");
+    default:
+      return t("auth.errors.loginFailed");
+  }
+}
 
 async function csrfHeader(): Promise<HeadersInit> {
   const response = await fetch("/api/business-os/auth/csrf", { credentials: "same-origin" });
@@ -30,6 +48,7 @@ function AuthWait({ brand, status }: { brand: string; status: string }) {
 }
 
 export function LoginForm({ nextPath, telegram = false }: { nextPath: "/admin" | "/tg"; telegram?: boolean }) {
+  const t = useBosT();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
@@ -121,11 +140,7 @@ export function LoginForm({ nextPath, telegram = false }: { nextPath: "/admin" |
           return;
         }
         if (!login.ok) {
-          if (payload.error === "business_os_unconfigured") setError("Business OS is not configured.");
-          else if (payload.error === "invalid_credentials") setError("Email or password is wrong.");
-          else if (payload.error === "csrf") setError("Session check failed. Refresh the page and try again.");
-          else if (payload.error === "rate_limited") setError("Too many attempts. Wait a moment and try again.");
-          else setError("Login failed.");
+          setError(mapAuthError(payload.error, t));
           return;
         }
         window.location.assign(nextPath);
@@ -139,7 +154,7 @@ export function LoginForm({ nextPath, telegram = false }: { nextPath: "/admin" |
       });
       const challengePayload = (await challenge.json().catch(() => ({}))) as { challengeId?: string };
       if (!challenge.ok || !challengePayload.challengeId) {
-        setError("The authenticator challenge failed.");
+        setError(t("auth.errors.challengeFailed"));
         return;
       }
       const verified = await fetch("/api/business-os/auth/mfa/verify", {
@@ -149,12 +164,12 @@ export function LoginForm({ nextPath, telegram = false }: { nextPath: "/admin" |
         body: JSON.stringify({ factorId, challengeId: challengePayload.challengeId, code }),
       });
       if (!verified.ok) {
-        setError("That code was not accepted.");
+        setError(t("auth.errors.codeRejected"));
         return;
       }
       window.location.assign(nextPath);
     } catch {
-      setError("Could not reach the server. Confirm localhost is running, then try again.");
+      setError(t("auth.errors.network"));
     } finally {
       setPending(false);
     }
@@ -162,15 +177,15 @@ export function LoginForm({ nextPath, telegram = false }: { nextPath: "/admin" |
 
   if (telegram && telegramState === "checking") {
     return (
-      <AuthWait brand="Business OS" status="Checking this Telegram account." />
+      <AuthWait brand={t("chrome.brand")} status={t("auth.checkingTelegram")} />
     );
   }
 
   if (telegram && telegramState === "denied") {
     return (
       <main className="mx-auto flex w-full max-w-sm flex-col gap-3 px-6 py-16">
-        <h1 className="text-2xl font-medium">Business OS</h1>
-        <p className="text-sm text-text-dim">This Telegram account cannot open Business OS.</p>
+        <h1 className="text-2xl font-medium">{t("chrome.brand")}</h1>
+        <p className="text-sm text-text-dim">{t("auth.telegramDenied")}</p>
       </main>
     );
   }
@@ -178,11 +193,12 @@ export function LoginForm({ nextPath, telegram = false }: { nextPath: "/admin" |
   if (telegram) {
     return (
       <form onSubmit={onSubmit} className="mx-auto flex w-full max-w-sm flex-col gap-4 px-6 py-16">
-        <h1 className="text-2xl font-medium">Business OS</h1>
-        <p className="text-sm text-text-dim">Owner sign-in. There is no public registration.</p>
+        <h1 className="text-2xl font-medium">{t("chrome.brand")}</h1>
+        <p className="text-sm text-text-dim">{t("auth.noPublicRegistration")}</p>
+        <BosLocaleSwitcher />
         {factorId ? (
           <label className="flex flex-col gap-1 text-sm">
-            Authenticator code
+            {t("auth.authenticatorCode")}
             <input
               value={code}
               onChange={(event) => setCode(event.target.value)}
@@ -195,7 +211,7 @@ export function LoginForm({ nextPath, telegram = false }: { nextPath: "/admin" |
         ) : (
           <>
             <label className="flex flex-col gap-1 text-sm">
-              Email
+              {t("auth.email")}
               <input
                 type="email"
                 value={email}
@@ -206,7 +222,7 @@ export function LoginForm({ nextPath, telegram = false }: { nextPath: "/admin" |
               />
             </label>
             <label className="flex flex-col gap-1 text-sm">
-              Password
+              {t("auth.password")}
               <input
                 type="password"
                 value={password}
@@ -220,7 +236,7 @@ export function LoginForm({ nextPath, telegram = false }: { nextPath: "/admin" |
         )}
         {error ? <p className="text-sm text-error">{error}</p> : null}
         <button type="submit" disabled={pending} className="rounded-md bg-primary px-3 py-2 text-sm text-white">
-          {factorId ? "Verify" : "Sign in"}
+          {factorId ? t("auth.verify") : t("auth.signIn")}
         </button>
       </form>
     );
@@ -228,7 +244,7 @@ export function LoginForm({ nextPath, telegram = false }: { nextPath: "/admin" |
 
   if (resuming) {
     return (
-      <AuthWait brand="Business OS" status="Signing you back in…" />
+      <AuthWait brand={t("chrome.brand")} status={t("auth.signingBackIn")} />
     );
   }
 
@@ -238,13 +254,14 @@ export function LoginForm({ nextPath, telegram = false }: { nextPath: "/admin" |
         <form onSubmit={onSubmit} className="shell-inner admin-login__inner">
           <div className="flex items-center gap-3">
             <Logo width={28} height={28} />
-            <p className="text-label">Business OS</p>
+            <p className="text-label">{t("chrome.brand")}</p>
           </div>
-          <h1 className="text-[1.5rem] font-medium tracking-tight text-text">Owner sign-in</h1>
-          <p className="text-body text-text-dim">Private owner access for Simnetiq Business OS.</p>
+          <h1 className="text-[1.5rem] font-medium tracking-tight text-text">{t("auth.ownerSignIn")}</h1>
+          <p className="text-body text-text-dim">{t("auth.privateAccess")}</p>
+          <BosLocaleSwitcher />
           {factorId ? (
             <label className="flex flex-col gap-1 text-sm">
-              Authenticator code
+              {t("auth.authenticatorCode")}
               <input
                 value={code}
                 onChange={(event) => setCode(event.target.value)}
@@ -257,7 +274,7 @@ export function LoginForm({ nextPath, telegram = false }: { nextPath: "/admin" |
           ) : (
             <>
               <label className="flex flex-col gap-1 text-sm">
-                Email
+                {t("auth.email")}
                 <input
                   type="email"
                   value={email}
@@ -268,7 +285,7 @@ export function LoginForm({ nextPath, telegram = false }: { nextPath: "/admin" |
                 />
               </label>
               <label className="flex flex-col gap-1 text-sm">
-                Password
+                {t("auth.password")}
                 <input
                   type="password"
                   value={password}
@@ -282,7 +299,7 @@ export function LoginForm({ nextPath, telegram = false }: { nextPath: "/admin" |
           )}
           {error ? <p className="text-sm text-error">{error}</p> : null}
           <button type="submit" disabled={pending} className="btn-primary mt-1 w-full text-sm">
-            {factorId ? "Verify" : "Sign in"}
+            {factorId ? t("auth.verify") : t("auth.signIn")}
           </button>
         </form>
       </div>

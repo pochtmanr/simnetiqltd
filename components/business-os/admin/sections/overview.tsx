@@ -3,29 +3,32 @@ import { SeriesChart } from "@/components/business-os/ui/charts";
 import { CashIcon, ProfitIcon, ProceedsIcon, SalesIcon } from "@/components/business-os/admin/sections/glyphs";
 import { Card, CardHead, EmptyState, Notice, Section, StatusPill } from "@/components/business-os/ui/primitives";
 import { AudienceIcon, SourcesIcon } from "@/components/business-os/ui/icons";
+import { loadBosI18n } from "@/lib/business-os/dictionaries";
+import { bosT, type BosTranslate } from "@/lib/business-os/t";
 import { attentionFor, headlineMetrics, mauTotal, primaryReport, sourceStateFor, verifiedFor } from "@/lib/business-os/workspace/derive";
 import { workspaceHref, type WorkspaceQuery } from "@/lib/business-os/workspace/filters";
-import { formatMoney, groupDigits, humanize } from "@/lib/business-os/workspace/format";
+import { formatMoney, groupDigits, humanize, metricLabel } from "@/lib/business-os/workspace/format";
 import type { WorkspaceData } from "@/lib/business-os/workspace/load";
 import { cashCaption } from "@/lib/business-os/workspace/present";
-
 const BASE = "/admin" as const;
 
-export function Overview({ query, data }: { query: WorkspaceQuery; data: WorkspaceData }) {
+export async function Overview({ query, data }: { query: WorkspaceQuery; data: WorkspaceData }) {
+  const { dictionary } = await loadBosI18n();
+  const t: BosTranslate = (path, vars) => bosT(dictionary, path, vars);
   const primary = primaryReport(data);
-  const trend = trendPoints(data, query.currency);
+  const trend = trendPoints(data, query.currency, t);
   const link = (section: string) => workspaceHref(BASE, query, { section, metric: null });
 
   return (
     <div className="flex flex-col gap-8">
-      {primary.error ? <Notice tone="bad">Report {humanize(primary.error).toLowerCase()}.</Notice> : null}
-      {"error" in data.gates ? <Notice>Dataset gates are unavailable.</Notice> : null}
-      <AttentionCard query={query} data={data} />
-      <HeadlineKpis query={query} data={data} />
+      {primary.error ? <Notice tone="bad">{t("sections.overview.reportError", { error: humanize(primary.error).toLowerCase() })}</Notice> : null}
+      {"error" in data.gates ? <Notice>{t("sections.overview.gatesUnavailable")}</Notice> : null}
+      <AttentionCard query={query} data={data} t={t} />
+      <HeadlineKpis query={query} data={data} t={t} />
 
       <div className="bos-grid-2">
         <Card>
-          <CardHead title="Trend" meta={trend.currency ? `Monthly · ${trend.currency}` : "Monthly"} />
+          <CardHead title={t("sections.overview.trend")} meta={trend.currency ? t("sections.overview.monthlyCurrency", { currency: trend.currency }) : t("sections.overview.monthly")} />
           <div className="p-3 md:p-5">
             <SeriesChart
               kind="area"
@@ -37,110 +40,123 @@ export function Overview({ query, data }: { query: WorkspaceQuery; data: Workspa
                 profit: point.metrics?.operating_profit?.amount != null ? Number(point.metrics.operating_profit.amount) : null,
               }))}
               series={[
-                { key: "sales", label: "Sales" },
-                { key: "proceeds", label: "Net proceeds" },
-                { key: "profit", label: "Operating profit", color: 2 },
+                { key: "sales", label: t("sections.overview.seriesSales") },
+                { key: "proceeds", label: t("sections.overview.seriesProceeds") },
+                { key: "profit", label: t("sections.overview.seriesProfit") },
               ]}
-              empty={trend.reason ?? "No monthly history for this period yet."}
+              empty={trend.reason ?? t("sections.overview.noMonthlyHistory")}
             />
           </div>
         </Card>
-        <SourceFreshness data={data} href={link("integrations")} />
+        <SourceFreshness data={data} href={link("integrations")} t={t} />
       </div>
 
-      <ProjectTable query={query} data={data} />
+      <ProjectTable query={query} data={data} t={t} />
     </div>
   );
 }
 
-export function AttentionCard({ query, data }: { query: WorkspaceQuery; data: WorkspaceData }) {
+export function AttentionCard({ query, data, t }: { query: WorkspaceQuery; data: WorkspaceData; t: BosTranslate }) {
   const attention = attentionFor(data);
   if (attention.length === 0) return null;
   const link = (section: string) => workspaceHref(BASE, query, { section, metric: null });
   return (
     <Card tone="warn">
-      <CardHead title={`Needs attention · ${attention.length}`} actions={<a className="bos-caption bos-link" href={link("integrations")}>Open sources</a>} />
+      <CardHead title={t("sections.overview.needsAttention", { n: attention.length })} actions={<a className="bos-caption bos-link" href={link("integrations")}>{t("sections.overview.openSources")}</a>} />
       <ul className="flex flex-col gap-2 p-4 md:px-5">
         {attention.slice(0, 4).map((item) => (
           <li key={item}>
             <Notice tone={/outage|degraded|stale|unmatched/i.test(item) ? "warn" : "info"}>{item}</Notice>
           </li>
         ))}
-        {attention.length > 4 ? <li className="bos-caption">and {attention.length - 4} more on the Sources page.</li> : null}
+        {attention.length > 4 ? <li className="bos-caption">{t("sections.overview.moreOnSources", { n: attention.length - 4 })}</li> : null}
       </ul>
     </Card>
   );
 }
 
 /** The headline figures for the window; the Dashboard adds monthly users. Sparklines and deltas appear only when trend data was loaded. */
-export function HeadlineKpis({ query, data, users: showUsers = false }: { query: WorkspaceQuery; data: WorkspaceData; users?: boolean }) {
+export function HeadlineKpis({
+  query,
+  data,
+  users: showUsers = false,
+  t,
+}: {
+  query: WorkspaceQuery;
+  data: WorkspaceData;
+  users?: boolean;
+  t: BosTranslate;
+}) {
   const users = showUsers ? mauTotal(data) : null;
   const primary = primaryReport(data);
   const bucket = primary.report?.buckets[0] ?? null;
   const headline = headlineMetrics(bucket);
-  const trend = trendPoints(data, query.currency);
+  const trend = trendPoints(data, query.currency, t);
   const verified = verifiedFor(data, query.basis);
   const balances = bucket?.cash.balances ?? [];
   const balance = balances.find((item) => item.snapshotKind === "cash") ?? balances[0] ?? null;
   const link = (section: string, metric: WorkspaceQuery["metric"] = null) => workspaceHref(BASE, query, { section, metric });
-  // Month-on-month change only makes sense when the period is a month.
   const delta = (metric: string) => (query.grain === "month" ? deltaOf(trend.points, metric) : null);
 
   return (
     <Section>
       {!bucket ? (
         <Card>
-          <EmptyState icon={<SalesIcon />} title="No report for this period">
-            Nothing has been imported for this window yet. Try another period or check Sources.
+          <EmptyState icon={<SalesIcon />} title={t("sections.overview.noReportTitle")}>
+            {t("sections.overview.noReportBody")}
           </EmptyState>
         </Card>
       ) : (
         <div className="bos-kpis">
           <KpiCard
-            label="Sales"
+            label={t("sections.overview.kpiSales")}
             icon={<SalesIcon />}
             metric={headline.metrics?.gross_customer_sales ?? null}
             href={link("sales", "gross_customer_sales")}
             spark={series(trend.points, "gross_customer_sales")}
             delta={delta("gross_customer_sales")}
             caption={headline.limit ?? undefined}
+            t={t}
           />
           <KpiCard
-            label="Net proceeds"
+            label={t("sections.overview.kpiProceeds")}
             icon={<ProceedsIcon />}
             metric={headline.metrics?.net_proceeds ?? null}
             href={link("sales", "net_proceeds")}
             spark={series(trend.points, "net_proceeds")}
             delta={delta("net_proceeds")}
             caption={headline.limit ?? undefined}
+            t={t}
           />
           <KpiCard
-            label="Operating profit"
+            label={t("sections.overview.kpiProfit")}
             icon={<ProfitIcon />}
             metric={headline.metrics?.operating_profit ?? null}
             href={link("reports")}
             spark={series(trend.points, "operating_profit")}
             delta={delta("operating_profit")}
             caption={headline.limit ?? undefined}
+            t={t}
           />
           <KpiCard
-            label="Cash"
+            label={t("sections.overview.kpiCash")}
             icon={<CashIcon />}
-            value={balance && balance.amount !== null ? formatMoney(balance.amount, balance.currency) : null}
+            value={balance && balance.amount !== null ? formatMoney(balance.amount, balance.currency, t) : null}
             href={link("accounts")}
             caption={
               balance
-                ? `${cashCaption(balance.snapshotKind, verified)}${balances.length > 1 ? ` · 1 of ${balances.length} balances` : " · not additive"}`
-                : "No balance snapshot in this window."
+                ? `${cashCaption(balance.snapshotKind, verified, t)}${balances.length > 1 ? ` · ${t("format.cash.balanceOf", { n: balances.length })}` : ` · ${t("format.cash.notAdditive")}`}`
+                : t("format.cash.noSnapshot")
             }
+            t={t}
           />
           {users ? (
             <KpiCard
-              label="Monthly users"
+              label={t("sections.overview.kpiUsers")}
               icon={<AudienceIcon />}
               value={users.value === null ? "—" : groupDigits(String(users.value))}
               href={link("traffic")}
-              caption={users.value === null ? "No analytics imported yet" : `Website visitors, last 30 days · ${users.counted} product${users.counted === 1 ? "" : "s"}`}
+              caption={users.value === null ? t("sections.overview.noAnalytics") : t("sections.overview.usersCaption", { count: users.counted })}
             />
           ) : null}
         </div>
@@ -149,23 +165,23 @@ export function HeadlineKpis({ query, data, users: showUsers = false }: { query:
   );
 }
 
-export function SourceFreshness({ data, href }: { data: WorkspaceData; href: string }) {
+export function SourceFreshness({ data, href, t }: { data: WorkspaceData; href: string; t: BosTranslate }) {
   return (
     <Card>
-      <CardHead title="Sources" meta="Where each product's data stands" actions={<a className="bos-caption bos-link" href={href}>Manage</a>} />
+      <CardHead title={t("sections.overview.sourcesTitle")} meta={t("sections.overview.sourcesMeta")} actions={<a className="bos-caption bos-link" href={href}>{t("sections.overview.manage")}</a>} />
       {"error" in data.health ? (
         <div className="p-4">
-          <Notice>Source health is unavailable.</Notice>
+          <Notice>{t("sections.overview.sourceHealthUnavailable")}</Notice>
         </div>
       ) : null}
       {data.projects.length === 0 ? (
-        <EmptyState icon={<SourcesIcon />} title="No projects yet">
-          No project is registered.
+        <EmptyState icon={<SourcesIcon />} title={t("sections.overview.noProjectsTitle")}>
+          {t("sections.overview.noProjectsBody")}
         </EmptyState>
       ) : (
         <ul className="bos-rows">
           {data.projects.map((project) => {
-            const state = sourceStateFor(data, project.slug);
+            const state = sourceStateFor(data, project.slug, t);
             return (
               <li key={project.id} className="bos-row">
                 <span className="bos-row__main">
@@ -181,22 +197,22 @@ export function SourceFreshness({ data, href }: { data: WorkspaceData; href: str
   );
 }
 
-function ProjectTable({ query, data }: { query: WorkspaceQuery; data: WorkspaceData }) {
+function ProjectTable({ query, data, t }: { query: WorkspaceQuery; data: WorkspaceData; t: BosTranslate }) {
   if (data.byProject.length === 0) return null;
   const metrics = ["gross_customer_sales", "net_proceeds", "operating_profit"] as const;
   return (
-    <Section title="Projects" description="Native currency, this period. Click a project to scope the workspace to it.">
+    <Section title={t("sections.overview.projectsTitle")} description={t("sections.overview.projectsDesc")}>
       <Card className="overflow-hidden">
         <div className="bos-table-wrap">
-          <table className="bos-table" aria-label="Project performance">
+          <table className="bos-table" aria-label={t("sections.overview.projectTableAria")}>
             <thead>
               <tr>
-                <th>Project</th>
-                <th>Currency</th>
-                <th data-align="end">Sales</th>
-                <th data-align="end">Net proceeds</th>
+                <th>{t("sections.overview.colProject")}</th>
+                <th>{t("sections.overview.colCurrency")}</th>
+                <th data-align="end">{metricLabel("gross_customer_sales", t)}</th>
+                <th data-align="end">{metricLabel("net_proceeds", t)}</th>
                 <th data-align="end" className="hidden sm:table-cell">
-                  Operating profit
+                  {metricLabel("operating_profit", t)}
                 </th>
               </tr>
             </thead>
@@ -214,7 +230,7 @@ function ProjectTable({ query, data }: { query: WorkspaceQuery; data: WorkspaceD
                         </a>
                       </td>
                       <td colSpan={4} className="bos-caption">
-                        {project.error ? `Report ${humanize(project.error).toLowerCase()}.` : "No report bucket for this window."}
+                        {project.error ? t("sections.overview.reportError", { error: humanize(project.error).toLowerCase() }) : t("sections.overview.noBucket")}
                       </td>
                     </tr>,
                   ];
@@ -232,8 +248,8 @@ function ProjectTable({ query, data }: { query: WorkspaceQuery; data: WorkspaceD
                     {metrics.map((metric) => (
                       <td key={metric} data-align="end" className={metric === "operating_profit" ? "hidden sm:table-cell" : undefined}>
                         <span className="inline-flex items-center gap-2">
-                          <QualityPill metric={block.metrics[metric] ?? null} compact />
-                          <Amount amount={block.metrics[metric]?.amount ?? null} currency={block.currency} />
+                          <QualityPill metric={block.metrics[metric] ?? null} compact t={t} />
+                          <Amount amount={block.metrics[metric]?.amount ?? null} currency={block.currency} t={t} />
                         </span>
                       </td>
                     ))}

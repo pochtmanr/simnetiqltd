@@ -4,7 +4,9 @@ import { useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, t
 import { useRouter } from "next/navigation";
 import { CompanyInfoCard } from "@/components/business-os/admin/sections/company-card";
 import { DrivePanel } from "@/components/business-os/admin/sections/drive";
-import { UPLOAD_ERRORS, explainUpload, uploadDocument } from "@/components/business-os/admin/upload";
+import { explainUpload, uploadDocument } from "@/components/business-os/admin/upload";
+import { useBosT } from "@/components/business-os/i18n-provider";
+import type { BosTranslate } from "@/lib/business-os/t";
 import { businessGet, businessPost } from "@/components/business-os/business-post";
 import { DataTable, type TableColumn } from "@/components/business-os/ui/data-table";
 import { DocumentIcon, FolderIcon, ImageIcon, PlusIcon, SearchIcon, TrashIcon, UploadIcon } from "@/components/business-os/ui/icons";
@@ -58,15 +60,15 @@ function Snippet({ text }: { text: string }) {
   );
 }
 
-function StorageUsageBar({ usedBytes, quotaBytes, fileCount }: { usedBytes: number; quotaBytes: number; fileCount: number | null }) {
+function StorageUsageBar({ usedBytes, quotaBytes, fileCount, t }: { usedBytes: number; quotaBytes: number; fileCount: number | null; t: BosTranslate }) {
   const usagePct = Math.min(100, Math.round((usedBytes / quotaBytes) * 100));
   return (
-    <div className="bos-usage" aria-label="Storage usage">
+    <div className="bos-usage" aria-label={t("sections.files.storage")}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <span className="text-sm font-medium">Storage</span>
+        <span className="text-sm font-medium">{t("sections.files.storage")}</span>
         <span className="bos-caption bos-num">
           {formatQuotaBytes(usedBytes)} / {formatQuotaBytes(quotaBytes)}
-          {fileCount !== null ? ` · ${fileCount} files` : null}
+          {fileCount !== null ? t("sections.files.fileCount", { n: fileCount }) : null}
         </span>
       </div>
       <div className="bos-usage__track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={usagePct}>
@@ -76,17 +78,18 @@ function StorageUsageBar({ usedBytes, quotaBytes, fileCount }: { usedBytes: numb
   );
 }
 
-function uploadStatusLabel(status: UploadState["status"]): string {
-  if (status === "hashing") return "Preparing";
-  if (status === "uploading") return "Uploading";
-  if (status === "verifying") return "Checking";
-  if (status === "done") return "Stored";
-  return "Failed";
+function uploadStatusLabel(status: UploadState["status"], t: BosTranslate): string {
+  if (status === "hashing") return t("sections.files.statusPreparing");
+  if (status === "uploading") return t("sections.files.statusUploading");
+  if (status === "verifying") return t("sections.files.statusChecking");
+  if (status === "done") return t("sections.files.statusStored");
+  return t("sections.files.statusFailed");
 }
 
 export function Files({ rows, error, projects, canWrite, limit }: { rows: DocumentRow[]; error: string | null; projects: Projects; canWrite: boolean; limit: number }) {
   const router = useRouter();
   const toast = useToast();
+  const t = useBosT();
   const [folder, setFolderState] = useState("");
   const [madeFolders, setMadeFolders] = useState<string[]>([]);
   const [queue, setQueue] = useState<UploadState[]>([]);
@@ -167,13 +170,13 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
         const response = await businessGet(`/api/business-os/documents/search?q=${encodeURIComponent(q)}`, { signal: controller.signal });
         const payload = (await response.json().catch(() => ({}))) as { result?: { id: string; snippet: string | null }[]; error?: string };
         if (!response.ok || !Array.isArray(payload.result)) {
-          setSearchError("Search is unavailable.");
+          setSearchError(t("sections.files.searchUnavailable"));
           return;
         }
         setSearchError(null);
         setHits(payload.result.map((hit) => ({ id: hit.id, snippet: hit.snippet && /<<.*>>/.test(hit.snippet) ? hit.snippet : null })));
       } catch {
-        if (!controller.signal.aborted) setSearchError("Search is unavailable.");
+        if (!controller.signal.aborted) setSearchError(t("sections.files.searchUnavailable"));
       }
     }, 250);
     return () => {
@@ -187,7 +190,7 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
   }
 
   async function uploadOne(file: File, key: string, target: string): Promise<boolean> {
-    const error = await uploadDocument(file, { folder: target }, (stage) => patch(key, stage));
+    const error = await uploadDocument(file, { folder: target }, t, (stage) => patch(key, stage));
     patch(key, error ? { status: "failed", error } : { status: "done" });
     return !error;
   }
@@ -205,16 +208,16 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
         try {
           if (await uploadOne(item.file, item.key, target)) stored += 1;
         } catch {
-          patch(item.key, { status: "failed", error: "The upload failed." });
+          patch(item.key, { status: "failed", error: t("sections.files.uploadFailedGeneric") });
         }
       }
     }
     await Promise.all(Array.from({ length: Math.min(PARALLEL_UPLOADS, batch.length) }, worker));
     if (stored > 0) {
-      toast(stored === 1 ? "1 file uploaded" : `${stored} files uploaded`);
+      toast(stored === 1 ? t("sections.files.uploadedOne") : t("sections.files.uploadedMany", { n: stored }));
       router.refresh();
     }
-    if (stored < batch.length) toast(`${batch.length - stored} of ${batch.length} uploads failed`, "bad");
+    if (stored < batch.length) toast(t("sections.files.uploadFailedMany", { failed: batch.length - stored, total: batch.length }), "bad");
   }
 
   function onDrop(event: DragEvent<HTMLDivElement>) {
@@ -226,7 +229,7 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
   const columns: TableColumn<DocumentRow>[] = [
     {
       id: "title",
-      header: "Name",
+      header: t("sections.files.colName"),
       sortValue: (row) => row.title.toLowerCase(),
       cell: (row) => (
         <span className="inline-flex min-w-0 items-start gap-2">
@@ -241,14 +244,19 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
         </span>
       ),
     },
-    { id: "type", header: "Type", wide: true, sortValue: (row) => row.mimeType ?? "", cell: (row) => <span className="bos-caption">{humanize(kindOf(row.mimeType) ?? "file")}</span> },
-    { id: "size", header: "Size", align: "end", wide: true, sortValue: (row) => row.byteSize ?? 0, cell: (row) => <span className="bos-caption bos-num">{formatBytes(row.byteSize)}</span> },
+    { id: "type", header: t("sections.files.colType"), wide: true, sortValue: (row) => row.mimeType ?? "", cell: (row) => <span className="bos-caption">{humanize(kindOf(row.mimeType) ?? "file")}</span> },
+    { id: "size", header: t("sections.files.colSize"), align: "end", wide: true, sortValue: (row) => row.byteSize ?? 0, cell: (row) => <span className="bos-caption bos-num">{formatBytes(row.byteSize)}</span> },
     {
       id: "added",
-      header: "Added",
+      header: t("sections.files.colAdded"),
       align: "end",
       sortValue: (row) => row.createdAt,
-      cell: (row) => (row.uploadStatus === "stored" || row.origin === "source" ? <span className="bos-caption">{formatDate(row.createdAt)}</span> : <StatusPill status="pending" label="Incomplete" />),
+      cell: (row) =>
+        row.uploadStatus === "stored" || row.origin === "source" ? (
+          <span className="bos-caption">{formatDate(row.createdAt)}</span>
+        ) : (
+          <StatusPill status="pending" label={t("sections.files.incomplete")} />
+        ),
     },
   ];
 
@@ -260,7 +268,7 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
     return (
       <div className="bos-files-layout flex flex-col gap-4">
         <CompanyInfoCard />
-        <Notice tone="bad">Files are unavailable right now.</Notice>
+        <Notice tone="bad">{t("sections.files.unavailable")}</Notice>
       </div>
     );
   }
@@ -270,7 +278,7 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
       <CompanyInfoCard />
 
       <div className="bos-files">
-        <nav className="bos-files__tree" aria-label="Folders">
+        <nav className="bos-files__tree" aria-label={t("sections.files.foldersAria")}>
           <button
             type="button"
             className="bos-folder"
@@ -281,7 +289,7 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
             }}
           >
             <FolderIcon size={16} />
-            <span className="bos-folder__name">All files</span>
+            <span className="bos-folder__name">{t("sections.files.allFiles")}</span>
             <span className="bos-folder__count">{counts.get("") ?? 0}</span>
           </button>
           {folders.map((item) => (
@@ -304,14 +312,14 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
           ))}
           <button type="button" className="bos-folder bos-folder--sep" aria-current={panel === "connectors" ? "true" : undefined} onClick={() => setPanel("connectors")}>
             <FolderIcon size={16} />
-            <span className="bos-folder__name">Connectors</span>
+            <span className="bos-folder__name">{t("sections.files.connectors")}</span>
           </button>
         </nav>
 
         {panel === "connectors" ? (
           <div className="flex min-w-0 flex-col gap-4">
             <Button type="button" variant="ghost" className="bos-files__alt self-start" onClick={() => setPanel("files")}>
-              Back to files
+              {t("sections.files.backToFiles")}
             </Button>
             <DrivePanel folder={folder} canWrite={canWrite} onImported={() => router.refresh()} />
           </div>
@@ -329,26 +337,33 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
             }}
             onDrop={onDrop}
           >
-            <StorageUsageBar usedBytes={usedBytes} quotaBytes={quotaBytes} fileCount={usage?.fileCount ?? null} />
+            <StorageUsageBar usedBytes={usedBytes} quotaBytes={quotaBytes} fileCount={usage?.fileCount ?? null} t={t} />
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative min-w-[12rem] flex-1">
                 <span className="pointer-events-none absolute inset-y-0 start-3 flex items-center text-[var(--color-text-dim)]">
                   <SearchIcon size={16} />
                 </span>
-                <Input type="search" aria-label="Search files" placeholder="Search names, folders, vendors and text" value={query} onChange={(event) => setQuery(event.target.value)} className="!ps-9" />
+                <Input
+                  type="search"
+                  aria-label={t("sections.files.searchLabel")}
+                  placeholder={t("sections.files.searchPlaceholder")}
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  className="!ps-9"
+                />
               </div>
               <Button type="button" variant="ghost" className="bos-files__alt" onClick={() => setPanel("connectors")}>
-                Connectors
+                {t("sections.files.connectors")}
               </Button>
               {canWrite ? (
                 <>
                   <Button onClick={() => setNewFolderOpen(true)}>
                     <PlusIcon size={16} />
-                    Folder
+                    {t("sections.files.folderBtn")}
                   </Button>
                   <Button variant="primary" onClick={() => input.current?.click()}>
                     <UploadIcon size={16} />
-                    Upload
+                    {t("common.upload")}
                   </Button>
                   <input
                     ref={input}
@@ -368,9 +383,9 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
             {searchError ? <Notice tone="warn">{searchError}</Notice> : null}
 
             {!searching ? (
-              <div className="bos-crumbs" aria-label="Current folder">
+              <div className="bos-crumbs" aria-label={t("sections.files.currentFolderAria")}>
                 <button type="button" aria-current={folder === "" ? "true" : undefined} onClick={() => setFolder("")}>
-                  All files
+                  {t("sections.files.allFiles")}
                 </button>
                 {crumbs.map((part, index) => {
                   const path = crumbs.slice(0, index + 1).join("/");
@@ -389,11 +404,11 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
             {queue.length > 0 ? (
               <Card>
                 <CardHead
-                  title="Uploads"
+                  title={t("sections.files.uploadsTitle")}
                   actions={
                     queue.every((item) => item.status === "done" || item.status === "failed") ? (
                       <button type="button" className="bos-caption bos-link" onClick={() => setQueue([])}>
-                        Clear
+                        {t("sections.notes.clear")}
                       </button>
                     ) : null
                   }
@@ -408,7 +423,7 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
                       {item.status === "uploading" ? <span className="bos-caption bos-num">{Math.round(item.progress * 100)}%</span> : null}
                       <StatusPill
                         tone={item.status === "done" ? "ok" : item.status === "failed" ? "bad" : "info"}
-                        label={uploadStatusLabel(item.status)}
+                        label={uploadStatusLabel(item.status, t)}
                       />
                     </li>
                   ))}
@@ -430,7 +445,7 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
 
             <Card className="overflow-hidden">
               <DataTable
-                label={searching ? "Search results" : "Files"}
+                label={searching ? t("sections.files.searchResults") : t("sections.files.tableLabel")}
                 rows={visible}
                 columns={columns}
                 rowKey={(row) => row.id}
@@ -439,22 +454,22 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
                 mobileRow={(row) => ({
                   title: row.title,
                   caption: `${humanize(kindOf(row.mimeType) ?? "file")} · ${formatBytes(row.byteSize)} · ${formatDate(row.createdAt)}`,
-                  badge: row.uploadStatus === "stored" || row.origin === "source" ? undefined : <StatusPill status="pending" label="Incomplete" />,
+                  badge: row.uploadStatus === "stored" || row.origin === "source" ? undefined : <StatusPill status="pending" label={t("sections.files.incomplete")} />,
                 })}
                 empty={
                   searching ? (
-                    <EmptyState icon={<SearchIcon />} title="No matches">
-                      Text inside PDFs and images becomes searchable once AI reading is switched on.
+                    <EmptyState icon={<SearchIcon />} title={t("sections.files.noMatchesTitle")}>
+                      {t("sections.files.noMatchesBody")}
                     </EmptyState>
                   ) : (
-                    <EmptyState icon={<FolderIcon />} title={folder ? "This folder is empty" : "No files yet"}>
-                      {canWrite ? "Drop files here or use Upload. PDF, images, text, Markdown, CSV, Excel and Word, up to 50 MB each." : "Nothing has been uploaded."}
+                    <EmptyState icon={<FolderIcon />} title={folder ? t("sections.files.emptyFolderTitle") : t("sections.files.emptyTitle")}>
+                      {canWrite ? t("sections.files.emptyBodyWrite") : t("sections.files.emptyBodyRead")}
                     </EmptyState>
                   )
                 }
               />
             </Card>
-            {rows.length >= limit ? <p className="bos-caption">Showing the newest {limit} files. Use search to find older ones.</p> : null}
+            {rows.length >= limit ? <p className="bos-caption">{t("sections.files.newestLimit", { limit })}</p> : null}
           </div>
         )}
 
@@ -486,13 +501,14 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
 }
 
 function NewFolderSheet({ open, parent, onClose, onCreate }: { open: boolean; parent: string; onClose: () => void; onCreate: (path: string) => void }) {
+  const t = useBosT();
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const path = normalizeFolder(parent ? `${parent}/${name}` : name);
     if (!path || !name.trim()) {
-      setError(UPLOAD_ERRORS.folder_invalid);
+      setError(t("sections.files.upload.errors.folder_invalid"));
       return;
     }
     setName("");
@@ -500,14 +516,19 @@ function NewFolderSheet({ open, parent, onClose, onCreate }: { open: boolean; pa
     onCreate(path);
   }
   return (
-    <Sheet open={open} onClose={onClose} title="New folder" kind="dialog">
+    <Sheet open={open} onClose={onClose} title={t("sections.files.newFolderTitle")} kind="dialog">
       <form className="bos-form" onSubmit={submit}>
-        <Field label="Name" htmlFor="folder-name" hint={parent ? `Inside ${parent}` : "At the top level"} error={error}>
+        <Field
+          label={t("sections.files.folderNameLabel")}
+          htmlFor="folder-name"
+          hint={parent ? t("sections.files.folderInsideHint", { parent }) : t("sections.files.folderTopHint")}
+          error={error}
+        >
           <Input id="folder-name" value={name} onChange={(event) => setName(event.target.value)} autoFocus maxLength={60} />
         </Field>
-        <p className="bos-caption">A folder is kept once a file is uploaded into it.</p>
+        <p className="bos-caption">{t("sections.files.folderPersistHint")}</p>
         <Button type="submit" variant="primary" block>
-          Create
+          {t("sections.files.create")}
         </Button>
       </form>
     </Sheet>
@@ -517,7 +538,6 @@ function NewFolderSheet({ open, parent, onClose, onCreate }: { open: boolean; pa
 type Preview = { status: "loading" } | { status: "ready"; url: string; text?: string } | { status: "none"; reason?: string };
 
 const PREVIEW_TEXT_BYTES = 200 * 1024;
-const PREVIEW_FAILED = "The preview could not be loaded.";
 
 /** The start of a text file, without downloading the rest of a large one. */
 async function readStart(url: string): Promise<string | null> {
@@ -539,6 +559,8 @@ async function readStart(url: string): Promise<string | null> {
 
 /** Inline preview of a stored file. Mounted once per opened file, so the one-minute link is requested once. */
 function FilePreview({ row, mobile, fallbackAction }: { row: DocumentRow; mobile: boolean; fallbackAction: ReactNode }) {
+  const t = useBosT();
+  const previewFailed = t("sections.files.previewFailed");
   const kind = kindOf(row.mimeType);
   // Phone webviews cannot render a PDF inline.
   const previewable = row.origin === "central" && row.uploadStatus === "stored" && (kind === "image" || kind === "text" || (kind === "pdf" && !mobile));
@@ -553,7 +575,7 @@ function FilePreview({ row, mobile, fallbackAction }: { row: DocumentRow; mobile
         const response = await businessPost("/api/business-os/documents/file", { documentId: row.id, preview: true });
         const url = typeof response.payload.url === "string" ? response.payload.url : null;
         if (!response.ok || !url) {
-          setPreview({ status: "none", reason: explainUpload(response.payload) });
+          setPreview({ status: "none", reason: explainUpload(response.payload, t) });
           return;
         }
         if (kind !== "text") {
@@ -561,9 +583,9 @@ function FilePreview({ row, mobile, fallbackAction }: { row: DocumentRow; mobile
           return;
         }
         const text = await readStart(url);
-        setPreview(text === null ? { status: "none", reason: PREVIEW_FAILED } : { status: "ready", url, text });
+        setPreview(text === null ? { status: "none", reason: previewFailed } : { status: "ready", url, text });
       } catch {
-        setPreview({ status: "none", reason: PREVIEW_FAILED });
+        setPreview({ status: "none", reason: previewFailed });
       }
     })();
   }, [previewable, kind, row.id]);
@@ -572,14 +594,14 @@ function FilePreview({ row, mobile, fallbackAction }: { row: DocumentRow; mobile
   return (
     <div className="bos-file-preview" data-empty={shown.status === "none" ? "" : undefined}>
       {shown.status === "loading" ? (
-        <span className="bos-caption">Loading preview…</span>
+        <span className="bos-caption">{t("sections.files.previewLoading")}</span>
       ) : shown.status === "none" ? (
-        <EmptyState icon={<FileGlyph mime={row.mimeType} />} title={shown.reason ?? "No preview for this file type"} action={fallbackAction} />
+        <EmptyState icon={<FileGlyph mime={row.mimeType} />} title={shown.reason ?? t("sections.files.previewNone")} action={fallbackAction} />
       ) : shown.text !== undefined ? (
         <pre>{shown.text}</pre>
       ) : kind === "image" ? (
         // eslint-disable-next-line @next/next/no-img-element -- a one-minute signed link, not an optimizable asset
-        <img src={shown.url} alt={row.title} onError={() => setPreview({ status: "none", reason: PREVIEW_FAILED })} />
+        <img src={shown.url} alt={row.title} onError={() => setPreview({ status: "none", reason: previewFailed })} />
       ) : (
         <iframe src={shown.url} title={row.title} />
       )}
@@ -603,6 +625,7 @@ function FileSheet({
   onChanged: () => void;
 }) {
   const toast = useToast();
+  const t = useBosT();
   const mobile = useIsMobile();
   const [pending, setPending] = useState<"save" | "delete" | "open" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -620,7 +643,7 @@ function FileSheet({
     const url = typeof response.payload.url === "string" ? response.payload.url : null;
     if (!response.ok || !url) {
       popup?.close();
-      setError(explainUpload(response.payload));
+      setError(explainUpload(response.payload, t));
       return;
     }
     if (popup) popup.location.href = url;
@@ -637,7 +660,9 @@ function FileSheet({
     setPending(null);
     const id = (response.payload.result as { id?: string } | undefined)?.id;
     if (!response.ok || !id) {
-      setError(response.payload.error === "note_title_taken" ? `A note called "${title}" already exists.` : explainUpload(response.payload));
+      setError(
+        response.payload.error === "note_title_taken" ? t("sections.files.noteTitleTaken", { title }) : explainUpload(response.payload, t),
+      );
       return;
     }
     window.location.assign(`/admin?section=notes&note=${id}`);
@@ -649,7 +674,7 @@ function FileSheet({
     const form = new FormData(event.currentTarget);
     const tags = parseTags(String(form.get("tags") ?? ""));
     if (tags === null) {
-      setError(UPLOAD_ERRORS.tag_invalid);
+      setError(t("sections.files.upload.errors.tag_invalid"));
       return;
     }
     setPending("save");
@@ -666,10 +691,10 @@ function FileSheet({
     });
     setPending(null);
     if (!response.ok) {
-      setError(explainUpload(response.payload));
+      setError(explainUpload(response.payload, t));
       return;
     }
-    toast("File updated");
+    toast(t("sections.files.fileUpdated"));
     onChanged();
   }
 
@@ -680,11 +705,11 @@ function FileSheet({
     const response = await businessPost("/api/business-os/documents/delete", { documentId: row.id }, { confirm: `Delete ${row.title}` });
     setPending(null);
     if (!response.ok) {
-      setError(explainUpload(response.payload));
+      setError(explainUpload(response.payload, t));
       setConfirmDelete(false);
       return;
     }
-    toast("File deleted");
+    toast(t("sections.files.fileDeleted"));
     onChanged();
   }
 
@@ -692,7 +717,7 @@ function FileSheet({
   if (row) {
     const openButton = stored ? (
       <Button onClick={() => open(true)} disabled={pending !== null}>
-        Open
+        {t("sections.files.open")}
       </Button>
     ) : null;
     body = (
@@ -700,17 +725,17 @@ function FileSheet({
         <FilePreview key={row.id} row={row} mobile={mobile} fallbackAction={openButton} />
         <div className="bos-file-view__side">
           {error ? <Notice tone="bad">{error}</Notice> : null}
-          {row.origin === "source" ? <Notice>This file belongs to a project and is read-only here.</Notice> : null}
-          {!stored && row.origin === "central" ? <Notice tone="warn">This upload never finished. Delete it and upload the file again.</Notice> : null}
+          {row.origin === "source" ? <Notice>{t("sections.files.sourceReadOnly")}</Notice> : null}
+          {!stored && row.origin === "central" ? <Notice tone="warn">{t("sections.files.uploadIncomplete")}</Notice> : null}
           {stored ? (
             <div className="flex flex-wrap gap-2">
               {openButton}
               <Button onClick={() => open(false)} disabled={pending !== null}>
-                Download
+                {t("sections.files.download")}
               </Button>
               {editable ? (
                 <Button variant="ghost" onClick={() => void makeNote()} disabled={pending !== null}>
-                  Make note
+                  {t("sections.files.makeNote")}
                 </Button>
               ) : null}
             </div>
@@ -718,17 +743,17 @@ function FileSheet({
           {row.summary ? <p className="bos-body">{row.summary}</p> : null}
           <KeyValues
             rows={[
-              ["Type", humanize(kindOf(row.mimeType) ?? "file")],
-              ["Size", formatBytes(row.byteSize)],
-              ["Added", formatDate(row.createdAt)],
+              [t("sections.files.type"), humanize(kindOf(row.mimeType) ?? "file")],
+              [t("sections.files.size"), formatBytes(row.byteSize)],
+              [t("sections.files.added"), formatDate(row.createdAt)],
             ]}
           />
           {editable ? (
             <form className="bos-form" onSubmit={save}>
-              <Field label="Name" htmlFor="file-title">
+              <Field label={t("sections.files.nameLabel")} htmlFor="file-title">
                 <Input id="file-title" name="title" defaultValue={row.title} required maxLength={160} />
               </Field>
-              <Field label="Folder" htmlFor="file-folder" hint="Type a path such as Finance/2026 to move the file.">
+              <Field label={t("sections.files.folderLabel")} htmlFor="file-folder" hint={t("sections.files.folderHint")}>
                 <Input id="file-folder" name="folder" defaultValue={row.folder} list="file-folders" maxLength={200} />
                 <datalist id="file-folders">
                   {folders.map((item) => (
@@ -736,19 +761,19 @@ function FileSheet({
                   ))}
                 </datalist>
               </Field>
-              <Field label="Tags" htmlFor="file-tags" hint="Comma separated.">
+              <Field label={t("sections.files.tagsLabel")} htmlFor="file-tags" hint={t("sections.files.tagsHint")}>
                 <Input id="file-tags" name="tags" defaultValue={row.tags.join(", ")} />
               </Field>
               <div className="bos-form__grid">
-                <Field label="Vendor" htmlFor="file-vendor">
+                <Field label={t("sections.files.vendor")} htmlFor="file-vendor">
                   <Input id="file-vendor" name="vendor" defaultValue={row.vendor ?? ""} maxLength={200} />
                 </Field>
-                <Field label="Category" htmlFor="file-category">
+                <Field label={t("sections.files.category")} htmlFor="file-category">
                   <Input id="file-category" name="category" defaultValue={row.category ?? ""} maxLength={80} />
                 </Field>
-                <Field label="Project" htmlFor="file-project">
+                <Field label={t("sections.files.project")} htmlFor="file-project">
                   <Select id="file-project" name="project" defaultValue={row.projectSlug ?? ""}>
-                    <option value="">Company-wide</option>
+                    <option value="">{t("sections.files.companyWide")}</option>
                     {projects.map((project) => (
                       <option key={project.slug} value={project.slug}>
                         {project.name}
@@ -756,40 +781,40 @@ function FileSheet({
                     ))}
                   </Select>
                 </Field>
-                <Field label="Document date" htmlFor="file-date">
+                <Field label={t("sections.files.documentDate")} htmlFor="file-date">
                   <Input id="file-date" name="documentOn" type="date" defaultValue={row.documentOn ?? ""} />
                 </Field>
               </div>
               <Button type="submit" variant="primary" disabled={pending !== null}>
-                {pending === "save" ? "Saving…" : "Save"}
+                {pending === "save" ? t("sections.files.saving") : t("sections.files.save")}
               </Button>
             </form>
           ) : (
             <KeyValues
               rows={[
-                ["Folder", row.folder || "Top level"],
-                ["Tags", row.tags.length ? row.tags.join(", ") : "—"],
-                ["Vendor", row.vendor ?? "—"],
-                ["Project", row.projectSlug ?? "Company-wide"],
+                [t("sections.files.folderLabel"), row.folder || t("sections.notes.topLevel")],
+                [t("sections.files.tagsLabel"), row.tags.length ? row.tags.join(", ") : "—"],
+                [t("sections.files.vendor"), row.vendor ?? "—"],
+                [t("sections.files.project"), row.projectSlug ?? t("sections.files.companyWide")],
               ]}
             />
           )}
           {editable ? (
             confirmDelete ? (
               <div className="bos-file-view__danger flex flex-wrap items-center gap-2">
-                <span className="bos-caption flex-1">Delete this file permanently?</span>
+                <span className="bos-caption flex-1">{t("sections.files.deleteConfirm")}</span>
                 <Button onClick={() => setConfirmDelete(false)} disabled={pending !== null}>
-                  Cancel
+                  {t("common.cancel")}
                 </Button>
                 <Button variant="danger" onClick={remove} disabled={pending !== null}>
-                  {pending === "delete" ? "Deleting…" : "Delete"}
+                  {pending === "delete" ? t("sections.files.deleting") : t("common.delete")}
                 </Button>
               </div>
             ) : (
               <div className="bos-file-view__danger">
                 <Button variant="ghost" onClick={() => setConfirmDelete(true)}>
                   <TrashIcon size={16} />
-                  Delete file
+                  {t("sections.files.deleteFile")}
                 </Button>
               </div>
             )
@@ -800,7 +825,7 @@ function FileSheet({
   }
 
   return (
-    <Sheet open={row !== null} onClose={onClose} title={row?.title ?? "File"} kind={mobile ? "sheet" : "dialog"} size="wide">
+    <Sheet open={row !== null} onClose={onClose} title={row?.title ?? t("sections.files.fileSheetTitle")} kind={mobile ? "sheet" : "dialog"} size="wide">
       {body}
     </Sheet>
   );

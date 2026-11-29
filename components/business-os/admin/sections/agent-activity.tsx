@@ -1,23 +1,28 @@
 import { SparkIcon } from "@/components/business-os/ui/icons";
 import { Card, CardHead, EmptyState, Notice, StatusPill } from "@/components/business-os/ui/primitives";
+import { loadBosI18n } from "@/lib/business-os/dictionaries";
+import { bosT, type BosTranslate } from "@/lib/business-os/t";
 import type { AgentActivity } from "@/lib/business-os/tasks/load";
 import { formatDateTime } from "@/lib/business-os/workspace/format";
 
-const OUTCOME: Record<string, { tone: "ok" | "warn" | "bad"; label: string }> = {
-  ok: { tone: "ok", label: "Done" },
-  refused: { tone: "warn", label: "Refused" },
-  failed: { tone: "bad", label: "Failed" },
+const OUTCOME_KEYS: Record<string, { tone: "ok" | "warn" | "bad"; key: string }> = {
+  ok: { tone: "ok", key: "sections.agent.outcome.ok" },
+  refused: { tone: "warn", key: "sections.agent.outcome.refused" },
+  failed: { tone: "bad", key: "sections.agent.outcome.failed" },
 };
 
 /** Every call the agent made over MCP. Arguments are summarised; file contents and long text are never stored. */
-export function AgentActivityLog({ activity }: { activity: AgentActivity | undefined }) {
-  if (!activity || "error" in activity) return <Notice tone="bad">The activity log could not be loaded. Reload the page.</Notice>;
+export async function AgentActivityLog({ activity }: { activity: AgentActivity | undefined }) {
+  const { dictionary } = await loadBosI18n();
+  const t: BosTranslate = (path, vars) => bosT(dictionary, path, vars);
+
+  if (!activity || "error" in activity) return <Notice tone="bad">{t("sections.agent.loadError")}</Notice>;
   return (
     <Card className="bos-feed">
-      <CardHead title="Agent activity" meta="The last 200 calls made with the MCP tokens, newest first." />
+      <CardHead title={t("sections.agent.title")} meta={t("sections.agent.meta")} />
       {activity.rows.length === 0 ? (
-        <EmptyState icon={<SparkIcon />} title="No agent activity yet">
-          Once the Business OS MCP server is connected, every read and change the agent makes is listed here.
+        <EmptyState icon={<SparkIcon />} title={t("sections.agent.emptyTitle")}>
+          {t("sections.agent.emptyBody")}
         </EmptyState>
       ) : (
         <ul className="bos-rows">
@@ -25,13 +30,19 @@ export function AgentActivityLog({ activity }: { activity: AgentActivity | undef
             <li key={row.id} className="bos-row">
               <span className="bos-row__main">
                 <span className="bos-row__title font-mono">{row.tool}</span>
-                <span className="bos-caption break-words">{[row.summary, row.errorCode ? `Error: ${row.errorCode}` : null].filter(Boolean).join(" · ") || "No arguments"}</span>
+                <span className="bos-caption break-words">
+                  {[row.summary, row.errorCode ? `${t("sections.agent.errorPrefix")} ${row.errorCode}` : null].filter(Boolean).join(" · ") || t("sections.agent.noArguments")}
+                </span>
               </span>
               <span className="flex shrink-0 flex-col items-end gap-1">
                 <span className="bos-caption">{formatDateTime(row.createdAt)}</span>
                 <span className="flex gap-1">
-                  <StatusPill tone="muted" label={row.tokenKind === "write" ? "Write token" : "Read token"} />
-                  <StatusPill tone={OUTCOME[row.outcome]?.tone ?? "bad"} label={OUTCOME[row.outcome]?.label ?? row.outcome} />
+                  <StatusPill tone="muted" label={row.tokenKind === "write" ? t("sections.agent.writeToken") : t("sections.agent.readToken")} t={t} />
+                  <StatusPill
+                    tone={OUTCOME_KEYS[row.outcome]?.tone ?? "bad"}
+                    label={OUTCOME_KEYS[row.outcome] ? t(OUTCOME_KEYS[row.outcome].key) : row.outcome}
+                    t={t}
+                  />
                 </span>
               </span>
             </li>

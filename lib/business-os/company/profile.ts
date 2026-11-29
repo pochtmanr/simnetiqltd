@@ -5,6 +5,7 @@
  */
 
 import type { CompanyDates } from "@/lib/business-os/company/deadlines";
+import type { BosTranslate } from "@/lib/business-os/t";
 
 const ADDRESS = {
   street: "2 Frederick Street",
@@ -50,30 +51,32 @@ export function companyFullAddress(): string {
 /** Flat copy fields for the Files card and MCP. */
 export type CompanyCopyField = { id: string; label: string; value: string; group: string };
 
-export function companyCopyFields(): CompanyCopyField[] {
+export function companyCopyFields(t?: BosTranslate): CompanyCopyField[] {
   const { address } = COMPANY_PROFILE;
+  const label = (id: string, fallback: string) => (t ? t(`company.profile.fields.${id}`) : fallback);
+  const group = (id: string, fallback: string) => (t ? t(`company.profile.groups.${id}`) : fallback);
   return [
-    { id: "legalName", label: "Legal name", value: COMPANY_PROFILE.legalName, group: "Business" },
-    { id: "companyNumber", label: "Company number", value: COMPANY_PROFILE.companyNumber, group: "Business" },
-    { id: "vat", label: "VAT", value: COMPANY_PROFILE.vat, group: "Business" },
-    { id: "street", label: "Street and number", value: address.street, group: "Address" },
-    { id: "area", label: "Area", value: address.area, group: "Address" },
-    { id: "city", label: "City", value: address.city, group: "Address" },
-    { id: "land", label: "Land", value: address.land, group: "Address" },
-    { id: "country", label: "Country", value: address.country, group: "Address" },
-    { id: "postcode", label: "Postcode", value: address.postcode, group: "Address" },
-    { id: "fullAddress", label: "Full address", value: companyFullAddress(), group: "Address" },
+    { id: "legalName", label: label("legalName", "Legal name"), value: COMPANY_PROFILE.legalName, group: group("business", "Business") },
+    { id: "companyNumber", label: label("companyNumber", "Company number"), value: COMPANY_PROFILE.companyNumber, group: group("business", "Business") },
+    { id: "vat", label: label("vat", "VAT"), value: COMPANY_PROFILE.vat, group: group("business", "Business") },
+    { id: "street", label: label("street", "Street and number"), value: address.street, group: group("address", "Address") },
+    { id: "area", label: label("area", "Area"), value: address.area, group: group("address", "Address") },
+    { id: "city", label: label("city", "City"), value: address.city, group: group("address", "Address") },
+    { id: "land", label: label("land", "Land"), value: address.land, group: group("address", "Address") },
+    { id: "country", label: label("country", "Country"), value: address.country, group: group("address", "Address") },
+    { id: "postcode", label: label("postcode", "Postcode"), value: address.postcode, group: group("address", "Address") },
+    { id: "fullAddress", label: label("fullAddress", "Full address"), value: companyFullAddress(), group: group("address", "Address") },
     ...COMPANY_PROFILE.emails.map((email, index) => ({
       id: `email-${index}`,
-      label: "Email",
+      label: label("email", "Email"),
       value: email,
-      group: "Email",
+      group: group("email", "Email"),
     })),
     ...COMPANY_PROFILE.sites.map((host) => ({
       id: `site-${host}`,
       label: host,
       value: host,
-      group: "Sites",
+      group: group("sites", "Sites"),
     })),
   ];
 }

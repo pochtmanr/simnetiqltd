@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { forceCenter, forceCollide, forceLink, forceManyBody, forceSimulation, type SimulationLinkDatum, type SimulationNodeDatum } from "d3-force";
 import { FolderColorPicker, useFolderColors } from "@/components/business-os/admin/brain/folder-colors";
 import { folderColor, topFolder } from "@/components/business-os/admin/brain/note-shared";
+import { useBosT } from "@/components/business-os/i18n-provider";
 
 type GraphNode = SimulationNodeDatum & { id: string; title: string; ghost: boolean; degree: number; folder: string };
 type GraphLink = SimulationLinkDatum<GraphNode>;
@@ -42,6 +43,7 @@ function cssVar(element: Element, name: string, fallback: string): string {
  * click a node to open it. The current note is highlighted with its neighbours.
  */
 export function NoteGraph({ input, current, onOpen }: { input: GraphInput; current: string | null; onOpen: (id: string, ghostTitle?: string) => void }) {
+  const t = useBosT();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [hover, setHover] = useState<string | null>(null);
   const hoverRef = useRef<string | null>(null);
@@ -253,13 +255,13 @@ export function NoteGraph({ input, current, onOpen }: { input: GraphInput; curre
 
   return (
     <div className="bos-graph">
-      <canvas ref={canvasRef} data-hover={hover ? "" : undefined} aria-label="Note graph. Click a note to open it." role="img" />
+      <canvas ref={canvasRef} data-hover={hover ? "" : undefined} aria-label={t("brain.graph.aria")} role="img" />
       {legend.length > 1 ? (
-        <ul className="bos-graph-legend" aria-label="Folder colours">
+        <ul className="bos-graph-legend" aria-label={t("brain.graph.legendAria")}>
           {legend.map((name) => (
             <li key={name || "_top"}>
               <FolderColorPicker folder={name} picked={picked} onPick={pick} />
-              {name || "Top level"}
+              {name || t("brain.graph.topLevel")}
             </li>
           ))}
         </ul>

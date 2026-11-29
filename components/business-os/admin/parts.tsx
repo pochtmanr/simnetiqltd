@@ -1,24 +1,25 @@
 import type { ReactNode } from "react";
 import { Sparkline } from "@/components/business-os/ui/charts";
 import { StatusPill } from "@/components/business-os/ui/primitives";
+import type { BosTranslate } from "@/lib/business-os/t";
 import { chartNumber, formatMonth, formatMoney, humanize, isNegative } from "@/lib/business-os/workspace/format";
 import type { WorkspaceData } from "@/lib/business-os/workspace/load";
 import type { MoneyMetric, ReportBucket } from "@/lib/business-os/workspace/present";
 
 /** A money figure: grouped digits, currency symbol, red minus. Null reads "Unavailable". */
-export function Amount({ amount, currency, className }: { amount: string | null; currency: string | null; className?: string }) {
-  const text = formatMoney(amount, currency);
+export function Amount({ amount, currency, className, t }: { amount: string | null; currency: string | null; className?: string; t?: BosTranslate }) {
+  const text = formatMoney(amount, currency, t);
   if (amount === null) return <span className={["text-[var(--color-text-dim)]", className].filter(Boolean).join(" ")}>{text}</span>;
   return <span className={["bos-num", isNegative(amount) ? "bos-neg" : "", className].filter(Boolean).join(" ")}>{text}</span>;
 }
 
 /** Quality pill for any figure that is not a plain actual. The reason sits in the tooltip. */
-export function QualityPill({ metric, compact }: { metric: MoneyMetric | null; compact?: boolean }) {
-  if (!metric) return <StatusPill status="unavailable" compact={compact} />;
+export function QualityPill({ metric, compact, t }: { metric: MoneyMetric | null; compact?: boolean; t?: BosTranslate }) {
+  if (!metric) return <StatusPill status="unavailable" compact={compact} t={t} />;
   if (metric.amount !== null && metric.quality === "actual" && (!metric.coverage || metric.coverage === "complete")) return null;
   const status = metric.amount === null ? "unavailable" : metric.quality === "actual" ? (metric.coverage ?? "partial") : metric.quality;
-  const known = status === "unavailable" ? "Unavailable" : humanize(status);
-  return <StatusPill status={status} compact={compact} title={metric.reason ? `${known} · ${humanize(metric.reason)}` : undefined} />;
+  const known = status === "unavailable" ? (t ? t("format.unavailable") : "Unavailable") : humanize(status);
+  return <StatusPill status={status} compact={compact} t={t} title={metric.reason ? `${known} · ${humanize(metric.reason)}` : undefined} />;
 }
 
 export function metricReason(metric: MoneyMetric | null, fallback?: string | null): string | null {
@@ -35,6 +36,7 @@ export function KpiCard({
   delta,
   caption,
   value,
+  t,
 }: {
   label: string;
   icon?: ReactNode;
@@ -45,15 +47,16 @@ export function KpiCard({
   caption?: ReactNode;
   /** Overrides the metric for non-money figures. */
   value?: string | null;
+  t?: BosTranslate;
 }) {
   const shown = value !== undefined ? value : (metric?.amount ?? null);
-  const text = value !== undefined ? (value ?? "Unavailable") : formatMoney(metric?.amount ?? null, metric?.currency ?? null);
+  const text = value !== undefined ? (value ?? (t ? t("format.unavailable") : "Unavailable")) : formatMoney(metric?.amount ?? null, metric?.currency ?? null, t);
   const body = (
     <>
       <div className="bos-kpi__top">
         {icon ? <span className="bos-kpi__icon text-[var(--bos-link)]">{icon}</span> : null}
         <span className="bos-label">{label}</span>
-        {metric !== undefined ? <QualityPill metric={metric ?? null} /> : null}
+        {metric !== undefined ? <QualityPill metric={metric ?? null} t={t} /> : null}
       </div>
       <p className={`bos-kpi__value bos-num ${shown !== null && isNegative(shown) ? "bos-neg" : ""}`} data-unavailable={shown === null ? "" : undefined}>
         {text}
@@ -89,13 +92,13 @@ export type TrendPoint = { label: string; from: string | null; partial: boolean;
  * requested or only native currency. Mixed currencies return no currency and
  * the chart explains why instead of adding them up.
  */
-export function trendPoints(data: WorkspaceData, preferred: string | null): { currency: string | null; points: TrendPoint[]; reason: string | null } {
+export function trendPoints(data: WorkspaceData, preferred: string | null, t?: BosTranslate): { currency: string | null; points: TrendPoint[]; reason: string | null } {
   const buckets: ReportBucket[] = data.trend?.report?.buckets ?? [];
   if (buckets.length === 0) return { currency: null, points: [], reason: data.trend?.error ? humanize(data.trend.error) : null };
   const natives = new Set(buckets.flatMap((bucket) => bucket.native.map((block) => block.currency)));
   const allGbp = buckets.every((bucket) => bucket.gbp.metrics);
   const currency = preferred && natives.has(preferred) ? preferred : allGbp ? "GBP" : natives.size === 1 ? [...natives][0] : null;
-  if (!currency) return { currency: null, points: [], reason: "Several currencies without a GBP conversion. Pick a currency in Filters." };
+  if (!currency) return { currency: null, points: [], reason: t ? t("format.trend.multiCurrency") : "Several currencies without a GBP conversion. Pick a currency in Filters." };
   const points = buckets.map((bucket) => {
     const native = bucket.native.find((block) => block.currency === currency);
     const metrics = preferred === currency && native ? native.metrics : allGbp ? bucket.gbp.metrics : (native?.metrics ?? null);

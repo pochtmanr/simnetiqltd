@@ -4,6 +4,8 @@ import { ProjectLiveDot, ProjectLiveList } from "@/components/business-os/admin/
 import { isClosed, TaskMeta } from "@/components/business-os/admin/sections/task-meta";
 import { CompanyStrip } from "@/components/business-os/admin/sections/company-strip";
 import { AttentionCard, HeadlineKpis, SourceFreshness } from "@/components/business-os/admin/sections/overview";
+import { loadBosI18n } from "@/lib/business-os/dictionaries";
+import { bosT, type BosTranslate } from "@/lib/business-os/t";
 import { ChevronRightIcon, ExternalIcon, ServerIcon, TimelineIcon } from "@/components/business-os/ui/icons";
 import { Card, CardHead, EmptyState, Notice, Section, StatusPill } from "@/components/business-os/ui/primitives";
 import { londonDate } from "@/lib/business-os/finance/london";
@@ -15,63 +17,65 @@ import type { ProjectRow, UpcomingRow, WorkspaceData } from "@/lib/business-os/w
 
 const BASE = "/admin" as const;
 
-const KIND_LABEL: Record<string, string> = {
-  finance_due: "Expense due",
-  recurring_expectation: "Recurring",
-  service_renewal: "Renewal",
-  service_due: "Due",
-  manual: "Event",
+const KIND_KEYS: Record<string, string> = {
+  finance_due: "sections.today.kinds.finance_due",
+  recurring_expectation: "sections.today.kinds.recurring_expectation",
+  service_renewal: "sections.today.kinds.service_renewal",
+  service_due: "sections.today.kinds.service_due",
+  manual: "sections.today.kinds.manual",
 };
 
 /** Kinds that still need action once their date has passed; past manual events are simply over. */
 const ACTIONABLE = new Set(["finance_due", "recurring_expectation", "service_renewal", "service_due"]);
 
-export function Today({ query, data }: { query: WorkspaceQuery; data: WorkspaceData }) {
+export async function Today({ query, data }: { query: WorkspaceQuery; data: WorkspaceData }) {
+  const { dictionary } = await loadBosI18n();
+  const t: BosTranslate = (path, vars) => bosT(dictionary, path, vars);
   const link = (section: string) => workspaceHref(BASE, query, { section, metric: null });
   return (
     // Two columns on wide screens. On narrow ones the wrappers dissolve and CSS `order` restores the single-column reading order.
     <div className="bos-dash">
       <div className="bos-dash__main">
         <div className="bos-dash__slot" data-slot="company">
-          <CompanyStrip query={query} checklist={data.checklist} />
+          <CompanyStrip query={query} checklist={data.checklist} t={t} />
         </div>
         <div className="bos-dash__slot" data-slot="hubs">
-          <ProjectList query={query} data={data} />
+          <ProjectList query={query} data={data} t={t} />
         </div>
         <div className="bos-dash__slot" data-slot="kpis">
-          <Section title={periodLabel(query)} description="Headline figures for the current month. Open Overview to change the period.">
-            <HeadlineKpis query={query} data={data} users />
+          <Section title={periodLabel(query)} description={t("sections.today.headlineDesc")}>
+            <HeadlineKpis query={query} data={data} users t={t} />
           </Section>
         </div>
       </div>
       <aside className="bos-dash__rail">
         <div className="bos-dash__slot" data-slot="steps">
-          <NextSteps tasks={data.tasks} projects={data.projects} href={link("tasks")} />
+          <NextSteps tasks={data.tasks} projects={data.projects} href={link("tasks")} t={t} />
         </div>
         <div className="bos-dash__slot" data-slot="attention">
-          <AttentionCard query={query} data={data} />
+          <AttentionCard query={query} data={data} t={t} />
         </div>
         <div className="bos-dash__slot" data-slot="upnext">
-          <UpNext upcoming={data.upcoming} href={link("timeline")} />
+          <UpNext upcoming={data.upcoming} href={link("timeline")} t={t} />
         </div>
         <div className="bos-dash__slot" data-slot="sources">
-          <SourceFreshness data={data} href={link("integrations")} />
+          <SourceFreshness data={data} href={link("integrations")} t={t} />
         </div>
       </aside>
     </div>
   );
 }
 
-function NextSteps({ tasks, projects, href }: { tasks: WorkspaceData["tasks"]; projects: ProjectRow[]; href: string }) {
+function NextSteps({ tasks, projects, href, t }: { tasks: WorkspaceData["tasks"]; projects: ProjectRow[]; href: string; t: BosTranslate }) {
   if (!tasks || "error" in tasks) return null;
   const today = londonDate(new Date());
   const open = tasks.rows.filter((task) => !isClosed(task));
   return (
     <Card tone="accent">
-      <CardHead title={<IconTitle section="tasks">Tasks</IconTitle>} meta={`${open.length} open`} actions={<a className="bos-caption bos-link" href={href}>All tasks</a>} />
+      <CardHead title={<IconTitle section="tasks">{t("sections.today.tasks")}</IconTitle>} meta={t("sections.today.openMeta", { n: String(open.length) })} actions={<a className="bos-caption bos-link" href={href}>{t("sections.today.allTasks")}</a>} />
       {open.length === 0 ? (
-        <EmptyState icon={<TimelineIcon />} title="Nothing open">
-          Add a task under Tasks, or ask the agent to plan the week.
+        <EmptyState icon={<TimelineIcon />} title={t("sections.today.nothingOpen")}>
+          {t("sections.today.nothingOpenBody")}
         </EmptyState>
       ) : (
         <ul className="bos-rows">
@@ -99,24 +103,24 @@ function IconTitle({ section, children }: { section: string; children: React.Rea
   );
 }
 
-function Mau({ value }: { value: number | null }) {
+function Mau({ value, t }: { value: number | null; t: BosTranslate }) {
   return (
-    <span className="bos-project-row__stat" title="Website visitors in the last 30 days, from Google Analytics">
+    <span className="bos-project-row__stat" title={t("sections.today.mauTitle")}>
       <span className="bos-num">{value === null ? "—" : groupDigits(String(value))}</span>
-      <span className="bos-caption">monthly users</span>
+      <span className="bos-caption">{t("sections.today.monthlyUsers")}</span>
     </span>
   );
 }
 
 /** Every product at a glance: is it up, is its data flowing, how many people use it. The detail lives on the project's own tab. */
-function ProjectList({ query, data }: { query: WorkspaceQuery; data: WorkspaceData }) {
+function ProjectList({ query, data, t }: { query: WorkspaceQuery; data: WorkspaceData; t: BosTranslate }) {
   return (
     <Card>
-      <CardHead title="Projects" meta="Open a project for its sites, consoles and servers." />
+      <CardHead title={t("sections.today.projectsTitle")} meta={t("sections.today.projectsMeta")} />
       <ul className="bos-rows">
         {PROJECT_STACKS.map((stack) => {
           const tracked = data.projects.some((row) => row.slug === stack.slug);
-          const source = tracked ? sourceStateFor(data, stack.slug) : null;
+          const source = tracked ? sourceStateFor(data, stack.slug, t) : null;
           return (
             <li key={stack.slug}>
               <a className="bos-row bos-project-row" href={workspaceHref(BASE, query, { section: "project", project: stack.slug, metric: null })}>
@@ -128,10 +132,10 @@ function ProjectList({ query, data }: { query: WorkspaceQuery; data: WorkspaceDa
                   <span className="bos-row__title">{stack.name}</span>
                   <span className="bos-project-row__status">
                     {stack.health ? <ProjectLiveDot urls={stack.health} /> : null}
-                    {source ? <StatusPill tone={source.tone} label={source.label} compact /> : null}
+                    {source ? <StatusPill tone={source.tone} label={source.label} compact t={t} /> : null}
                   </span>
                 </span>
-                {tracked ? <Mau value={mauFor(data, stack.slug)} /> : null}
+                {tracked ? <Mau value={mauFor(data, stack.slug)} t={t} /> : null}
                 <ChevronRightIcon size={16} className="bos-row__chev" />
               </a>
             </li>
@@ -143,19 +147,22 @@ function ProjectList({ query, data }: { query: WorkspaceQuery; data: WorkspaceDa
 }
 
 /** One project's own page: its figures link, data source, monthly users, sites, consoles and servers. */
-export function ProjectPage({ query, data }: { query: WorkspaceQuery; data: WorkspaceData }) {
+export async function ProjectPage({ query, data }: { query: WorkspaceQuery; data: WorkspaceData }) {
+  const { dictionary } = await loadBosI18n();
+  const t: BosTranslate = (path, vars) => bosT(dictionary, path, vars);
   const stack = PROJECT_STACKS.find((item) => item.slug === query.project);
   if (!stack) {
-    return <Notice tone="warn">No project called “{query.project ?? "—"}”. Pick one under Projects in the sidebar.</Notice>;
+    return <Notice tone="warn">{t("sections.today.noProject", { name: query.project ?? "—" })}</Notice>;
   }
   const tracked = data.projects.some((row) => row.slug === stack.slug);
   return (
     <ProjectHub
       stack={stack}
-      source={tracked ? sourceStateFor(data, stack.slug) : null}
+      source={tracked ? sourceStateFor(data, stack.slug, t) : null}
       mau={tracked ? mauFor(data, stack.slug) : null}
       overviewHref={workspaceHref(BASE, query, { section: "overview", project: stack.slug, metric: null })}
       sourcesHref={workspaceHref(BASE, query, { section: "integrations", project: null, metric: null })}
+      t={t}
     />
   );
 }
@@ -167,6 +174,7 @@ function ProjectHub({
   mau,
   overviewHref,
   sourcesHref,
+  t,
 }: {
   stack: ProjectStack;
   /** Null for a stack with no business_os.projects row: it has nothing to report yet. */
@@ -174,6 +182,7 @@ function ProjectHub({
   mau: number | null;
   overviewHref: string;
   sourcesHref: string;
+  t: BosTranslate;
 }) {
   // Infrastructure on the left; money, sites and consoles on the right, money first.
   const infra = stack.groups.filter((group) => INFRA_GROUPS.has(group.title));
@@ -195,25 +204,25 @@ function ProjectHub({
           actions={
             source ? (
               <a className="bos-caption bos-link" href={overviewHref}>
-                Figures
+                {t("sections.today.figures")}
               </a>
             ) : null
           }
         />
         {source ? (
           <div className="bos-hub-group">
-            <p className="bos-label">Data</p>
+            <p className="bos-label">{t("sections.today.data")}</p>
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-              <a href={sourcesHref} title="Open Sources">
-                <StatusPill tone={source.tone} label={source.label} />
+              <a href={sourcesHref} title={t("sections.today.openSources")}>
+                <StatusPill tone={source.tone} label={source.label} t={t} />
               </a>
-              <Mau value={mau} />
+              <Mau value={mau} t={t} />
             </div>
           </div>
         ) : null}
         {stack.health ? (
           <div className="bos-hub-group">
-            <p className="bos-label">Live</p>
+            <p className="bos-label">{t("sections.today.live")}</p>
             <ProjectLiveList urls={stack.health} />
           </div>
         ) : null}
@@ -222,12 +231,19 @@ function ProjectHub({
         <div className="bos-hub-col">
           {stack.servers ? (
             <Card>
-              <CardHead title="Servers" meta={`${serverCount} across ${stack.servers.length} ${stack.servers.length === 1 ? "provider" : "providers"}`} />
+              <CardHead
+                title={t("sections.today.servers")}
+                meta={t("sections.today.serverProviders", {
+                  count: String(serverCount),
+                  providers: String(stack.servers.length),
+                  providerWord: stack.servers.length === 1 ? t("sections.today.provider") : t("sections.today.providers"),
+                })}
+              />
               <div className="bos-hub-group">
                 <ul className="bos-hub-links" data-wide="">
                   {stack.servers.map((host, index) => (
                     <li key={host.provider ?? `unrecorded-${index}`}>
-                      <ServerHost host={host} />
+                      <ServerHost host={host} t={t} />
                     </li>
                   ))}
                 </ul>
@@ -268,8 +284,8 @@ function LinkGroupCard({ group }: { group: StackGroup }) {
   );
 }
 
-function ServerHost({ host }: { host: ServerProvider }) {
-  const name = host.provider ?? "Provider not recorded";
+function ServerHost({ host, t }: { host: ServerProvider; t: BosTranslate }) {
+  const name = host.provider ?? t("sections.today.providerNotRecorded");
   return (
     <div className="bos-hub-host">
       <p className="bos-hub-link__title">
@@ -335,14 +351,14 @@ function HubLink({ link }: { link: StackLink }) {
   );
 }
 
-function UpNext({ upcoming, href }: { upcoming: WorkspaceData["upcoming"]; href: string }) {
+function UpNext({ upcoming, href, t }: { upcoming: WorkspaceData["upcoming"]; href: string; t: BosTranslate }) {
   const today = londonDate(new Date());
   if (!upcoming || "error" in upcoming) {
     return (
       <Card>
-        <CardHead title={<IconTitle section="timeline">Calendar</IconTitle>} />
+        <CardHead title={<IconTitle section="timeline">{t("sections.today.calendar")}</IconTitle>} />
         <div className="p-4">
-          <Notice>The timeline is unavailable.</Notice>
+          <Notice>{t("sections.today.timelineUnavailable")}</Notice>
         </div>
       </Card>
     );
@@ -351,18 +367,18 @@ function UpNext({ upcoming, href }: { upcoming: WorkspaceData["upcoming"]; href:
   const ahead = upcoming.rows.filter((row) => row.occursOn >= today);
   return (
     <Card tone="teal">
-      <CardHead title={<IconTitle section="timeline">Calendar</IconTitle>} meta="Next 14 days" actions={<a className="bos-caption bos-link" href={href}>Open calendar</a>} />
+      <CardHead title={<IconTitle section="timeline">{t("sections.today.calendar")}</IconTitle>} meta={t("sections.today.next14")} actions={<a className="bos-caption bos-link" href={href}>{t("sections.today.openCalendar")}</a>} />
       {overdue.length + ahead.length === 0 ? (
-        <EmptyState icon={<TimelineIcon />} title="Nothing due">
-          No renewals, due expenses or events in the next two weeks.
+        <EmptyState icon={<TimelineIcon />} title={t("sections.today.nothingDue")}>
+          {t("sections.today.nothingDueBody")}
         </EmptyState>
       ) : (
         <ul className="bos-rows">
           {overdue.map((row) => (
-            <UpNextRow key={`${row.kind}-${row.sourceId}-${row.occursOn}`} row={row} overdue />
+            <UpNextRow key={`${row.kind}-${row.sourceId}-${row.occursOn}`} row={row} overdue t={t} />
           ))}
           {ahead.map((row) => (
-            <UpNextRow key={`${row.kind}-${row.sourceId}-${row.occursOn}`} row={row} today={row.occursOn === today} />
+            <UpNextRow key={`${row.kind}-${row.sourceId}-${row.occursOn}`} row={row} today={row.occursOn === today} t={t} />
           ))}
         </ul>
       )}
@@ -370,17 +386,18 @@ function UpNext({ upcoming, href }: { upcoming: WorkspaceData["upcoming"]; href:
   );
 }
 
-function UpNextRow({ row, overdue = false, today = false }: { row: UpcomingRow; overdue?: boolean; today?: boolean }) {
+function UpNextRow({ row, overdue = false, today = false, t }: { row: UpcomingRow; overdue?: boolean; today?: boolean; t: BosTranslate }) {
+  const kindKey = KIND_KEYS[row.kind];
   return (
     <li className="bos-row">
       <span className="bos-row__main">
         <span className="bos-row__title">{row.title}</span>
         <span className="bos-caption">
-          {KIND_LABEL[row.kind] ?? row.kind}
+          {kindKey ? t(kindKey) : row.kind}
           {row.projectSlug ? ` · ${row.projectSlug}` : ""} · {formatDate(`${row.occursOn}T12:00:00Z`)}
         </span>
       </span>
-      {overdue ? <StatusPill tone="bad" label="Overdue" /> : today ? <StatusPill tone="warn" label="Today" /> : null}
+      {overdue ? <StatusPill tone="bad" label={t("sections.today.overdue")} t={t} /> : today ? <StatusPill tone="warn" label={t("sections.today.dueToday")} t={t} /> : null}
     </li>
   );
 }

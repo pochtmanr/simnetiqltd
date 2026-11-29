@@ -3,8 +3,11 @@ import { Amount, KpiCard } from "@/components/business-os/admin/parts";
 import { SeriesChart } from "@/components/business-os/ui/charts";
 import { CashIcon } from "@/components/business-os/ui/icons";
 import { Card, CardHead, EmptyState, Notice, Section, StatusPill } from "@/components/business-os/ui/primitives";
+import { loadBosI18n } from "@/lib/business-os/dictionaries";
+import { bosT, type BosTranslate } from "@/lib/business-os/t";
 import { BANK_TRANSACTION_LIMIT, type BankData } from "@/lib/business-os/bank/load";
 import { cashflow, dailyFlow, type CurrencyFlow } from "@/lib/business-os/bank/summary";
+import type { BosLocale } from "@/lib/business-os/i18n";
 import type { WorkspaceQuery } from "@/lib/business-os/workspace/filters";
 import { formatDateTime, formatShortDate, groupDigits, humanize, periodLabel } from "@/lib/business-os/workspace/format";
 import type { MoneyMetric } from "@/lib/business-os/workspace/present";
@@ -12,35 +15,48 @@ import type { MoneyMetric } from "@/lib/business-os/workspace/present";
 /** A bank figure is an actual amount straight from the bank. */
 const actual = (amount: string, currency: string): MoneyMetric => ({ amount, currency, quality: "actual", reason: null, coverage: null });
 
-/** What the redirect back from Revolut means, keyed by the `revolut` query value. */
-const CALLBACK_NOTICE: Record<string, { tone: "ok" | "warn" | "bad"; text: string }> = {
-  connected: { tone: "ok", text: "Revolut is connected and the first pull is in." },
-  declined: { tone: "warn", text: "The connection was declined in Revolut. Nothing was changed." },
-  state_mismatch: { tone: "bad", text: "The connection link expired or was opened in another browser. Start again from Connect." },
-  owner_required: { tone: "bad", text: "Only the owner can connect the bank. Sign in as the owner and try again." },
-  exchange_failed: { tone: "bad", text: "Revolut refused the sign-in code. Check REVOLUT_CLIENT_ID, the private key and the redirect URI, then try again." },
-  save_failed: { tone: "bad", text: "The connection could not be saved. Try again." },
-  revolut_unconfigured: { tone: "bad", text: "Revolut is not configured on the server." },
-  token_key_missing: { tone: "bad", text: "BUSINESS_OS_TOKEN_KEY is missing or not 32 bytes, so the token cannot be stored safely." },
-};
+const CALLBACK_CODES = new Set([
+  "connected",
+  "declined",
+  "state_mismatch",
+  "owner_required",
+  "exchange_failed",
+  "save_failed",
+  "revolut_unconfigured",
+  "token_key_missing",
+]);
 
-function callbackNotice(code: string | null) {
+function callbackNotice(code: string | null, t: BosTranslate) {
   if (!code) return null;
-  if (CALLBACK_NOTICE[code]) return CALLBACK_NOTICE[code];
-  if (code.startsWith("connected_")) return { tone: "warn" as const, text: `Revolut is connected, but the first pull ended with “${humanize(code.slice("connected_".length)).toLowerCase()}”. The next scheduled pull will retry.` };
-  return { tone: "bad" as const, text: `Connecting Revolut failed (${humanize(code).toLowerCase()}).` };
+  if (CALLBACK_CODES.has(code)) return { tone: code === "connected" ? ("ok" as const) : code === "declined" ? ("warn" as const) : ("bad" as const), text: t(`sections.bank.callback.${code}`) };
+  if (code.startsWith("connected_"))
+    return {
+      tone: "warn" as const,
+      text: t("sections.bank.callback.connected_partial", { detail: humanize(code.slice("connected_".length)).toLowerCase() }),
+    };
+  return { tone: "bad" as const, text: t("sections.bank.callback.failedGeneric", { detail: humanize(code).toLowerCase() }) };
 }
 
-function runLine(data: BankData): string {
-  if (!data.lastRun) return "Not pulled yet";
-  const when = formatDateTime(data.lastRun.finishedAt);
-  return data.lastRun.outcome === "committed" ? `Last pull ${when} · ${groupDigits(String(data.lastRun.rows))} rows` : `Last pull ${when} · ${humanize(data.lastRun.outcome)}`;
+function runLine(data: BankData, t: BosTranslate, locale: BosLocale): string {
+  if (!data.lastRun) return t("sections.bank.notPulled");
+  const when = formatDateTime(data.lastRun.finishedAt, "—", locale);
+  return data.lastRun.outcome === "committed"
+    ? t("sections.bank.lastPullRows", { when, n: groupDigits(String(data.lastRun.rows)) })
+    : t("sections.bank.lastPullOutcome", { when, outcome: humanize(data.lastRun.outcome) });
 }
 
-export function Bank({ query, data, canWrite, isOwner, notice }: { query: WorkspaceQuery; data: BankData | { error: string } | undefined; canWrite: boolean; isOwner: boolean; notice: string | null }) {
-  if (!data || "error" in data) return <Notice tone="bad">Bank data is unavailable{data && "error" in data ? ` (${humanize(data.error).toLowerCase()})` : ""}.</Notice>;
+export async function Bank({ query, data, canWrite, isOwner, notice }: { query: WorkspaceQuery; data: BankData | { error: string } | undefined; canWrite: boolean; isOwner: boolean; notice: string | null }) {
+  const { locale, dictionary } = await loadBosI18n();
+  const t: BosTranslate = (path, vars) => bosT(dictionary, path, vars);
+  if (!data || "error" in data)
+    return (
+      <Notice tone="bad">
+        {t("sections.bank.dataUnavailable")}
+        {data && "error" in data ? ` (${humanize(data.error).toLowerCase()})` : ""}.
+      </Notice>
+    );
   const flows = cashflow(data.transactions);
-  const shown = callbackNotice(notice);
+  const shown = callbackNotice(notice, t);
   const connected = data.connectedAt !== null;
   const needsReconnect = connected && data.lastRun?.outcome === "reconnect_required";
 
@@ -54,39 +70,50 @@ export function Bank({ query, data, canWrite, isOwner, notice }: { query: Worksp
             <span className="flex items-center gap-2">
               {/* eslint-disable-next-line @next/next/no-img-element -- tiny static brand mark */}
               <img src="/logos/brands/revolut.svg" alt="" width={18} height={18} className="bos-hub-provider-logo bos-hub-brand--dark" />
-              Revolut Business
+              {t("sections.bank.revolutBusiness")}
               {needsReconnect ? (
-                <StatusPill tone="bad" label="Reconnect needed" compact />
+                <StatusPill tone="bad" label={t("sections.bank.reconnectNeeded")} compact />
               ) : connected ? (
-                <StatusPill tone="ok" label="Connected" compact />
+                <StatusPill tone="ok" label={t("sections.bank.connected")} compact />
               ) : (
-                <StatusPill tone="muted" label="Not connected" compact />
+                <StatusPill tone="muted" label={t("sections.bank.notConnected")} compact />
               )}
             </span>
           }
-          meta={connected ? `Connected ${formatDateTime(data.connectedAt)} · ${runLine(data)} · pulled every 30 minutes` : "Read-only access to balances and transactions. Nothing here can move money."}
-          actions={isOwner && data.configured ? <RevolutConnect connected={connected && !needsReconnect} label={needsReconnect ? "Reconnect" : "Connect Revolut"} /> : null}
+          meta={
+            connected
+              ? t("sections.bank.connectedMeta", { when: formatDateTime(data.connectedAt, "—", locale), runLine: runLine(data, t, locale) })
+              : t("sections.bank.notConnectedMeta")
+          }
+          actions={isOwner && data.configured ? <RevolutConnect connected={connected && !needsReconnect} label={needsReconnect ? t("sections.bank.reconnect") : t("sections.bank.connect")} /> : null}
         />
         {!data.configured ? (
           <div className="p-4 md:p-5">
-            <Notice tone="warn">
-              Revolut is not configured yet. Set REVOLUT_CLIENT_ID, REVOLUT_PRIVATE_KEY, REVOLUT_REDIRECT_URI and BUSINESS_OS_TOKEN_KEY (steps in docs/BUSINESS_OS_INTEGRATIONS.md), then connect here.
-            </Notice>
+            <Notice tone="warn">{t("sections.bank.notConfigured")}</Notice>
           </div>
         ) : !isOwner && !connected ? (
           <div className="p-4 md:p-5">
-            <p className="bos-caption">The owner connects the bank.</p>
+            <p className="bos-caption">{t("sections.bank.ownerConnects")}</p>
           </div>
         ) : null}
       </Card>
 
       {data.accounts.length > 0 ? (
-        <Section title="Balances" description={`As of ${formatDateTime(data.accounts[0].asOf)}. Balances are a level, not a flow: they are never added across days.`}>
+        <Section
+          title={t("sections.bank.balancesTitle")}
+          description={t("sections.bank.balancesDesc", { when: formatDateTime(data.accounts[0].asOf, "—", locale) })}
+        >
           <div className="bos-kpis">
             {data.accounts
               .filter((account) => account.state === "active" || Number(account.balance) !== 0)
               .map((account) => (
-                <KpiCard key={account.id} label={`${account.name ?? "Account"} · ${account.currency}`} icon={<CashIcon size={16} />} metric={actual(account.balance, account.currency)} />
+                <KpiCard
+                  key={account.id}
+                  label={t("sections.bank.accountLabel", { name: account.name ?? t("sections.bank.accountFallback"), currency: account.currency })}
+                  icon={<CashIcon size={16} />}
+                  metric={actual(account.balance, account.currency)}
+                  t={t}
+                />
               ))}
           </div>
         </Section>
@@ -95,23 +122,26 @@ export function Bank({ query, data, canWrite, isOwner, notice }: { query: Worksp
       {connected || data.transactions.length > 0 ? (
         <>
           {flows.length === 0 ? null : (
-            <Section title={`Cash flow · ${periodLabel(query)}`} description="Completed transactions only. Own-account transfers and exchanges are shown apart and never count as money in or out.">
+            <Section
+              title={t("sections.bank.cashFlowTitle", { period: periodLabel(query, locale) })}
+              description={t("sections.bank.cashFlowDesc")}
+            >
               <div className="flex flex-col gap-6">
                 {flows.map((flow) => (
-                  <CurrencyFlowCard key={flow.currency} flow={flow} daily={dailyFlow(data.transactions, flow.currency)} />
+                  <CurrencyFlowCard key={flow.currency} flow={flow} daily={dailyFlow(data.transactions, flow.currency)} t={t} locale={locale} />
                 ))}
               </div>
             </Section>
           )}
           <Section
-            title="Transactions"
-            description={`${periodLabel(query)} · ${groupDigits(String(data.transactions.length))} rows${data.truncated ? ` · showing the newest ${groupDigits(String(BANK_TRANSACTION_LIMIT))}; pick a shorter period to see the rest` : ""}`}
+            title={t("sections.bank.transactionsTitle")}
+            description={`${t("sections.bank.transactionsDesc", { period: periodLabel(query, locale), count: groupDigits(String(data.transactions.length)) })}${data.truncated ? ` · ${t("sections.bank.truncated", { limit: groupDigits(String(BANK_TRANSACTION_LIMIT)) })}` : ""}`}
           >
             <Card className="overflow-hidden p-3 md:p-4">
               <BankTransactionsTable rows={data.transactions} accounts={data.accounts} canWrite={canWrite} />
             </Card>
           </Section>
-          <Section title="Category rules" description="Applied to new transactions as they arrive, and to uncategorised ones when a rule is saved. A category you set by hand is never changed by a rule.">
+          <Section title={t("sections.bank.rulesTitle")} description={t("sections.bank.rulesDesc")}>
             <Card className="bos-bank-rules">
               <BankRules rules={data.rules} canWrite={canWrite} />
             </Card>
@@ -119,8 +149,8 @@ export function Bank({ query, data, canWrite, isOwner, notice }: { query: Worksp
         </>
       ) : (
         <Card>
-          <EmptyState icon={<CashIcon />} title="No bank data yet">
-            Connect Revolut Business to pull balances and the last 400 days of transactions.
+          <EmptyState icon={<CashIcon />} title={t("sections.bank.noDataTitle")}>
+            {t("sections.bank.noDataBody")}
           </EmptyState>
         </Card>
       )}
@@ -128,18 +158,28 @@ export function Bank({ query, data, canWrite, isOwner, notice }: { query: Worksp
   );
 }
 
-function CurrencyFlowCard({ flow, daily }: { flow: CurrencyFlow; daily: { day: string; moneyIn: number; moneyOut: number }[] }) {
+function CurrencyFlowCard({
+  flow,
+  daily,
+  t,
+  locale,
+}: {
+  flow: CurrencyFlow;
+  daily: { day: string; moneyIn: number; moneyOut: number }[];
+  t: BosTranslate;
+  locale: BosLocale;
+}) {
   return (
     <Card>
       <CardHead
         title={flow.currency}
-        meta={flow.uncategorised > 0 ? `${flow.uncategorised} uncategorised transaction${flow.uncategorised === 1 ? "" : "s"}` : "Every transaction is categorised"}
+        meta={flow.uncategorised > 0 ? t("sections.bank.uncategorisedCount", { n: flow.uncategorised }) : t("sections.bank.allCategorised")}
       />
       <div className="bos-kpis p-4 md:p-5" data-flat="">
-        <KpiCard label="Money in" metric={actual(flow.moneyIn, flow.currency)} />
-        <KpiCard label="Money out" metric={actual(flow.moneyOut, flow.currency)} />
-        <KpiCard label="Net" metric={actual(flow.net, flow.currency)} />
-        <KpiCard label="Bank fees" metric={actual(flow.fees, flow.currency)} />
+        <KpiCard label={t("sections.bank.moneyIn")} metric={actual(flow.moneyIn, flow.currency)} t={t} />
+        <KpiCard label={t("sections.bank.moneyOut")} metric={actual(flow.moneyOut, flow.currency)} t={t} />
+        <KpiCard label={t("sections.bank.net")} metric={actual(flow.net, flow.currency)} t={t} />
+        <KpiCard label={t("sections.bank.bankFees")} metric={actual(flow.fees, flow.currency)} t={t} />
       </div>
       {daily.length > 1 ? (
         <div className="px-4 pb-4 md:px-5">
@@ -147,28 +187,28 @@ function CurrencyFlowCard({ flow, daily }: { flow: CurrencyFlow; daily: { day: s
             kind="bar"
             currency={flow.currency}
             height={200}
-            data={daily.map((row) => ({ label: formatShortDate(`${row.day}T12:00:00Z`), in: row.moneyIn, out: row.moneyOut }))}
+            data={daily.map((row) => ({ label: formatShortDate(`${row.day}T12:00:00Z`, locale), in: row.moneyIn, out: row.moneyOut }))}
             series={[
-              { key: "in", label: "Money in", color: 0 },
-              { key: "out", label: "Money out", color: 1 },
+              { key: "in", label: t("sections.bank.moneyIn"), color: 0 },
+              { key: "out", label: t("sections.bank.moneyOut"), color: 1 },
             ]}
           />
         </div>
       ) : null}
       <div className="bos-grid-2 border-t border-[var(--color-border)]" data-even="">
-        <CategoryList title="Money in by category" rows={flow.inflows} currency={flow.currency} />
-        <CategoryList title="Money out by category" rows={flow.outflows} currency={flow.currency} />
+        <CategoryList title={t("sections.bank.inByCategory")} rows={flow.inflows} currency={flow.currency} t={t} />
+        <CategoryList title={t("sections.bank.outByCategory")} rows={flow.outflows} currency={flow.currency} t={t} />
       </div>
     </Card>
   );
 }
 
-function CategoryList({ title, rows, currency }: { title: string; rows: CurrencyFlow["inflows"]; currency: string }) {
+function CategoryList({ title, rows, currency, t }: { title: string; rows: CurrencyFlow["inflows"]; currency: string; t: BosTranslate }) {
   return (
     <div className="bos-flow-cat flex flex-col gap-2 p-4 md:p-5">
       <p className="bos-label">{title}</p>
       {rows.length === 0 ? (
-        <p className="bos-caption">None in this period.</p>
+        <p className="bos-caption">{t("sections.bank.noneInPeriod")}</p>
       ) : (
         <ul className="flex flex-col gap-1.5">
           {rows.map((row) => (
@@ -176,7 +216,7 @@ function CategoryList({ title, rows, currency }: { title: string; rows: Currency
               <span className={row.category ? "truncate" : "truncate text-[var(--color-text-dim)]"}>
                 {row.label} <span className="bos-caption">· {row.count}</span>
               </span>
-              <Amount amount={row.total} currency={currency} />
+              <Amount amount={row.total} currency={currency} t={t} />
             </li>
           ))}
         </ul>

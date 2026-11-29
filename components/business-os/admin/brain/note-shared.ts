@@ -1,7 +1,19 @@
 import { explainFinanceError } from "@/components/business-os/business-post";
+import type { BosTranslate } from "@/lib/business-os/t";
 
 export type SaveResult = { title: string; updatedAt: string; tags: string[]; links: string[]; relinked: number };
 
+const NOTE_ERROR_CODES = new Set(["note_title_taken", "title_invalid", "folder_invalid", "note_too_large", "note_missing"]);
+
+export function explainNoteError(payload: Record<string, unknown>, t: BosTranslate): string {
+  const code = payload.error;
+  if (typeof code === "string" && NOTE_ERROR_CODES.has(code)) {
+    return t(`brain.errors.${code}`);
+  }
+  return explainFinanceError(payload);
+}
+
+/** @deprecated Use explainNoteError with t */
 export const NOTE_ERRORS: Record<string, string> = {
   note_title_taken: "Another note already has this title.",
   title_invalid: "Titles cannot be empty or contain [ ] | # ^ \\ / or :",
@@ -10,6 +22,7 @@ export const NOTE_ERRORS: Record<string, string> = {
   note_missing: "This note was deleted.",
 };
 
+/** @deprecated Use explainNoteError */
 export function explain(payload: Record<string, unknown>): string {
   return (typeof payload.error === "string" && NOTE_ERRORS[payload.error]) || explainFinanceError(payload);
 }

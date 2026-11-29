@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { GenericTable } from "@/components/business-os/admin/tables";
+import { useBosT } from "@/components/business-os/i18n-provider";
 import { Sheet } from "@/components/business-os/ui/overlay";
 import { Button, ButtonLink, KeyValues } from "@/components/business-os/ui/primitives";
 
@@ -26,24 +27,27 @@ export function DatasetButton({
   rows: Record<string, string>[];
   total: number;
 }) {
+  const t = useBosT();
   const [open, setOpen] = useState(false);
   return (
     <>
       <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>
-        View
+        {t("sections.sources.dataset.view")}
       </Button>
       <Sheet open={open} onClose={() => setOpen(false)} title={title}>
         <div className="flex flex-col gap-6">
           {notes}
           {href ? (
             <ButtonLink href={href} size="sm" className="self-start">
-              Open page
+              {t("sections.sources.dataset.openPage")}
             </ButtonLink>
           ) : null}
           <KeyValues rows={meta} />
           <div className="flex flex-col gap-2">
             <p className="bos-label">
-              Rows {total > rows.length ? `(first ${rows.length} of ${total})` : `(${total})`}
+              {total > rows.length
+                ? t("sections.sources.dataset.rowsPartial", { shown: String(rows.length), total: String(total) })
+                : t("sections.sources.dataset.rowsCount", { total: String(total) })}
             </p>
             <div className="bos-card overflow-hidden">
               <GenericTable label={title} columns={columns} rows={rows} />

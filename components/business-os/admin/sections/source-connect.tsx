@@ -2,21 +2,25 @@
 
 import { useId, useState } from "react";
 import { businessPost } from "@/components/business-os/business-post";
+import { useBosT } from "@/components/business-os/i18n-provider";
+import type { BosTranslate } from "@/lib/business-os/t";
 import { Button, Field, Input } from "@/components/business-os/ui/primitives";
 
-const EXPLAIN: Record<string, string> = {
-  source_secret_missing: "The signing secret for this source is not set on the Business OS server yet.",
-  source_unavailable: "The product's export API did not answer. It may still be switched off there.",
-  project_mismatch: "That address answered as a different project or environment.",
-  dataset_invalid: "The product reported no datasets Business OS can import.",
-  step_up_required: "This needs your confirmation in Telegram. Try again and tap Approve.",
-  forbidden: "Only the owner can change a data source.",
-  invalid_body: "Check the address and the key id.",
+const ERROR_KEYS: Record<string, string> = {
+  source_secret_missing: "sections.sources.connectForm.errors.source_secret_missing",
+  source_unavailable: "sections.sources.connectForm.errors.source_unavailable",
+  project_mismatch: "sections.sources.connectForm.errors.project_mismatch",
+  dataset_invalid: "sections.sources.connectForm.errors.dataset_invalid",
+  step_up_required: "sections.sources.connectForm.errors.step_up_required",
+  forbidden: "sections.sources.connectForm.errors.forbidden",
+  invalid_body: "sections.sources.connectForm.errors.invalid_body",
 };
 
-function explain(payload: Record<string, unknown>): string {
+function explain(payload: Record<string, unknown>, t: BosTranslate): string {
   const code = typeof payload.error === "string" ? payload.error : "";
-  return EXPLAIN[code] ?? (code ? code.replaceAll("_", " ") : "The request failed.");
+  const key = ERROR_KEYS[code];
+  if (key) return t(key);
+  return code ? code.replaceAll("_", " ") : t("sections.sources.connectForm.errors.generic");
 }
 
 /** The first pull covers the last year; after that the sync follows the current month. */
@@ -44,6 +48,7 @@ export function SourceConnect({
   secretReference: string;
   connectionId: string | null;
 }) {
+  const t = useBosT();
   const id = useId();
   const [baseUrl, setBaseUrl] = useState(defaultBaseUrl);
   const [keyId, setKeyId] = useState("");
@@ -64,7 +69,7 @@ export function SourceConnect({
         secretReference,
       });
       if (!registered.ok || typeof registered.payload.id !== "string") {
-        setError(explain(registered.payload));
+        setError(explain(registered.payload, t));
         setBusy(false);
         return;
       }
@@ -72,9 +77,8 @@ export function SourceConnect({
     }
     const enabled = await businessPost("/api/business-os/sync/connections/enable", { connectionId: target, ...backfillWindow() });
     if (!enabled.ok) {
-      setError(explain(enabled.payload));
+      setError(explain(enabled.payload, t));
       setBusy(false);
-      // A registered but not yet enabled connection now exists; show it.
       if (!connectionId) window.location.reload();
       return;
     }
@@ -84,17 +88,17 @@ export function SourceConnect({
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
       {connectionId ? (
-        <p className="bos-body">Asks the product which datasets it offers now and switches them on. Nothing already imported is removed.</p>
+        <p className="bos-body">{t("sections.sources.connectForm.refreshExplain")}</p>
       ) : (
         <>
-          <Field label="Export API address" htmlFor={`${id}-url`} hint="The product's own site. Business OS calls /api/business-os/v1 on it.">
+          <Field label={t("sections.sources.connectForm.exportUrl")} htmlFor={`${id}-url`} hint={t("sections.sources.connectForm.exportUrlHint")}>
             <Input id={`${id}-url`} type="url" required value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} />
           </Field>
-          <Field label="Key id" htmlFor={`${id}-key`} hint="The keyId from the product's BOS_EXPORT_KEYS setting. Not the secret itself.">
+          <Field label={t("sections.sources.connectForm.keyId")} htmlFor={`${id}-key`} hint={t("sections.sources.connectForm.keyIdHint")}>
             <Input id={`${id}-key`} required autoComplete="off" spellCheck={false} className="bos-mono" value={keyId} onChange={(event) => setKeyId(event.target.value)} />
           </Field>
           <p className="bos-caption">
-            The secret is read on the server from <span className="bos-mono">{secretReference}</span>.
+            {t("sections.sources.connectForm.secretOnServer")} <span className="bos-mono">{secretReference}</span>.
           </p>
         </>
       )}
@@ -104,7 +108,7 @@ export function SourceConnect({
         </p>
       ) : null}
       <Button type="submit" variant="primary" className="w-fit" disabled={busy}>
-        {busy ? "Working…" : connectionId ? "Refresh datasets" : "Connect"}
+        {busy ? t("sections.sources.connectForm.working") : connectionId ? t("sections.sources.refreshDatasets") : t("sections.sources.connectBtn")}
       </Button>
     </form>
   );

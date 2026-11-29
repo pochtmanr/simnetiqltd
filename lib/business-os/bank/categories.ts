@@ -4,6 +4,8 @@
  * valid in the database and show as "Other" until added here.
  */
 
+import type { BosTranslate } from "@/lib/business-os/t";
+
 export type BankCategory = { slug: string; label: string; flow: "in" | "out" | "transfer" };
 
 export const BANK_CATEGORIES: BankCategory[] = [
@@ -31,4 +33,12 @@ export const CATEGORY_SLUG = /^[a-z][a-z0-9_]{1,40}$/;
 export function bankCategory(slug: string | null): BankCategory | null {
   if (!slug) return null;
   return BY_SLUG.get(slug) ?? { slug, label: slug.replaceAll("_", " "), flow: "out" };
+}
+
+export function bankCategoryLabel(slug: string | null, t: BosTranslate): string {
+  if (!slug) return t("sections.bank.uncategorised");
+  const path = `bank.categories.${slug}`;
+  const value = t(path);
+  if (value !== path) return value;
+  return bankCategory(slug)?.label ?? slug.replaceAll("_", " ");
 }

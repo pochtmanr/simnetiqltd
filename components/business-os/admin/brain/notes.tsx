@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { NoteGraph, type GraphInput } from "@/components/business-os/admin/brain/graph";
 import { NoteEditor } from "@/components/business-os/admin/brain/note-editor";
 import { NoteList, type NewNote } from "@/components/business-os/admin/brain/note-list";
-import { explain } from "@/components/business-os/admin/brain/note-shared";
+import { explainNoteError } from "@/components/business-os/admin/brain/note-shared";
+import { useBosT } from "@/components/business-os/i18n-provider";
 import { VaultMenu } from "@/components/business-os/admin/brain/vault";
 import { businessPost } from "@/components/business-os/business-post";
 import { NoteIcon } from "@/components/business-os/ui/icons";
@@ -31,6 +32,7 @@ function rememberNote(id: string | null) {
 export function Notes({ rows, links: initialLinks, error, canWrite }: { rows: NoteMeta[]; links: NoteLink[]; error: string | null; canWrite: boolean }) {
   const router = useRouter();
   const toast = useToast();
+  const t = useBosT();
   const mobile = useIsMobile();
   const [notes, setNotes] = useState(rows);
   const [links, setLinks] = useState(initialLinks);
@@ -82,7 +84,7 @@ export function Notes({ rows, links: initialLinks, error, canWrite }: { rows: No
     const response = await businessPost("/api/business-os/notes/save", { title: name, folder, body: note.body ?? "" });
     const result = response.payload.result as { id?: string; title?: string; updatedAt?: string; tags?: string[]; links?: string[] } | undefined;
     if (!response.ok || !result?.id) {
-      toast(explain(response.payload), "bad");
+      toast(explainNoteError(response.payload, t), "bad");
       return null;
     }
     const id = result.id;
@@ -112,16 +114,16 @@ export function Notes({ rows, links: initialLinks, error, canWrite }: { rows: No
   async function remove(id: string) {
     const response = await businessPost("/api/business-os/notes/delete", { id });
     if (!response.ok) {
-      toast(explain(response.payload), "bad");
+      toast(explainNoteError(response.payload, t), "bad");
       return;
     }
     setNotes((list) => list.filter((note) => note.id !== id));
     setLinks((list) => list.filter((link) => link.from !== id));
     select(null);
-    toast("Note deleted");
+    toast(t("sections.notes.deleted"));
   }
 
-  if (error) return <Notice tone="bad">Notes are unavailable right now.</Notice>;
+  if (error) return <Notice tone="bad">{t("sections.notes.unavailable")}</Notice>;
 
   const current = notes.find((note) => note.id === selected) ?? null;
   const showList = !mobile || (!selected && view === "note");
@@ -151,11 +153,11 @@ export function Notes({ rows, links: initialLinks, error, canWrite }: { rows: No
             <>
               {mobile ? (
                 <Button variant="ghost" size="sm" onClick={() => setView("note")}>
-                  ← Notes
+                  {t("sections.notes.backToNotes")}
                 </Button>
               ) : null}
               <NoteGraph input={graphInput} current={selected} onOpen={(id, ghost) => (ghost ? void openTitle(ghost) : select(id))} />
-              <p className="bos-caption">Drag to move, scroll or pinch to zoom, click a note to open it. Faint dots are links to notes that do not exist yet.</p>
+              <p className="bos-caption">{t("sections.notes.graphHint")}</p>
             </>
           ) : current ? (
             <NoteEditor
@@ -177,7 +179,7 @@ export function Notes({ rows, links: initialLinks, error, canWrite }: { rows: No
               onSaved={(result, folder) => {
                 applySaved(current.id, result, folder);
                 if (result.relinked > 0) {
-                  toast(`Updated links in ${result.relinked} ${result.relinked === 1 ? "note" : "notes"}`);
+                  toast(result.relinked === 1 ? t("sections.notes.relinkedOne") : t("sections.notes.relinkedMany", { n: result.relinked }));
                   router.refresh();
                 }
               }}
@@ -185,14 +187,14 @@ export function Notes({ rows, links: initialLinks, error, canWrite }: { rows: No
             />
           ) : selected ? (
             <Card>
-              <EmptyState icon={<NoteIcon />} title="This note is not available">
-                It may have been deleted.
+              <EmptyState icon={<NoteIcon />} title={t("sections.notes.missingTitle")}>
+                {t("sections.notes.missingBody")}
               </EmptyState>
             </Card>
           ) : (
             <Card>
-              <EmptyState icon={<NoteIcon />} title="Pick a note">
-                {canWrite ? "Choose a note on the left, or create one. Type [[ ]] around a title to link notes." : "Choose a note on the left."}
+              <EmptyState icon={<NoteIcon />} title={t("sections.notes.pickTitle")}>
+                {canWrite ? t("sections.notes.pickBodyWrite") : t("sections.notes.pickBodyRead")}
               </EmptyState>
             </Card>
           )}

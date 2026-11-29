@@ -10,28 +10,47 @@ import { DocumentIcon, InfoIcon, UploadIcon } from "@/components/business-os/ui/
 import { Markdown } from "@/components/business-os/ui/markdown";
 import { Sheet, useToast } from "@/components/business-os/ui/overlay";
 import { Button, ButtonLink, Card, CardHead, EmptyState, Input, Notice, StatusPill } from "@/components/business-os/ui/primitives";
-import { CHECKLIST_FOLDER, checklistProgress, checklistRows, type ChecklistGroup, type ChecklistRow, type ChecklistState } from "@/lib/business-os/company/checklist";
+import { useBosLocale, useBosT } from "@/components/business-os/i18n-provider";
+import {
+  CHECKLIST_FOLDER,
+  checklistGroupLabel,
+  checklistItemTitle,
+  checklistItemWhat,
+  checklistItemWhere,
+  checklistProgress,
+  checklistRows,
+  type ChecklistGroup,
+  type ChecklistRow,
+  type ChecklistState,
+} from "@/lib/business-os/company/checklist";
 import { upcomingDeadlines } from "@/lib/business-os/company/deadlines";
 import type { CompanyChecklist, PickableFile } from "@/lib/business-os/company/load";
 import { companyDatesFrom } from "@/lib/business-os/company/profile";
 import { ACCEPTED_EXTENSIONS } from "@/lib/business-os/files/kinds";
 import { formatDate } from "@/lib/business-os/workspace/format";
 
-const STATE: Record<ChecklistState, { tone: "ok" | "bad" | "muted"; label: string }> = {
-  on_file: { tone: "ok", label: "On file" },
-  missing: { tone: "bad", label: "Missing" },
-  not_due: { tone: "muted", label: "Not due yet" },
-  optional: { tone: "muted", label: "Recommended" },
+const STATE_TONE: Record<ChecklistState, "ok" | "bad" | "muted"> = {
+  on_file: "ok",
+  missing: "bad",
+  not_due: "muted",
+  optional: "muted",
 };
 
 function StatePill({ row }: { row: ChecklistRow }) {
-  return <StatusPill tone={STATE[row.state].tone} label={row.state === "not_due" && row.notBefore ? `Not due until ${formatDate(row.notBefore)}` : STATE[row.state].label} />;
+  const t = useBosT();
+  const locale = useBosLocale();
+  const label =
+    row.state === "not_due" && row.notBefore
+      ? t("sections.checklist.states.notUntil", { date: formatDate(row.notBefore, undefined, locale) })
+      : t(`sections.checklist.states.${row.state}`);
+  return <StatusPill tone={STATE_TONE[row.state]} label={label} />;
 }
 
 /** The documents the company should hold, what is on file, and what it must file next. */
 export function CompanyChecklistScreen({ checklist, today, canWrite, filesHref }: { checklist: CompanyChecklist | undefined; today: string; canWrite: boolean; filesHref: string }) {
   const router = useRouter();
   const toast = useToast();
+  const t = useBosT();
   const input = useRef<HTMLInputElement>(null);
   const target = useRef<ChecklistRow | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -48,7 +67,7 @@ export function CompanyChecklistScreen({ checklist, today, canWrite, filesHref }
     return [...map.entries()];
   }, [rows]);
 
-  if (!ready) return <Notice tone="bad">The checklist could not be loaded. Reload the page.</Notice>;
+  if (!ready) return <Notice tone="bad">{t("sections.checklist.loadError")}</Notice>;
   const progress = checklistProgress(rows);
   const dates = companyDatesFrom(ready.profile);
   const deadlines = upcomingDeadlines(dates, today, 8);
@@ -63,13 +82,13 @@ export function CompanyChecklistScreen({ checklist, today, canWrite, filesHref }
     if (!file || !row) return;
     setBusy(row.tag);
     setProblem(null);
-    const error = await uploadDocument(file, { folder: CHECKLIST_FOLDER, tags: [row.tag] });
+    const error = await uploadDocument(file, { folder: CHECKLIST_FOLDER, tags: [row.tag] }, t);
     setBusy(null);
     if (error) {
       setProblem(`${row.title}: ${error}`);
       return;
     }
-    toast(`${row.title} is on file`);
+    toast(t("sections.checklist.toastOnFile", { title: checklistItemTitle(row.tag, t) }));
     router.refresh();
   }
 
@@ -77,7 +96,7 @@ export function CompanyChecklistScreen({ checklist, today, canWrite, filesHref }
     const row = picking;
     if (!row) return;
     if (file.tags.length >= 12) {
-      setProblem(`“${file.title}” already has 12 tags. Remove one in Files first.`);
+      setProblem(t("sections.checklist.tagLimit", { file: file.title }));
       setPicking(null);
       return;
     }
@@ -87,10 +106,10 @@ export function CompanyChecklistScreen({ checklist, today, canWrite, filesHref }
     const saved = await businessPost("/api/business-os/documents/update", { documentId: file.id, tags: [...file.tags, row.tag] });
     setBusy(null);
     if (!saved.ok) {
-      setProblem(`${row.title}: ${explainUpload(saved.payload)}`);
+      setProblem(`${row.title}: ${explainUpload(saved.payload, t)}`);
       return;
     }
-    toast(`${row.title} is on file`);
+    toast(t("sections.checklist.toastOnFile", { title: checklistItemTitle(row.tag, t) }));
     router.refresh();
   }
 
@@ -100,13 +119,17 @@ export function CompanyChecklistScreen({ checklist, today, canWrite, filesHref }
     setSyncing(false);
     const result = resultRecord(synced.payload);
     if (!synced.ok || !result) {
-      toast("The guides could not be copied to Notes.", "bad");
+      toast(t("sections.checklist.guidesToastFail"), "bad");
       return;
     }
     const skipped = Array.isArray(result.skipped) ? result.skipped : [];
     toast(
-      `Guides in Notes: ${result.created} added, ${result.updated} updated, ${result.unchanged} unchanged` +
-        (skipped.length > 0 ? `. Left alone because you edited them: ${skipped.join(", ")}` : ""),
+      t("sections.checklist.guidesToast", {
+        created: Number(result.created ?? 0),
+        updated: Number(result.updated ?? 0),
+        unchanged: Number(result.unchanged ?? 0),
+        skipped: skipped.length > 0 ? t("sections.checklist.guidesSkipped", { list: skipped.join(", ") }) : "",
+      }),
     );
     router.refresh();
   }
@@ -118,26 +141,22 @@ export function CompanyChecklistScreen({ checklist, today, canWrite, filesHref }
       <Card pad>
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="bos-h3">
-              {progress.onFile} of {progress.required} required documents on file
-            </h3>
+            <h3 className="bos-h3">{t("sections.checklist.progress", { onFile: progress.onFile, required: progress.required })}</h3>
             <div className="flex flex-wrap items-center gap-3">
               {canWrite ? (
                 <Button size="sm" variant="ghost" onClick={syncGuides} disabled={syncing}>
-                  {syncing ? "Syncing…" : "Sync guides to Notes"}
+                  {syncing ? t("sections.checklist.syncing") : t("sections.checklist.syncGuides")}
                 </Button>
               ) : null}
               <a className="bos-caption bos-link" href={filesHref}>
-                Open the Company folder
+                {t("sections.checklist.openFolder")}
               </a>
             </div>
           </div>
           <span className="bos-vault-bar" aria-hidden>
             <span style={{ width: progress.required > 0 ? `${(progress.onFile / progress.required) * 100}%` : "0%" }} />
           </span>
-          <p className="bos-caption">
-            For a UK private limited company that is VAT registered, with one director who owns all the shares and no employees. A working list, not legal advice. A document counts once a file in Files carries its tag.
-          </p>
+          <p className="bos-caption">{t("sections.checklist.intro")}</p>
         </div>
       </Card>
 
@@ -145,7 +164,7 @@ export function CompanyChecklistScreen({ checklist, today, canWrite, filesHref }
 
       <div className="bos-checklist-top">
         <Card>
-          <CardHead title="What to file next" meta="Computed from the incorporation date and the year end in the company profile. Passed dates stay listed for 60 days, because filings are not tracked here yet." />
+          <CardHead title={t("sections.checklist.fileNextTitle")} meta={t("sections.checklist.fileNextMeta")} />
           <ul className="bos-rows">
             {deadlines.map((item) => (
               <DeadlineRow key={item.id} item={item} today={today} />
@@ -153,7 +172,7 @@ export function CompanyChecklistScreen({ checklist, today, canWrite, filesHref }
           </ul>
           {dates.vatStagger ? null : (
             <div className="p-4 pt-0">
-              <Notice>VAT return dates are not shown yet: choose the VAT quarters in the company profile below.</Notice>
+              <Notice>{t("sections.checklist.vatMissing")}</Notice>
             </div>
           )}
         </Card>
@@ -164,25 +183,30 @@ export function CompanyChecklistScreen({ checklist, today, canWrite, filesHref }
       <div className="bos-checklist-groups">
         {groups.map(([group, items]) => (
           <Card key={group}>
-            <CardHead title={group} meta={`${items.filter((row) => row.state === "on_file").length} of ${items.length} on file`} />
+            <CardHead
+              title={checklistGroupLabel(group, t)}
+              meta={t("sections.checklist.groupMeta", { onFile: items.filter((row) => row.state === "on_file").length, total: items.length })}
+            />
             <ul className="bos-rows">
               {items.map((row) => (
                 <li key={row.tag} className="bos-check" data-state={row.state}>
                   <div className="bos-check__main">
                     <div className="flex flex-wrap items-center gap-2">
                       <button type="button" className="bos-row__title bos-check__title" aria-haspopup="dialog" onClick={() => setAbout(row)}>
-                        {row.title}
+                        {checklistItemTitle(row.tag, t)}
                       </button>
-                      <Button size="sm" variant="ghost" iconOnly aria-label={`About ${row.title}`} aria-haspopup="dialog" onClick={() => setAbout(row)}>
+                      <Button size="sm" variant="ghost" iconOnly aria-label={t("sections.checklist.about", { title: checklistItemTitle(row.tag, t) })} aria-haspopup="dialog" onClick={() => setAbout(row)}>
                         <InfoIcon size={16} />
                       </Button>
                       <StatePill row={row} />
                     </div>
-                    <p className="bos-body">{row.what}</p>
-                    <p className="bos-caption">Where to get it: {row.where}</p>
+                    <p className="bos-body">{checklistItemWhat(row.tag, t)}</p>
+                    <p className="bos-caption">
+                      {t("sections.checklist.wherePrefix")} {checklistItemWhere(row.tag, t)}
+                    </p>
                     {row.files.length > 0 ? (
                       <p className="bos-caption">
-                        On file: {row.files.map((file) => file.title).join(", ")}
+                        {t("sections.checklist.onFile")} {row.files.map((file) => file.title).join(", ")}
                       </p>
                     ) : null}
                   </div>
@@ -190,10 +214,10 @@ export function CompanyChecklistScreen({ checklist, today, canWrite, filesHref }
                     <div className="bos-check__actions">
                       <Button size="sm" variant={row.state === "missing" ? "primary" : "secondary"} onClick={() => choose(row)} disabled={busy !== null}>
                         <UploadIcon size={16} />
-                        {busy === row.tag ? "Uploading…" : row.files.length > 0 ? "Add another" : "Upload"}
+                        {busy === row.tag ? t("sections.checklist.uploading") : row.files.length > 0 ? t("sections.checklist.addAnother") : t("sections.checklist.upload")}
                       </Button>
                       <Button size="sm" variant="ghost" onClick={() => setPicking(row)} disabled={busy !== null}>
-                        Use a file from Files
+                        {t("sections.checklist.useFile")}
                       </Button>
                     </div>
                   ) : null}
@@ -206,7 +230,7 @@ export function CompanyChecklistScreen({ checklist, today, canWrite, filesHref }
 
       <FilePicker row={picking} files={ready.recent} onClose={() => setPicking(null)} onPick={useExisting} />
 
-      <Sheet open={about !== null} onClose={() => setAbout(null)} title={about?.title ?? ""} kind="dialog" size="wide">
+      <Sheet open={about !== null} onClose={() => setAbout(null)} title={about ? checklistItemTitle(about.tag, t) : ""} kind="dialog" size="wide">
         {about ? <Guide key={about.tag} row={about} /> : null}
       </Sheet>
     </div>
@@ -215,6 +239,7 @@ export function CompanyChecklistScreen({ checklist, today, canWrite, filesHref }
 
 /** What the document is and whether it is on file. The guide is fetched on open; its sections flow into two columns on a wide screen. */
 function Guide({ row }: { row: ChecklistRow }) {
+  const t = useBosT();
   const [guide, setGuide] = useState<{ markdown: string; noteTitle: string } | "missing" | "failed" | null>(null);
 
   useEffect(() => {
@@ -235,9 +260,11 @@ function Guide({ row }: { row: ChecklistRow }) {
     <div className="bos-guide">
       <div className="bos-guide__state">
         <StatePill row={row} />
-        <span className="bos-caption min-w-0 flex-1">{row.files.length > 0 ? `On file: ${row.files.map((file) => file.title).join(", ")}` : "Nothing on file yet."}</span>
+        <span className="bos-caption min-w-0 flex-1">
+          {row.files.length > 0 ? `${t("sections.checklist.onFile")} ${row.files.map((file) => file.title).join(", ")}` : t("sections.checklist.nothingOnFile")}
+        </span>
         <ButtonLink size="sm" variant="secondary" href={`/admin?section=notes${written ? `&noteTitle=${encodeURIComponent(written.noteTitle)}` : ""}`}>
-          Open in Notes
+          {t("sections.checklist.openNotes")}
         </ButtonLink>
       </div>
       {written ? (
@@ -249,29 +276,30 @@ function Guide({ row }: { row: ChecklistRow }) {
           ))}
         </div>
       ) : guide === "missing" ? (
-        <EmptyState icon={<DocumentIcon />} title="No guide written yet">
-          {row.what} Where to get it: {row.where}
+        <EmptyState icon={<DocumentIcon />} title={t("sections.checklist.guideMissingTitle")}>
+          {checklistItemWhat(row.tag, t)} {t("sections.checklist.wherePrefix")} {checklistItemWhere(row.tag, t)}
         </EmptyState>
       ) : guide === "failed" ? (
-        <Notice tone="bad">The guide could not be loaded. Close this and try again.</Notice>
+        <Notice tone="bad">{t("sections.checklist.guideLoadFail")}</Notice>
       ) : (
-        <p className="bos-caption">Loading the guide…</p>
+        <p className="bos-caption">{t("sections.checklist.guideLoading")}</p>
       )}
     </div>
   );
 }
 
 function FilePicker({ row, files, onClose, onPick }: { row: ChecklistRow | null; files: PickableFile[]; onClose: () => void; onPick: (file: PickableFile) => void }) {
+  const t = useBosT();
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
   const shown = files.filter((file) => !row || !file.tags.includes(row.tag)).filter((file) => !q || `${file.title} ${file.folder}`.toLowerCase().includes(q));
   return (
-    <Sheet open={row !== null} onClose={onClose} title={row ? `Which file is the ${row.title.toLowerCase()}?` : ""}>
+    <Sheet open={row !== null} onClose={onClose} title={row ? t("sections.checklist.pickerTitle", { title: checklistItemTitle(row.tag, t).toLowerCase() }) : ""}>
       <div className="flex flex-col gap-3">
-        <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Filter by name or folder" aria-label="Filter files" />
+        <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("sections.checklist.filterPlaceholder")} aria-label={t("sections.checklist.filterLabel")} />
         {shown.length === 0 ? (
-          <EmptyState icon={<DocumentIcon />} title={files.length === 0 ? "No files yet" : "No file matches"}>
-            Upload the document from the checklist instead.
+          <EmptyState icon={<DocumentIcon />} title={files.length === 0 ? t("sections.checklist.noFilesTitle") : t("sections.checklist.noMatchTitle")}>
+            {t("sections.checklist.pickerEmpty")}
           </EmptyState>
         ) : (
           <ul className="bos-rows">
@@ -280,7 +308,7 @@ function FilePicker({ row, files, onClose, onPick }: { row: ChecklistRow | null;
                 <button type="button" className="bos-row" onClick={() => onPick(file)}>
                   <span className="bos-row__main">
                     <span className="bos-row__title">{file.title}</span>
-                    <span className="bos-caption">{file.folder || "All files"}</span>
+                    <span className="bos-caption">{file.folder || t("sections.checklist.allFiles")}</span>
                   </span>
                 </button>
               </li>

@@ -1,7 +1,45 @@
 import { londonDate, londonWallToUtc } from "@/lib/business-os/finance/london";
+import { BOS_INTL_LOCALE, DEFAULT_BOS_LOCALE, type BosLocale } from "@/lib/business-os/i18n";
+import type { BosTranslate } from "@/lib/business-os/t";
 import type { WorkspaceQuery } from "@/lib/business-os/workspace/filters";
 
 const SYMBOLS: Record<string, string> = { GBP: "£", USD: "$", EUR: "€", ILS: "₪", JPY: "¥", AUD: "A$", CAD: "C$" };
+
+const EM_DASH = "—";
+
+function intlLocale(locale: BosLocale = DEFAULT_BOS_LOCALE): string {
+  return BOS_INTL_LOCALE[locale];
+}
+
+function dateFormatters(locale: BosLocale) {
+  const intl = intlLocale(locale);
+  const opts = { timeZone: "Europe/London" as const };
+  return {
+    DATE: new Intl.DateTimeFormat(intl, { day: "numeric", month: "short", year: "numeric", ...opts }),
+    DATE_SHORT: new Intl.DateTimeFormat(intl, { day: "numeric", month: "short", ...opts }),
+    DATE_TIME: new Intl.DateTimeFormat(intl, {
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+      ...opts,
+    }),
+    MONTH: new Intl.DateTimeFormat(intl, { month: "long", year: "numeric", ...opts }),
+    MONTH_SHORT: new Intl.DateTimeFormat(intl, { month: "short", ...opts }),
+  };
+}
+
+const FORMATTER_CACHE = new Map<BosLocale, ReturnType<typeof dateFormatters>>();
+
+function formatters(locale: BosLocale) {
+  let cached = FORMATTER_CACHE.get(locale);
+  if (!cached) {
+    cached = dateFormatters(locale);
+    FORMATTER_CACHE.set(locale, cached);
+  }
+  return cached;
+}
 
 /** Thousands-separated decimal string without going through floats, so ledger strings stay exact. */
 export function groupDigits(amount: string): string {
@@ -12,9 +50,9 @@ export function groupDigits(amount: string): string {
   return `${negative ? "−" : ""}${grouped}${fraction !== undefined ? `.${fraction}` : ""}`;
 }
 
-/** "£1,240.00", "−$3.00", "1,000.00 XYZ"; null amount reads "Unavailable", never zero. */
-export function formatMoney(amount: string | null, currency: string | null): string {
-  if (amount === null) return "Unavailable";
+/** "£1,240.00", "−$3.00", "1,000.00 XYZ"; null amount reads unavailable, never zero. */
+export function formatMoney(amount: string | null, currency: string | null, t?: BosTranslate): string {
+  if (amount === null) return t ? t("format.unavailable") : "Unavailable";
   const grouped = groupDigits(amount);
   if (!currency) return grouped;
   const symbol = SYMBOLS[currency];
@@ -47,55 +85,43 @@ export function humanize(value: string | null | undefined): string {
   return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }
 
-const DATE = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/London" });
-const DATE_SHORT = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "Europe/London" });
-const DATE_TIME = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-  timeZone: "Europe/London",
-});
-const MONTH = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "Europe/London" });
-const MONTH_SHORT = new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "Europe/London" });
-
 function valid(iso: string | null | undefined): Date | null {
   if (!iso) return null;
   const date = new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso);
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-export function formatDate(iso: string | null | undefined, fallback = "—"): string {
+export function formatDate(iso: string | null | undefined, fallback = EM_DASH, locale: BosLocale = DEFAULT_BOS_LOCALE): string {
   const date = valid(iso);
-  return date ? DATE.format(date) : fallback;
+  return date ? formatters(locale).DATE.format(date) : fallback;
 }
 
-export function formatShortDate(iso: string | null | undefined): string {
+export function formatShortDate(iso: string | null | undefined, locale: BosLocale = DEFAULT_BOS_LOCALE): string {
   const date = valid(iso);
-  return date ? DATE_SHORT.format(date) : "—";
+  return date ? formatters(locale).DATE_SHORT.format(date) : EM_DASH;
 }
 
-export function formatDateTime(iso: string | null | undefined, fallback = "—"): string {
+export function formatDateTime(iso: string | null | undefined, fallback = EM_DASH, locale: BosLocale = DEFAULT_BOS_LOCALE): string {
   const date = valid(iso);
-  return date ? DATE_TIME.format(date) : fallback;
+  return date ? formatters(locale).DATE_TIME.format(date) : fallback;
 }
 
-export function formatMonth(iso: string | null | undefined): string {
+export function formatMonth(iso: string | null | undefined, locale: BosLocale = DEFAULT_BOS_LOCALE): string {
   const date = valid(iso);
-  return date ? MONTH_SHORT.format(date) : "";
+  return date ? formatters(locale).MONTH_SHORT.format(date) : "";
 }
 
-export function relativeTime(iso: string | null | undefined, now = new Date()): string {
+export function relativeTime(iso: string | null | undefined, now = new Date(), t?: BosTranslate): string {
   const date = valid(iso);
-  if (!date) return "never";
+  if (!date) return t ? t("format.never") : "never";
   const seconds = Math.round((now.getTime() - date.getTime()) / 1000);
-  if (seconds < 60) return "just now";
+  if (seconds < 60) return t ? t("format.justNow") : "just now";
   const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 60) return t ? t("format.minAgo", { n: minutes }) : `${minutes} min ago`;
   const hours = Math.round(minutes / 60);
-  if (hours < 48) return `${hours} h ago`;
-  return `${Math.round(hours / 24)} days ago`;
+  if (hours < 48) return t ? t("format.hoursAgo", { n: hours }) : `${hours} h ago`;
+  const days = Math.round(hours / 24);
+  return t ? t("format.daysAgo", { n: days }) : `${days} days ago`;
 }
 
 function anchorParts(anchor: string): { year: number; month: number } {
@@ -107,13 +133,13 @@ function lastDay(to: string): string {
   return londonDate(new Date(new Date(to).getTime() - 1));
 }
 
-export function periodLabel(query: Pick<WorkspaceQuery, "grain" | "anchor" | "from" | "to">): string {
+export function periodLabel(query: Pick<WorkspaceQuery, "grain" | "anchor" | "from" | "to">, locale: BosLocale = DEFAULT_BOS_LOCALE): string {
   if (query.grain === "year") return query.anchor.slice(0, 4);
   if (query.grain === "month") {
     const { year, month } = anchorParts(query.anchor);
-    return MONTH.format(new Date(Date.UTC(year, month - 1, 15, 12)));
+    return formatters(locale).MONTH.format(new Date(Date.UTC(year, month - 1, 15, 12)));
   }
-  return `${formatDate(londonDate(new Date(query.from)))} – ${formatDate(lastDay(query.to))}`;
+  return `${formatDate(londonDate(new Date(query.from)), EM_DASH, locale)} – ${formatDate(lastDay(query.to), EM_DASH, locale)}`;
 }
 
 export function windowDates(query: Pick<WorkspaceQuery, "from" | "to">): { from: string; to: string } {
@@ -130,7 +156,6 @@ export function shiftPeriod(query: WorkspaceQuery, direction: -1 | 1): Partial<W
     const nextMonth = (index % 12) + 1;
     return { anchor: `${nextYear}-${String(nextMonth).padStart(2, "0")}-01` };
   }
-  // Custom ranges move by their own length in whole London days, so clock changes never shift the edges.
   const days = windowDates(query);
   const dayIndex = (day: string) => Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10))) / 86_400_000;
   const toDayString = (index: number) => new Date(index * 86_400_000).toISOString().slice(0, 10);
@@ -153,7 +178,9 @@ export function customWindow(fromDay: string, toDay: string): { from: string; to
 
 export type PeriodPreset = { id: string; label: string; patch: Partial<WorkspaceQuery> };
 
-export function periodPresets(now = new Date()): PeriodPreset[] {
+const PERIOD_PRESET_IDS = ["this_month", "last_month", "qtd", "ytd", "last_30", "last_12", "this_year"] as const;
+
+export function periodPresets(now = new Date(), t?: BosTranslate): PeriodPreset[] {
   const today = londonDate(now);
   const { year, month } = anchorParts(today);
   const prev = month === 1 ? { year: year - 1, month: 12 } : { year, month: month - 1 };
@@ -162,25 +189,38 @@ export function periodPresets(now = new Date()): PeriodPreset[] {
   const twelveStart = month === 12 ? `${year}-01-01` : `${year - 1}-${String(month + 1).padStart(2, "0")}-01`;
   const pad = (value: number) => String(value).padStart(2, "0");
   const custom = (from: string, to: string): Partial<WorkspaceQuery> => ({ grain: "custom", ...customWindow(from, to) });
+  const label = (id: (typeof PERIOD_PRESET_IDS)[number], fallback: string) => {
+    if (!t) return fallback;
+    const path = `format.period.${id}`;
+    const value = t(path);
+    return value !== path ? value : fallback;
+  };
   return [
-    { id: "this_month", label: "This month", patch: { grain: "month", anchor: `${year}-${pad(month)}-01` } },
-    { id: "last_month", label: "Last month", patch: { grain: "month", anchor: `${prev.year}-${pad(prev.month)}-01` } },
-    { id: "qtd", label: "Quarter to date", patch: custom(`${year}-${pad(quarterStart)}-01`, today) },
-    { id: "ytd", label: "Year to date", patch: custom(`${year}-01-01`, today) },
-    { id: "last_30", label: "Last 30 days", patch: custom(thirtyAgo, today) },
-    { id: "last_12", label: "Last 12 months", patch: custom(twelveStart, today) },
-    { id: "this_year", label: "This year", patch: { grain: "year", anchor: `${year}-01-01` } },
+    { id: "this_month", label: label("this_month", "This month"), patch: { grain: "month", anchor: `${year}-${pad(month)}-01` } },
+    { id: "last_month", label: label("last_month", "Last month"), patch: { grain: "month", anchor: `${prev.year}-${pad(prev.month)}-01` } },
+    { id: "qtd", label: label("qtd", "Quarter to date"), patch: custom(`${year}-${pad(quarterStart)}-01`, today) },
+    { id: "ytd", label: label("ytd", "Year to date"), patch: custom(`${year}-01-01`, today) },
+    { id: "last_30", label: label("last_30", "Last 30 days"), patch: custom(thirtyAgo, today) },
+    { id: "last_12", label: label("last_12", "Last 12 months"), patch: custom(twelveStart, today) },
+    { id: "this_year", label: label("this_year", "This year"), patch: { grain: "year", anchor: `${year}-01-01` } },
   ];
 }
 
-export const BASIS_LABELS: Record<string, { label: string; hint: string }> = {
-  purchase: { label: "Purchased", hint: "Count a sale when the customer pays." },
-  earned_management: { label: "Earned", hint: "Spread a sale over the service period it pays for." },
-  settled_cash: { label: "Paid out", hint: "Count money when the store or processor settles it." },
-  sms_legacy: { label: "SMS legacy", hint: "Frozen SMS Code formula, kept for comparison." },
-};
+const METRIC_IDS = [
+  "gross_customer_sales",
+  "refunded_principal",
+  "sales_tax",
+  "store_and_processor_fees",
+  "net_sales",
+  "net_proceeds",
+  "direct_costs",
+  "contribution_profit",
+  "operating_expenses",
+  "operating_profit",
+  "net_profit",
+] as const;
 
-export const METRIC_LABELS: Record<string, string> = {
+const METRIC_FALLBACK_EN: Record<string, string> = {
   gross_customer_sales: "Sales",
   refunded_principal: "Refunds",
   sales_tax: "Sales tax",
@@ -193,3 +233,39 @@ export const METRIC_LABELS: Record<string, string> = {
   operating_profit: "Operating profit",
   net_profit: "Net profit",
 };
+
+/** English fallback for components not yet wired to i18n. */
+export const METRIC_LABELS: Record<string, string> = { ...METRIC_FALLBACK_EN };
+
+export function metricLabel(metric: string, t: BosTranslate): string {
+  const path = `format.metrics.${metric}`;
+  const value = t(path);
+  if (value !== path) return value;
+  return METRIC_FALLBACK_EN[metric] ?? humanize(metric);
+}
+
+const BASIS_IDS = ["purchase", "earned_management", "settled_cash", "sms_legacy"] as const;
+
+const BASIS_FALLBACK_EN: Record<string, { label: string; hint: string }> = {
+  purchase: { label: "Purchased", hint: "Count a sale when the customer pays." },
+  earned_management: { label: "Earned", hint: "Spread a sale over the service period it pays for." },
+  settled_cash: { label: "Paid out", hint: "Count money when the store or processor settles it." },
+  sms_legacy: { label: "SMS legacy", hint: "Frozen SMS Code formula, kept for comparison." },
+};
+
+/** English fallback for components not yet wired to i18n. */
+export const BASIS_LABELS: Record<string, { label: string; hint: string }> = { ...BASIS_FALLBACK_EN };
+
+export function basisLabel(basis: string, t: BosTranslate): string {
+  const path = `format.basis.${basis}.label`;
+  const value = t(path);
+  if (value !== path) return value;
+  return BASIS_FALLBACK_EN[basis]?.label ?? basis;
+}
+
+export function basisHint(basis: string, t: BosTranslate): string {
+  const path = `format.basis.${basis}.hint`;
+  const value = t(path);
+  if (value !== path) return value;
+  return BASIS_FALLBACK_EN[basis]?.hint ?? "";
+}

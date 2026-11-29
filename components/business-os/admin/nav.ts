@@ -1,6 +1,7 @@
 /** Admin information architecture. Section ids are the URL `section` values and stay stable. */
 
 import { PROJECT_STACKS } from "@/lib/business-os/projects/stack";
+import type { BosTranslate } from "@/lib/business-os/t";
 import { workspaceHref, type WorkspaceQuery } from "@/lib/business-os/workspace/filters";
 
 export type NavItem = {
@@ -112,4 +113,23 @@ export function isCurrent(query: WorkspaceQuery, item: NavItem): boolean {
 export function navHref(base: "/admin", query: WorkspaceQuery, item: NavItem): string {
   if (item.project) return workspaceHref(base, query, { section: item.section, project: item.project, metric: null });
   return workspaceHref(base, query, { section: item.section, metric: null, ...(query.section === "project" ? { project: null } : {}) });
+}
+
+export function navGroupLabel(group: NavGroup, t: BosTranslate): string | null {
+  if (!group.label) return null;
+  return t(`nav.groups.${group.id}`);
+}
+
+export function navItemLabel(item: NavItem, t: BosTranslate): string {
+  if (item.project) return item.label;
+  return t(`nav.items.${item.section}.label`);
+}
+
+export function navItemDescription(item: NavItem, t: BosTranslate): string {
+  if (item.project) return item.description;
+  return t(`nav.items.${item.section}.description`);
+}
+
+export function navItemCopy(item: NavItem, t: BosTranslate): { label: string; description: string } {
+  return { label: navItemLabel(item, t), description: navItemDescription(item, t) };
 }
