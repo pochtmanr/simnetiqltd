@@ -27,6 +27,24 @@ Observe inbox backlog/oldest event, worker failures, sync lag, missing currency 
 
 Rollback app deployment without rewriting source data. Stop a faulty connector/job, preserve inbox evidence and replay after fix. Correct posted money with reversals, not deleting ledger rows. Database destructive rollback is not an automatic deployment step. Exercise restoration of database plus private files into an isolated environment and verify access policies and report snapshots; a configured backup is not a tested restore.
 
+## Servers tab
+
+`/admin?section=servers` lists every Azure VM in the subscription plus the VPN nodes outside Azure. The `servers` tick (`app/api/business-os/servers/tick`, every 5 minutes from `simnetiq-cron@servers` via `simnetiq-cron-servers.timer` in doppler-infra) reads Azure, stores the readings and raises incidents to the same Telegram recipients as reminders. Rules and thresholds live in `lib/business-os/servers/rules.ts`.
+
+- **Azure access:** the core-apps VM's system-assigned managed identity, with the read-only roles Reader, Monitoring Reader and Cost Management Reader on the subscription. No secret is stored. For local runs set `AZURE_ACCESS_TOKEN` (from `az account get-access-token --resource https://management.azure.com/`) and `AZURE_SUBSCRIPTION_ID`.
+- **Nodes outside Azure:** `BUSINESS_OS_EXTRA_SERVERS` is a JSON list of `{key, name, location, flag, provider, host, port, tags}`. These nodes are probed with a TCP connect only. The host stays in the env; the database never stores an IP or hostname.
+- **What raises an incident:**
+  - The VM is stopped (unless it is marked "normally off").
+  - The VPN port (8443) does not answer 2 checks in a row.
+  - Azure's `IfUnderDDoSAttack` flag is set.
+  - New connections or incoming traffic run at over 5× the 7-day p95 for 2 ticks.
+  - CPU averages over 90% for 15 minutes, or free memory stays under 10%.
+  - A B-series VM has fewer than 20 CPU credits left.
+  - The month's cost forecast is over last month +25%, or a resource group's last full day cost more than 2× its 7-day average (and more than $5).
+  - Azure cannot be read 3 ticks in a row.
+- **Telegram:** each incident is announced when it opens and again when it resolves. Telegram messages carry percentages, never money amounts. A digest is sent daily after 09:00 London time.
+- **Retention:** samples are kept 7 days, resolved incidents 90 days and daily costs 400 days.
+
 ## Verification recorded in planning
 
 `node --test scripts/tests/subscription-routes.test.mjs`: **6 passed** on 2026-09-28. Documentation-only change; no new application feature, source integration, production balance, Telegram session, RLS policy or deployment was tested. Future execution must report actual commands/results and unresolved gates, not inherit this baseline as release certification.

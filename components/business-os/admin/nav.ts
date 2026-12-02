@@ -77,6 +77,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { section: "integrations", label: "Sources", description: "Connections, datasets, sync runs and quarantine.", periodic: false },
       { section: "projects", label: "Projects", description: "Products and their reporting status.", periodic: false },
+      { section: "servers", label: "Servers", description: "Every server, whether it is up, attacks and cloud spend.", periodic: false },
       { section: "agent", label: "Agent activity", description: "Everything the agent did over MCP, newest first.", periodic: false },
     ],
   },

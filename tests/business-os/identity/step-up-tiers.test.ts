@@ -35,6 +35,7 @@ const EVERYDAY = [
   "notes/save",
   "operations/events",
   "registry",
+  "servers/tags",
   "tasks",
   "tasks/delete",
 ];

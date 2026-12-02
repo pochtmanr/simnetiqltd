@@ -14,6 +14,7 @@ import {
   RegistryIcon,
   RepeatIcon,
   SalesIcon,
+  ServerIcon,
   SettingsIcon,
   SourcesIcon,
   SparkIcon,
@@ -70,6 +71,8 @@ export function sectionIcon(section: string, size = 18): ReactNode {
       return <SourcesIcon {...props} />;
     case "projects":
       return <ProjectIcon {...props} />;
+    case "servers":
+      return <ServerIcon {...props} />;
     case "documents":
       return <DocumentIcon {...props} />;
     case "records":

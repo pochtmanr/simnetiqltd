@@ -56,6 +56,7 @@ export async function AdminWorkspace({
             initialPrefs={sidebarPrefs}
             attentionCount={attentionCount}
             sourcesAlert={sourcesAlert}
+            serversAlert={data.serversAlert ?? false}
             account={{ name: humanize(profile.organizationSlug) || "Account", role: humanize(profile.role) }}
           />
 
@@ -92,7 +93,7 @@ export async function AdminWorkspace({
             </main>
           </div>
 
-          <MobileTabBar query={query} projects={data.projects} categories={categories} canWrite={canWrite} sourcesAlert={sourcesAlert} />
+          <MobileTabBar query={query} projects={data.projects} categories={categories} canWrite={canWrite} sourcesAlert={sourcesAlert || (data.serversAlert ?? false)} />
         </StepUpProvider>
       </ToastProvider>
     </div>

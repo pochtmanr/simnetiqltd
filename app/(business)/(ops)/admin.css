@@ -737,6 +737,7 @@
 }
 .bos-chip:hover { background: var(--bos-hover); }
 .bos-chip svg { color: var(--color-text-dim); }
+.bos-chip[aria-pressed="true"] { border-color: var(--bos-accent); background: var(--bos-accent-soft); color: var(--color-text); font-weight: 500; }
 
 /* ---------- Segmented ---------- */
 

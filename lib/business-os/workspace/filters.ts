@@ -34,6 +34,7 @@ const ADMIN_SECTIONS = [
   "bank",
   "reports",
   "integrations",
+  "servers",
   "settings",
   "documents",
   "records",

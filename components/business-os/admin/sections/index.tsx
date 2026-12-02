@@ -11,6 +11,7 @@ import { Expenses, Sales } from "@/components/business-os/admin/sections/ledger"
 import { CashAndPayouts, Statements } from "@/components/business-os/admin/sections/money";
 import { Overview } from "@/components/business-os/admin/sections/overview";
 import { Sources } from "@/components/business-os/admin/sections/sources";
+import { Servers } from "@/components/business-os/admin/sections/servers";
 import { ProjectPage, Today } from "@/components/business-os/admin/sections/today";
 import type { IdentityProfile } from "@/lib/business-os/auth/authorize";
 import { CHECKLIST_FOLDER } from "@/lib/business-os/company/checklist";
@@ -52,6 +53,8 @@ export function AdminSection({
       return <Sources query={query} data={data} profile={profile} />;
     case "projects":
       return <Projects data={data} />;
+    case "servers":
+      return <Servers data={data.servers} canWrite={canWrite} />;
     case "home":
       return <Today query={query} data={data} />;
     case "project":

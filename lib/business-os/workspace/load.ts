@@ -1,5 +1,6 @@
 import type { CompanyChecklist } from "@/lib/business-os/company/load";
 import type { AgentActivity, TaskList } from "@/lib/business-os/tasks/load";
+import type { ServersData } from "@/lib/business-os/servers/load";
 import "server-only";
 import { cookies } from "next/headers";
 import { ACCESS_COOKIE } from "@/lib/business-os/auth/cookies";
@@ -100,6 +101,8 @@ export type WorkspaceData = {
   tasks?: TaskList;
   /** What the agent did over MCP, newest first. Absent when not requested. */
   agentActivity?: AgentActivity;
+  servers?: ServersData;
+  serversAlert?: boolean;
   /** Everything dated in and around the visible calendar range. Absent when not requested. */
   calendar?: CalendarData;
 };

@@ -85,6 +85,10 @@
         "label": "Projects",
         "description": "Products and their reporting status."
       },
+      "servers": {
+        "label": "Servers",
+        "description": "Every server, whether it is up, attacks and cloud spend."
+      },
       "agent": {
         "label": "Agent activity",
         "description": "Everything the agent did over MCP, newest first."
@@ -153,7 +157,8 @@
     "chipCurrency": "Currency: {code}",
     "chipSource": "Source: {name}",
     "chipStatus": "Status: {name}",
-    "chipDrill": "Drill: {name}"
+    "chipDrill": "Drill: {name}",
+    "serverNeedsAttentionAria": "A server needs attention"
   },
   "auth": {
     "signIn": "Sign in",
@@ -1247,6 +1252,97 @@
       "funnelWeb": "Web",
       "funnelUnknown": "Unknown attribution",
       "funnelNotPresent": "Not present in the imported rows"
+    },
+    "servers": {
+      "loadError": "Servers could not be loaded. Reload the page.",
+      "emptyTitle": "No servers checked yet",
+      "emptyBody": "The servers check runs every 5 minutes on core-apps. The list fills in after its first run.",
+      "stale": "Monitoring last reached Azure {when}. The figures below may be out of date.",
+      "kpi": {
+        "live": "Live",
+        "checked": "Checked {when}",
+        "incidents": "Open incidents",
+        "needsLook": "Needs a look",
+        "allClear": "All clear",
+        "spent": "Azure this month",
+        "costUpdated": "Cost updated {when}",
+        "forecast": "Month forecast",
+        "vsLastMonth": "{n}% against last month",
+        "lastMonth": "Last month {amount}"
+      },
+      "openTitle": "Open incidents",
+      "account": "Azure account",
+      "severity": {
+        "warning": "Warning",
+        "critical": "Critical"
+      },
+      "listTitle": "Servers",
+      "listMeta": "{n} servers. Click one to see load, history and tags.",
+      "all": "All",
+      "costTitle": "Spend by resource group",
+      "costMeta": "This month so far. Azure reports cost up to a day late.",
+      "pingOnly": "Ping only",
+      "cpu": "CPU {n}%",
+      "ram": "RAM {n}%",
+      "status": {
+        "live": "Live",
+        "warning": "Warning",
+        "down": "Down",
+        "off": "Off",
+        "missing": "Gone",
+        "unknown": "Unknown"
+      },
+      "power": "Power: {state}",
+      "seen": "Seen {when}",
+      "chartLoad": "Load, last 24 h (%)",
+      "chartCpu": "CPU",
+      "chartRam": "RAM used",
+      "chartTraffic": "Incoming traffic, last 24 h (MB per 5 min)",
+      "chartNetIn": "Incoming",
+      "chartEmpty": "No readings yet",
+      "history": "Recent incidents",
+      "resolved": "resolved",
+      "noHistory": "No incidents.",
+      "tags": "Tags",
+      "removeTag": "Remove tag {tag}",
+      "addTag": "Add a tag",
+      "expectedOff": "Normally switched off (do not alert when it is off)",
+      "saveTags": "Save",
+      "tagsSaved": "Tags saved",
+      "tagsInvalid": "Up to 8 tags, each 1–24 characters.",
+      "incident": {
+        "downPower": "Not running (Azure: {power})",
+        "downProbe": "Not answering on the VPN port, 2 checks in a row",
+        "ddos": "Azure reports a DDoS attack on its public IP",
+        "floodFlows": "Possible attack: new connections at {n}× the usual peak",
+        "floodTraffic": "Possible attack: incoming traffic at {n}× the usual peak",
+        "overloadCpu": "CPU at {n}% for 15 minutes",
+        "overloadMemory": "Only {n}% memory free",
+        "throttle": "CPU credits almost gone ({n} left)",
+        "costForecast": "Spend this month is heading {n}% above last month",
+        "costSpike": "{group} cost {n}× its daily average on the last full day",
+        "collector": "Monitoring cannot read Azure"
+      },
+      "regions": {
+        "swedencentral": "Sweden",
+        "polandcentral": "Poland",
+        "germanywestcentral": "Germany",
+        "westeurope": "Netherlands",
+        "northeurope": "Ireland",
+        "uksouth": "United Kingdom",
+        "francecentral": "France",
+        "centralus": "United States (Central)",
+        "eastus": "United States (East)",
+        "eastus2": "United States (East 2)",
+        "westus": "United States (West)",
+        "westus2": "United States (West 2)",
+        "canadacentral": "Canada",
+        "mexicocentral": "Mexico",
+        "eastasia": "Hong Kong",
+        "japaneast": "Japan",
+        "uaenorth": "UAE",
+        "israelcentral": "Israel"
+      }
     }
   },
   "brain": {
