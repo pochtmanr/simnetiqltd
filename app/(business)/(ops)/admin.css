@@ -2080,8 +2080,8 @@ button.bos-notes-start__card:hover { background: var(--bos-hover); border-color:
 .bos-srv__chev { grid-area: chev; color: var(--color-text-dim); transition: transform var(--motion-fast, 150ms) ease; }
 .bos-srv__open[aria-expanded="true"] .bos-srv__chev { transform: rotate(180deg); }
 .bos-srv__menu { color: var(--color-text-dim); }
-.bos-srv__detail { padding: 4px 16px 20px 54px; }
-@media (min-width: 768px) { .bos-srv__detail { padding-left: 58px; padding-right: 20px; } }
+.bos-srv__detail { padding: 4px 16px 20px; border-top: 1px dashed var(--color-border); }
+@media (min-width: 768px) { .bos-srv__detail { padding: 8px 20px 24px 58px; } }
 
 @media (max-width: 1179px) {
   .bos-srv__open {
@@ -2108,13 +2108,65 @@ button.bos-notes-start__card:hover { background: var(--bos-hover); border-color:
   .bos-srv__menu { margin-top: 6px; }
 }
 
-/* Detail: specs, two charts, then history and tags across. */
-.bos-srv-detail { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
-@media (min-width: 900px) { .bos-srv-detail { grid-template-columns: minmax(220px, 280px) minmax(0, 1fr) minmax(0, 1fr); } }
-.bos-srv-detail__wide { grid-column: 1 / -1; }
-.bos-srv-detail__specs { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
-.bos-srv-detail__specs .bos-dl { width: 100%; }
-.bos-srv-detail__specs .bos-dl dt, .bos-srv-detail__specs .bos-dl dd { padding: 6px 0; font-size: 0.8125rem; }
+/* Detail: action bar, four stat tiles, chart cards beside the spec card, then incidents and tags. */
+.bos-srv-detail {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "actions" "tiles" "load" "traffic" "specs" "incidents" "tags";
+}
+.bos-srv-detail__actions { grid-area: actions; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 8px; }
+.bos-srv-detail__fresh { margin-left: auto; }
+.bos-srv-detail__tiles { grid-area: tiles; display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.bos-srv-detail__load { grid-area: load; min-width: 0; }
+.bos-srv-detail__traffic { grid-area: traffic; min-width: 0; }
+.bos-srv-detail__specs { grid-area: specs; min-width: 0; align-self: start; }
+.bos-srv-detail__incidents { grid-area: incidents; min-width: 0; align-self: start; }
+.bos-srv-detail__tags { grid-area: tags; min-width: 0; }
+@media (min-width: 900px) {
+  .bos-srv-detail {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: "actions actions" "tiles tiles" "load load" "traffic traffic" "specs incidents" "tags tags";
+  }
+  .bos-srv-detail__tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (min-width: 1180px) {
+  .bos-srv-detail {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(260px, 0.9fr);
+    grid-template-areas:
+      "actions actions actions"
+      "tiles tiles tiles"
+      "load load specs"
+      "traffic traffic specs"
+      "incidents incidents tags";
+  }
+  .bos-srv-detail:not(:has(.bos-srv-detail__tags)) { grid-template-areas: "actions actions actions" "tiles tiles tiles" "load load specs" "traffic traffic specs" "incidents incidents incidents"; }
+  .bos-srv-detail:not(:has(.bos-srv-detail__load)) { grid-template-areas: "actions actions actions" "specs incidents incidents" "tags tags tags"; }
+}
+.bos-srv-detail .bos-card__head { padding: 12px 16px; }
+.bos-srv-detail__body { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px 16px; }
+.bos-srv-detail__body .bos-label { margin-top: 4px; }
+.bos-srv-detail__chart { padding: 12px 12px 8px 4px; }
+.bos-srv-detail__specs .bos-dl dt, .bos-srv-detail__specs .bos-dl dd { padding: 7px 0; font-size: 0.8125rem; }
+.bos-srv-detail__calm { display: flex; align-items: center; gap: 8px; font-size: 0.8125rem; color: var(--color-text-dim); }
+.bos-srv-detail__calm svg { color: var(--bos-ok); }
+
+/* Stat tile: label, big value, optional bar, one line of context. */
+.bos-srv-tile { --bos-tone: var(--bos-series-1); display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 12px 14px; }
+.bos-srv-tile[data-tone="warn"] { --bos-tone: var(--bos-warn); border-color: color-mix(in srgb, var(--bos-warn) 40%, var(--bos-card-border)); }
+.bos-srv-tile[data-tone="bad"] { --bos-tone: var(--bos-bad); border-color: color-mix(in srgb, var(--bos-bad) 45%, var(--bos-card-border)); }
+.bos-srv-tile__label { display: flex; align-items: center; gap: 6px; font-size: 0.75rem; color: var(--color-text-dim); }
+.bos-srv-tile__value { font-size: 1.375rem; line-height: 1.75rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bos-srv-tile[data-tone] .bos-srv-tile__value { color: var(--bos-tone); }
+.bos-srv-tile__bar { display: block; height: 4px; overflow: hidden; border-radius: 999px; background: color-mix(in srgb, var(--color-text-dim) 18%, transparent); }
+.bos-srv-tile__bar > span { display: block; height: 100%; border-radius: inherit; background: var(--bos-tone); }
+.bos-srv-tile .bos-caption { overflow-wrap: anywhere; }
+
+/* "Now" readouts in a chart card head. */
+.bos-srv-nows { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 14px; }
+.bos-srv-now { display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem; color: var(--color-text-dim); white-space: nowrap; }
+.bos-srv-now strong { color: var(--color-text); font-weight: 600; }
+.bos-srv-now .bos-swatch { display: inline-block; width: 8px; height: 8px; border-radius: 2px; }
 .bos-srv-history { display: flex; flex-direction: column; }
 .bos-srv-history li { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; font-size: 0.8125rem; }
 .bos-srv-history li > svg { flex-shrink: 0; margin-top: 1px; }
@@ -2134,3 +2186,11 @@ button.bos-notes-start__card:hover { background: var(--bos-hover); border-color:
 .bos-cost__bar { display: block; height: 4px; margin-top: 6px; overflow: hidden; border-radius: 999px; background: color-mix(in srgb, var(--color-text-dim) 14%, transparent); }
 .bos-cost__bar > span { display: block; height: 100%; border-radius: inherit; background: var(--bos-series-1); }
 .bos-srv-group__head .bos-chip__count { font-size: 0.75rem; font-weight: 500; }
+
+/* The folder colour picker's .bos-swatch (28px circles) is declared later than the chart one;
+   keep legend and tooltip swatches small. */
+.bos-legend .bos-swatch, .bos-tooltip .bos-swatch { display: inline-block; width: 8px; height: 8px; border-radius: 2px; cursor: default; transform: none; }
+@media (max-width: 767px) {
+  .bos-srv-detail .bos-card__head { flex-wrap: wrap; row-gap: 6px; }
+  .bos-srv-detail .bos-card__head .bos-srv-nows { flex-basis: 100%; justify-content: flex-start; }
+}

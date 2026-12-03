@@ -100,7 +100,7 @@ function hourRows(series: ServerSeries | undefined, now: Date): ChartRow[] {
       label: `${String(at.getHours()).padStart(2, "0")}:00`,
       cpu: series?.cpu[hour] ?? null,
       memUsed: series?.memFree[hour] === null || series?.memFree[hour] === undefined ? null : 100 - series.memFree[hour]!,
-      netIn: series?.netIn[hour] === null || series?.netIn[hour] === undefined ? null : Math.round(series.netIn[hour]! / 1_048_576),
+      netIn: series?.netIn[hour] === null || series?.netIn[hour] === undefined ? null : (series.netIn[hour]! * 8) / 300 / 1_000_000,
     };
   });
 }
@@ -145,7 +145,16 @@ export function Servers({ data, canWrite }: { data: ServersData | undefined; can
     servers: data.servers.filter((server) => serverGroup(server.tags) === group && (!filter || server.tags.includes(filter))).sort(byStatus),
   })).filter((entry) => entry.servers.length > 0);
   const selected = openId ? byId.get(openId) : undefined;
+  const { costGroups, servers: allServers } = data;
   const costTotal = data.costGroups.reduce((sum, group) => sum + group.amount, 0);
+
+  function spendOf(server: ServerRow): Spend | null {
+    const group = server.resourceGroup;
+    const row = group ? costGroups.find((item) => item.resourceGroup.toLowerCase() === group.toLowerCase()) : undefined;
+    if (!group || !row) return null;
+    const shared = allServers.filter((item) => item.resourceGroup?.toLowerCase() === group.toLowerCase()).length;
+    return { amount: row.amount, currency: watch?.currency ?? null, group: row.resourceGroup, shared };
+  }
 
   function openServer(id: string, focusTags = false) {
     const server = byId.get(id);
@@ -160,8 +169,10 @@ export function Servers({ data, canWrite }: { data: ServersData | undefined; can
       server={server}
       series={data.series[server.id]}
       incidents={data.incidents.filter((incident) => incident.serverId === server.id)}
+      spend={spendOf(server)}
       canWrite={canWrite}
       tagFocus={tagFocus}
+      onEditTags={() => setTagFocus((n) => n + 1)}
       now={now}
       locale={locale}
       t={t}
@@ -197,7 +208,13 @@ export function Servers({ data, canWrite }: { data: ServersData | undefined; can
           delta={open.length ? { text: t("sections.servers.kpi.needsLook"), tone: "bad" } : { text: t("sections.servers.kpi.allClear"), tone: "ok" }}
           t={t}
         />
-        <KpiCard label={t("sections.servers.kpi.spent")} icon={<CashIcon />} value={watch?.monthToDate === null || watch?.monthToDate === undefined ? null : money(watch.monthToDate, watch.currency, t)} t={t} />
+        <KpiCard
+          label={t("sections.servers.kpi.spent")}
+          icon={<CashIcon />}
+          value={watch?.monthToDate === null || watch?.monthToDate === undefined ? null : money(watch.monthToDate, watch.currency, t)}
+          caption={t("sections.servers.kpi.spentCaption", { d: now.getDate(), n: new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() })}
+          t={t}
+        />
         <KpiCard
           label={t("sections.servers.kpi.forecast")}
           icon={<StatementIcon />}
@@ -473,13 +490,17 @@ function ServerItem({
   );
 }
 
+async function copyName(name: string, toast: ReturnType<typeof useToast>, t: BosTranslate) {
+  const ok = await copyText(name);
+  toast(t(ok ? "sections.servers.menu.copied" : "sections.servers.menu.copyFailed"), ok ? "ok" : "bad");
+}
+
 function ServerMenu({ server, canWrite, onEditTags, t }: { server: ServerRow; canWrite: boolean; onEditTags: () => void; t: BosTranslate }) {
   const close = useSheetClose();
   const toast = useToast();
   const portal = portalUrl(server);
   async function copy() {
-    const ok = await copyText(server.name);
-    toast(t(ok ? "sections.servers.menu.copied" : "sections.servers.menu.copyFailed"), ok ? "ok" : "bad");
+    await copyName(server.name, toast, t);
     close();
   }
   return (
@@ -511,12 +532,55 @@ function ServerMenu({ server, canWrite, onEditTags, t }: { server: ServerRow; ca
   );
 }
 
+/** Mean, peak and latest of an hourly series; null when it has no readings. */
+function summarise(values: (number | null)[] | undefined): { avg: number; peak: number; last: number } | null {
+  const known = (values ?? []).filter((value): value is number => typeof value === "number");
+  if (!known.length) return null;
+  return { avg: known.reduce((sum, value) => sum + value, 0) / known.length, peak: Math.max(...known), last: known[known.length - 1] };
+}
+
+function mbpsText(value: number, t: BosTranslate): string {
+  return t("sections.servers.mbps", { n: value < 10 ? value.toFixed(1) : String(Math.round(value)) });
+}
+
+type Spend = { amount: number; currency: string | null; group: string; shared: number };
+
+function StatTile({ icon, label, value, caption, tone, bar }: { icon: ReactNode; label: string; value: string; caption: string; tone?: "warn" | "bad"; bar?: number }) {
+  return (
+    <div className="bos-card bos-srv-tile" data-tone={tone}>
+      <span className="bos-srv-tile__label">
+        {icon}
+        {label}
+      </span>
+      <span className="bos-srv-tile__value bos-num">{value}</span>
+      {bar !== undefined ? (
+        <span className="bos-srv-tile__bar" aria-hidden>
+          <span style={{ width: `${Math.max(0, Math.min(100, bar))}%` }} />
+        </span>
+      ) : null}
+      <span className="bos-caption">{caption}</span>
+    </div>
+  );
+}
+
+function NowValue({ color, label, value }: { color: number; label: string; value: string }) {
+  return (
+    <span className="bos-srv-now">
+      <span className="bos-swatch" style={{ background: `var(--bos-series-${color + 1})` }} />
+      {label}
+      <strong className="bos-num">{value}</strong>
+    </span>
+  );
+}
+
 function ServerDetail({
   server,
   series,
   incidents,
+  spend,
   canWrite,
   tagFocus,
+  onEditTags,
   now,
   locale,
   t,
@@ -524,82 +588,225 @@ function ServerDetail({
   server: ServerRow;
   series: ServerSeries | undefined;
   incidents: IncidentRow[];
+  spend: Spend | null;
   canWrite: boolean;
   tagFocus: number;
+  onEditTags: () => void;
   now: Date;
   locale: ReturnType<typeof useBosLocale>;
   t: BosTranslate;
 }) {
+  const toast = useToast();
   const rows = hourRows(series, now);
   const spec = sizeSpec(server.size);
   const portal = portalUrl(server);
-  const facts: [string, string][] = [
+  const running = server.status !== "off" && server.status !== "missing";
+  const cpu = summarise(series?.cpu);
+  const memUsed = summarise(series?.memFree.map((free) => (free === null ? null : 100 - free)));
+  const traffic = summarise(rows.map((row) => row.netIn as number | null));
+  // net_in is bytes per 5-minute point, so an hour holds 12 of them.
+  const trafficGb = (series?.netIn ?? []).reduce<number>((sum, bytes) => sum + (bytes ?? 0) * 12, 0) / 1e9;
+  const cpuNow = running && server.cpu !== null ? Math.round(server.cpu) : null;
+  const ramNow = running && server.memFree !== null ? Math.round(100 - server.memFree) : null;
+  const percent = (value: number) => `${Math.round(value)}%`;
+  const monthAgo = now.getTime() - 30 * 86_400_000;
+  const recent = incidents.filter((incident) => new Date(incident.openedAt).getTime() >= monthAgo);
+  const hardware: [string, string][] = [
     server.size ? [t("sections.servers.details.size"), server.size] : null,
     spec ? [t("sections.servers.details.family"), t(`sections.servers.families.${spec.family}`)] : null,
     spec ? [t("sections.servers.details.vcpu"), String(spec.vcpu)] : null,
     spec ? [t("sections.servers.details.ram"), t("sections.servers.spec.ram", { n: spec.ramGb })] : null,
     spec ? [t("sections.servers.details.arch"), t(`sections.servers.arch.${spec.arch}`)] : null,
+  ].filter((row): row is [string, string] => row !== null);
+  const placement: [string, string][] = [
     server.location ? [t("sections.servers.details.region"), `${server.flag} ${regionName(server, t)}`] : null,
     server.provider ? [t("sections.servers.details.provider"), server.provider] : null,
     server.resourceGroup ? [t("sections.servers.details.resourceGroup"), server.resourceGroup] : null,
     server.powerState ? [t("sections.servers.details.power"), powerText(server.powerState, t)] : null,
     [t("sections.servers.details.seen"), formatDateTime(server.lastSeenAt, "—", locale)],
   ].filter((row): row is [string, string] => row !== null);
+  const tone = (value: number | null, warn: number, bad: number) => (value === null ? undefined : value >= bad ? "bad" : value >= warn ? "warn" : undefined);
 
   return (
     <div className="bos-srv-detail">
-      <div className="bos-srv-detail__specs">
-        <KeyValues rows={facts} />
+      <div className="bos-srv-detail__actions">
         {portal ? (
           <ButtonLink size="sm" href={portal} target="_blank" rel="noreferrer">
             <ExternalIcon size={16} />
             {t("sections.servers.menu.portal")}
           </ButtonLink>
         ) : null}
+        <Button size="sm" variant="ghost" onClick={() => void copyName(server.name, toast, t)}>
+          <CopyIcon size={16} />
+          {t("sections.servers.menu.copy")}
+        </Button>
+        {canWrite ? (
+          <Button size="sm" variant="ghost" onClick={onEditTags}>
+            <TagIcon size={16} />
+            {t("sections.servers.menu.editTags")}
+          </Button>
+        ) : null}
+        <span className="bos-caption bos-srv-detail__fresh">{t("sections.servers.detail.reading", { when: relativeTime(server.lastSeenAt, now, t) })}</span>
       </div>
+
+      {server.source === "azure" ? (
+        <div className="bos-srv-detail__tiles">
+          <StatTile
+            icon={<CpuIcon size={14} />}
+            label={t("sections.servers.detail.cpu")}
+            value={cpuNow === null ? "—" : `${cpuNow}%`}
+            bar={cpuNow ?? undefined}
+            tone={tone(cpuNow, CPU_WARN, LIMITS.cpuHigh)}
+            caption={cpu ? t("sections.servers.detail.cpuCaption", { avg: Math.round(cpu.avg), peak: Math.round(cpu.peak) }) : t("sections.servers.detail.noData")}
+          />
+          <StatTile
+            icon={<MemoryIcon size={14} />}
+            label={t("sections.servers.detail.memory")}
+            value={ramNow === null ? "—" : `${ramNow}%`}
+            bar={ramNow ?? undefined}
+            tone={tone(ramNow, RAM_WARN, 100 - LIMITS.memFreeLow)}
+            caption={
+              ramNow !== null && spec
+                ? t("sections.servers.detail.memCaption", { used: ((ramNow / 100) * spec.ramGb).toFixed(spec.ramGb < 4 ? 2 : 1), total: spec.ramGb })
+                : memUsed
+                  ? t("sections.servers.detail.cpuCaption", { avg: Math.round(memUsed.avg), peak: Math.round(memUsed.peak) })
+                  : t("sections.servers.detail.noData")
+            }
+          />
+          <StatTile
+            icon={<StatementIcon size={14} />}
+            label={t("sections.servers.detail.traffic")}
+            value={traffic ? mbpsText(traffic.last, t) : "—"}
+            caption={traffic ? t("sections.servers.detail.trafficCaption", { gb: trafficGb.toFixed(1), peak: mbpsText(traffic.peak, t) }) : t("sections.servers.detail.noData")}
+          />
+          <StatTile
+            icon={<CashIcon size={14} />}
+            label={t("sections.servers.detail.spend")}
+            value={spend ? money(spend.amount, spend.currency, t) : "—"}
+            caption={
+              spend
+                ? spend.shared > 1
+                  ? t("sections.servers.detail.spendShared", { group: spend.group, n: spend.shared })
+                  : t("sections.servers.detail.spendOwn", { group: spend.group })
+                : t("sections.servers.detail.noData")
+            }
+          />
+        </div>
+      ) : null}
+
       {server.source === "azure" ? (
         <>
-          <div>
-            <p className="bos-label mb-1">{t("sections.servers.chartLoad")}</p>
-            <SeriesChart data={rows} series={[{ key: "cpu", label: t("sections.servers.chartCpu"), color: 0 }, { key: "memUsed", label: t("sections.servers.chartRam"), color: 2 }]} kind="line" unit="count" height={160} empty={t("sections.servers.chartEmpty")} />
-          </div>
-          <div>
-            <p className="bos-label mb-1">{t("sections.servers.chartTraffic")}</p>
-            <SeriesChart data={rows} series={[{ key: "netIn", label: t("sections.servers.chartNetIn"), color: 1 }]} kind="area" unit="count" height={160} empty={t("sections.servers.chartEmpty")} />
-          </div>
-        </>
-      ) : null}
-      <div className="bos-srv-detail__wide">
-        <p className="bos-label mb-1">{t("sections.servers.history")}</p>
-        {incidents.length ? (
-          <ul className="bos-srv-history">
-            {incidents.slice(0, 5).map((incident) => {
-              const opened = new Date(incident.openedAt).getTime();
-              const tone = incident.resolvedAt ? "ok" : incident.severity === "critical" ? "bad" : "warn";
-              const span = incident.resolvedAt
-                ? t("sections.servers.lasted", { d: duration(new Date(incident.resolvedAt).getTime() - opened, t) })
-                : t("sections.servers.openFor", { d: duration(now.getTime() - opened, t) });
-              return (
-                <li key={incident.id} data-tone={tone}>
-                  {tone === "ok" ? <CheckCircleIcon size={16} /> : tone === "bad" ? <XCircleIcon size={16} /> : <TriangleIcon size={16} />}
-                  <span className="flex min-w-0 flex-col">
-                    <span>{incidentText(incident, t)}</span>
-                    <span className="bos-caption">
-                      {formatDateTime(incident.openedAt, "—", locale)} · {span}
+          <Card className="bos-srv-detail__load">
+            <CardHead
+              title={t("sections.servers.chartLoad")}
+              actions={
+                <span className="bos-srv-nows">
+                  <NowValue color={0} label={t("sections.servers.chartCpu")} value={cpuNow === null ? "—" : `${cpuNow}%`} />
+                  <NowValue color={2} label={t("sections.servers.chartRam")} value={ramNow === null ? "—" : `${ramNow}%`} />
+                </span>
+              }
+            />
+            <div className="bos-srv-detail__chart">
+              <SeriesChart
+                data={rows}
+                series={[
+                  { key: "cpu", label: t("sections.servers.chartCpu"), color: 0 },
+                  { key: "memUsed", label: t("sections.servers.chartRam"), color: 2 },
+                ]}
+                kind="line"
+                height={190}
+                legend={false}
+                yDomain={[0, 100]}
+                format={percent}
+                limits={[{ value: LIMITS.cpuHigh, label: t("sections.servers.detail.alertLine", { n: LIMITS.cpuHigh }), tone: "bad" }]}
+                empty={t("sections.servers.chartEmpty")}
+              />
+            </div>
+          </Card>
+          <Card className="bos-srv-detail__traffic">
+            <CardHead
+              title={t("sections.servers.chartTraffic")}
+              actions={
+                traffic ? (
+                  <span className="bos-srv-nows">
+                    <NowValue color={1} label={t("sections.servers.detail.now")} value={mbpsText(traffic.last, t)} />
+                    <span className="bos-srv-now">
+                      {t("sections.servers.detail.peak")}
+                      <strong className="bos-num">{mbpsText(traffic.peak, t)}</strong>
                     </span>
                   </span>
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <p className="bos-caption">{t("sections.servers.noHistory")}</p>
-        )}
-      </div>
-      {canWrite ? (
-        <div className="bos-srv-detail__wide">
-          <TagEditor server={server} focus={tagFocus} t={t} />
+                ) : null
+              }
+            />
+            <div className="bos-srv-detail__chart">
+              <SeriesChart
+                data={rows}
+                series={[{ key: "netIn", label: t("sections.servers.chartNetIn"), color: 1 }]}
+                kind="area"
+                height={190}
+                format={(value, compact) => (compact ? (value < 10 ? value.toFixed(1) : String(Math.round(value))) : mbpsText(value, t))}
+                limits={traffic ? [{ value: traffic.avg, label: t("sections.servers.detail.avgLine"), tone: "muted" }] : undefined}
+                empty={t("sections.servers.chartEmpty")}
+              />
+            </div>
+          </Card>
+        </>
+      ) : null}
+
+      <Card className="bos-srv-detail__specs">
+        <CardHead title={t("sections.servers.detail.specsTitle")} />
+        <div className="bos-srv-detail__body">
+          {hardware.length ? (
+            <>
+              <p className="bos-label">{t("sections.servers.detail.hardware")}</p>
+              <KeyValues rows={hardware} />
+            </>
+          ) : null}
+          <p className="bos-label">{t("sections.servers.detail.placement")}</p>
+          <KeyValues rows={placement} />
         </div>
+      </Card>
+
+      <Card className="bos-srv-detail__incidents">
+        <CardHead title={t("sections.servers.detail.incidentsTitle")} meta={recent.length ? t("sections.servers.detail.incidents30", { n: recent.length }) : undefined} />
+        <div className="bos-srv-detail__body">
+          {incidents.length ? (
+            <ul className="bos-srv-history">
+              {incidents.slice(0, 6).map((incident) => {
+                const opened = new Date(incident.openedAt).getTime();
+                const state = incident.resolvedAt ? "ok" : incident.severity === "critical" ? "bad" : "warn";
+                const span = incident.resolvedAt
+                  ? t("sections.servers.lasted", { d: duration(new Date(incident.resolvedAt).getTime() - opened, t) })
+                  : t("sections.servers.openFor", { d: duration(now.getTime() - opened, t) });
+                return (
+                  <li key={incident.id} data-tone={state}>
+                    {state === "ok" ? <CheckCircleIcon size={16} /> : state === "bad" ? <XCircleIcon size={16} /> : <TriangleIcon size={16} />}
+                    <span className="flex min-w-0 flex-col">
+                      <span>{incidentText(incident, t)}</span>
+                      <span className="bos-caption">
+                        {formatDateTime(incident.openedAt, "—", locale)} · {span}
+                      </span>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="bos-srv-detail__calm">
+              <CheckCircleIcon size={16} />
+              {t("sections.servers.noHistory")}
+            </p>
+          )}
+        </div>
+      </Card>
+
+      {canWrite ? (
+        <Card className="bos-srv-detail__tags">
+          <CardHead title={t("sections.servers.tags")} />
+          <div className="bos-srv-detail__body">
+            <TagEditor server={server} focus={tagFocus} t={t} />
+          </div>
+        </Card>
       ) : null}
     </div>
   );
@@ -649,7 +856,6 @@ function TagEditor({ server, focus, t }: { server: ServerRow; focus: number; t: 
 
   return (
     <div className="flex flex-col gap-2">
-      <p className="bos-label">{t("sections.servers.tags")}</p>
       <div className="bos-chips">
         {tags.map((tag) => {
           const remove = () => setTags(tags.filter((item) => item !== tag));

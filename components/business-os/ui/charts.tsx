@@ -1,11 +1,15 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, LineChart, ReferenceLine, Tooltip, XAxis, YAxis } from "recharts";
 import { compactMoney, groupDigits } from "@/lib/business-os/workspace/format";
 
 export type ChartRow = { label: string } & Record<string, number | string | null>;
 export type ChartSeries = { key: string; label: string; color?: number };
+/** A dashed horizontal line, e.g. the threshold that opens an alert. */
+export type ChartLimit = { value: number; label: string; tone: "bad" | "warn" | "muted" };
+
+const LIMIT_COLOR: Record<ChartLimit["tone"], string> = { bad: "var(--bos-bad)", warn: "var(--bos-warn)", muted: "var(--color-text-dim)" };
 
 const color = (index: number) => `var(--bos-series-${(index % 6) + 1})`;
 
@@ -30,6 +34,10 @@ export function SeriesChart({
   height = 240,
   empty = "No data for this period",
   stacked = false,
+  format,
+  yDomain,
+  limits,
+  legend = true,
 }: {
   data: ChartRow[];
   series: ChartSeries[];
@@ -39,7 +47,15 @@ export function SeriesChart({
   height?: number;
   empty?: ReactNode;
   stacked?: boolean;
+  /** Overrides how values are written; `compact` is true for axis ticks (e.g. "42%"). */
+  format?: (value: number, compact: boolean) => string;
+  /** Fixed value axis, e.g. [0, 100] for percentages. */
+  yDomain?: [number, number];
+  limits?: ChartLimit[];
+  /** Hide the built-in legend when the caller shows its own. */
+  legend?: boolean;
 }) {
+  const text = (value: number, compact: boolean) => (format ? format(value, compact) : valueText(value, unit, currency, compact));
   const hasValue = data.some((row) => series.some((item) => typeof row[item.key] === "number"));
   if (!hasValue) {
     return (
@@ -64,8 +80,21 @@ export function SeriesChart({
         tickLine={false}
         axisLine={false}
         tickCount={5}
-        tickFormatter={(value: number) => valueText(value, unit, currency, true)}
+        domain={yDomain}
+        allowDataOverflow={Boolean(yDomain)}
+        tickFormatter={(value: number) => text(value, true)}
       />
+      {limits?.map((limit) => (
+        <ReferenceLine
+          key={limit.label}
+          y={limit.value}
+          stroke={LIMIT_COLOR[limit.tone]}
+          strokeDasharray="4 4"
+          strokeOpacity={0.8}
+          ifOverflow="extendDomain"
+          label={{ value: limit.label, position: "insideTopRight", fill: LIMIT_COLOR[limit.tone], fontSize: 11 }}
+        />
+      ))}
       <Tooltip
         cursor={kind === "bar" ? { fill: "var(--bos-hover)" } : undefined}
         content={({ active, payload, label }) =>
@@ -79,7 +108,7 @@ export function SeriesChart({
                     {entry.name}
                   </span>
                   <span className="bos-num font-medium">
-                    {typeof entry.value === "number" ? valueText(entry.value, unit, currency, false) : "Unavailable"}
+                    {typeof entry.value === "number" ? text(entry.value, false) : "Unavailable"}
                   </span>
                 </p>
               ))}
@@ -130,7 +159,7 @@ export function SeriesChart({
 
   return (
     <div className="bos-chart">
-      {series.length > 1 ? (
+      {legend && series.length > 1 ? (
         <div className="bos-legend mb-2">
           {series.map((item, index) => (
             <span key={item.key}>
@@ -156,7 +185,7 @@ export function SeriesChart({
               <tr key={row.label}>
                 <td>{row.label}</td>
                 {series.map((item) => (
-                  <td key={item.key}>{typeof row[item.key] === "number" ? valueText(row[item.key] as number, unit, currency, false) : "Unavailable"}</td>
+                  <td key={item.key}>{typeof row[item.key] === "number" ? text(row[item.key] as number, false) : "Unavailable"}</td>
                 ))}
               </tr>
             ))}
