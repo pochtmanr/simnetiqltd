@@ -1,4 +1,4 @@
-import type { AnchorHTMLAttributes, ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
+import type { AnchorHTMLAttributes, ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, Ref, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
 import type { BosTranslate } from "@/lib/business-os/t";
 import {
   AlertIcon,
@@ -72,7 +72,7 @@ export function Field({
   );
 }
 
-export function Input({ className, size, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, "size"> & { size?: "sm" | "md" }) {
+export function Input({ className, size, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, "size"> & { size?: "sm" | "md"; ref?: Ref<HTMLInputElement> }) {
   return <input className={cx("bos-input", className)} data-size={size} {...props} />;
 }
 
@@ -219,6 +219,73 @@ export function StatusPill({
     <span className="bos-pill" data-tone={resolvedTone} data-compact={compact ? "" : undefined} title={title ?? (compact && typeof text === "string" ? text : undefined)}>
       {TONE_ICON[resolvedTone]}
       <span className="bos-pill__text">{text}</span>
+    </span>
+  );
+}
+
+/* ---------- Chips ---------- */
+
+/** Series colour 1–6 from the chart palette. */
+export type ChipTone = 1 | 2 | 3 | 4 | 5 | 6;
+
+/**
+ * A small label. `role` is the main fact (tinted, coloured by `tone`);
+ * `spec` is a secondary fact (neutral outline). With `onClick` it is a button.
+ */
+export function Chip({
+  variant,
+  tone,
+  icon,
+  children,
+  title,
+  pressed,
+  onClick,
+  ariaLabel,
+  trailing,
+  size = "sm",
+}: {
+  variant: "role" | "spec";
+  tone?: ChipTone;
+  icon?: ReactNode;
+  children: ReactNode;
+  title?: string;
+  pressed?: boolean;
+  onClick?: () => void;
+  ariaLabel?: string;
+  trailing?: ReactNode;
+  size?: "sm" | "md";
+}) {
+  const look = { className: "bos-chip", "data-variant": variant, "data-tone": tone ? `s${tone}` : undefined, "data-size": size === "sm" ? "sm" : undefined, title };
+  const body = (
+    <>
+      {icon}
+      <span>{children}</span>
+      {trailing}
+    </>
+  );
+  return onClick ? (
+    <button type="button" {...look} aria-pressed={pressed} aria-label={ariaLabel} onClick={onClick}>
+      {body}
+    </button>
+  ) : (
+    <span {...look}>{body}</span>
+  );
+}
+
+/** Horizontal gauge for a percentage, coloured by the caller's thresholds. */
+export function Meter({ label, value, tone, ariaLabel }: { label: string; value: number; tone?: "warn" | "bad"; ariaLabel: string }) {
+  const shown = Math.max(0, Math.min(100, Math.round(value)));
+  return (
+    <span className="bos-meter" data-tone={tone}>
+      <span className="bos-meter__label" aria-hidden>
+        {label}
+      </span>
+      <span className="bos-meter__track" role="meter" aria-label={ariaLabel} aria-valuenow={shown} aria-valuemin={0} aria-valuemax={100}>
+        <span className="bos-meter__fill" style={{ width: `${shown}%` }} />
+      </span>
+      <span className="bos-meter__value" aria-hidden>
+        {shown}%
+      </span>
     </span>
   );
 }

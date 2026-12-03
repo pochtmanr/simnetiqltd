@@ -1,26 +1,66 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useBosLocale, useBosT } from "@/components/business-os/i18n-provider";
 import { businessPost, explainFinanceError } from "@/components/business-os/business-post";
 import { KpiCard } from "@/components/business-os/admin/parts";
 import { SeriesChart, Sparkline, type ChartRow } from "@/components/business-os/ui/charts";
-import { AlertIcon, CashIcon, CheckCircleIcon, ChevronDownIcon, CloseIcon, ServerIcon, StatementIcon } from "@/components/business-os/ui/icons";
-import { useToast } from "@/components/business-os/ui/overlay";
-import { Button, Card, CardHead, Checkbox, EmptyState, Input, Notice, StatusPill, type Tone } from "@/components/business-os/ui/primitives";
+import {
+  AlertIcon,
+  CashIcon,
+  CheckCircleIcon,
+  ChevronDownIcon,
+  CloseIcon,
+  CloudIcon,
+  CopyIcon,
+  CpuIcon,
+  ExternalIcon,
+  MemoryIcon,
+  MoreIcon,
+  ServerIcon,
+  StatementIcon,
+  TagIcon,
+  TriangleIcon,
+  XCircleIcon,
+} from "@/components/business-os/ui/icons";
+import { Popover, Sheet, useIsMobile, useSheetClose, useToast } from "@/components/business-os/ui/overlay";
+import { Button, ButtonLink, Card, CardHead, Checkbox, Chip, EmptyState, Input, KeyValues, Meter, Notice, StatusPill, type ChipTone, type Tone } from "@/components/business-os/ui/primitives";
+import { copyText } from "@/lib/business-os/copy-text";
+import { isRoleTag, ROLE_TAGS, serverGroup, shortSize, sizeSpec, type RoleTag, type SizeSpec } from "@/lib/business-os/servers/inventory";
 import type { IncidentRow, ServerRow, ServersData, ServerSeries } from "@/lib/business-os/servers/load";
+import { LIMITS } from "@/lib/business-os/servers/rules";
 import type { BosTranslate } from "@/lib/business-os/t";
 import { formatDateTime, formatMoney, relativeTime } from "@/lib/business-os/workspace/format";
 
-const STATUS_TONE: Record<ServerRow["status"], Tone> = { live: "ok", warning: "warn", down: "bad", off: "muted", missing: "stale", unknown: "muted" };
-const FILTERS = ["VPN", "Infra", "Client", "Test"] as const;
+type Status = ServerRow["status"];
+type Group = RoleTag | "other";
+
+const STATUS_TONE: Record<Status, Tone> = { live: "ok", warning: "warn", down: "bad", off: "muted", missing: "stale", unknown: "muted" };
+/** Problems first inside a group, servers that are meant to be off last. */
+const STATUS_ORDER: Status[] = ["down", "warning", "unknown", "missing", "live", "off"];
+const ROLE_TONE: Record<RoleTag, ChipTone> = { VPN: 2, Infra: 1, Client: 5, Test: 4 };
+const GROUPS: Group[] = [...ROLE_TAGS, "other"];
+/** Amber before the alert threshold, red at it (the red line is the same one that opens an incident). */
+const CPU_WARN = 75;
+const RAM_WARN = 80;
 
 function regionName(server: ServerRow, t: BosTranslate): string {
   if (!server.location) return "";
   const path = `sections.servers.regions.${server.location}`;
   const name = t(path);
   return name === path ? server.location : name;
+}
+
+function powerText(state: string, t: BosTranslate): string {
+  const path = `sections.servers.powerStates.${state}`;
+  const text = t(path);
+  return text === path ? state : text;
+}
+
+/** Link to the VM in the Azure portal; null for nodes outside Azure. */
+export function portalUrl(server: Pick<ServerRow, "portalPath">): string | null {
+  return server.portalPath ? `https://portal.azure.com/#@/resource${server.portalPath}` : null;
 }
 
 export function incidentText(incident: Pick<IncidentRow, "kind" | "params">, t: BosTranslate): string {
@@ -45,6 +85,14 @@ export function incidentText(incident: Pick<IncidentRow, "kind" | "params">, t: 
 
 const money = (amount: number | null, currency: string | null, t: BosTranslate) => formatMoney(amount === null ? null : amount.toFixed(2), currency, t);
 
+function duration(ms: number, t: BosTranslate): string {
+  const minutes = Math.max(1, Math.round(ms / 60_000));
+  if (minutes < 60) return t("sections.servers.duration.m", { n: minutes });
+  const hours = Math.round(minutes / 60);
+  if (hours < 48) return t("sections.servers.duration.h", { n: hours });
+  return t("sections.servers.duration.d", { n: Math.round(hours / 24) });
+}
+
 function hourRows(series: ServerSeries | undefined, now: Date): ChartRow[] {
   return Array.from({ length: 24 }, (_, hour) => {
     const at = new Date(now.getTime() - (23 - hour) * 3_600_000);
@@ -57,12 +105,16 @@ function hourRows(series: ServerSeries | undefined, now: Date): ChartRow[] {
   });
 }
 
-/** Every server in one list: live or not, load, attacks and what the cloud costs this month. */
+const byStatus = (a: ServerRow, b: ServerRow) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) || a.name.localeCompare(b.name);
+
+/** Every server, grouped by role with problems first: live or not, load, attacks and what the cloud costs this month. */
 export function Servers({ data, canWrite }: { data: ServersData | undefined; canWrite: boolean }) {
   const t = useBosT();
   const locale = useBosLocale();
-  const [filter, setFilter] = useState<string | null>(null);
+  const mobile = useIsMobile();
+  const [filter, setFilter] = useState<RoleTag | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [tagFocus, setTagFocus] = useState(0);
 
   if (!data || "error" in data) return <Notice tone="bad">{t("sections.servers.loadError")}</Notice>;
   const now = new Date();
@@ -76,22 +128,68 @@ export function Servers({ data, canWrite }: { data: ServersData | undefined; can
     );
   }
 
-  const names = new Map(data.servers.map((server) => [server.id, server.name]));
-  const open = data.incidents.filter((incident) => !incident.resolvedAt);
+  const byId = new Map(data.servers.map((server) => [server.id, server]));
+  const open = data.incidents
+    .filter((incident) => !incident.resolvedAt)
+    .sort((a, b) => (a.severity === b.severity ? 0 : a.severity === "critical" ? -1 : 1) || b.openedAt.localeCompare(a.openedAt));
   const counted = data.servers.filter((server) => server.status !== "off" && server.status !== "missing");
   const live = counted.filter((server) => server.status === "live").length;
+  const down = counted.filter((server) => server.status === "down").length;
+  const off = data.servers.filter((server) => server.status === "off").length;
   const watch = data.watch;
   const stale = watch?.lastOkAt ? now.getTime() - new Date(watch.lastOkAt).getTime() > 15 * 60_000 : Boolean(watch);
   const change = watch?.forecast !== null && watch?.forecast !== undefined && watch.lastMonth ? Math.round((watch.forecast / watch.lastMonth - 1) * 100) : null;
-  const shown = data.servers.filter((server) => !filter || server.tags.includes(filter));
-  const tags = [...new Set([...FILTERS.filter((tag) => data.servers.some((server) => server.tags.includes(tag))), ...data.servers.flatMap((server) => server.tags)])];
+  const roles = ROLE_TAGS.map((tag) => ({ tag, n: data.servers.filter((server) => server.tags.includes(tag)).length })).filter((role) => role.n > 0);
+  const groups = GROUPS.map((group) => ({
+    group,
+    servers: data.servers.filter((server) => serverGroup(server.tags) === group && (!filter || server.tags.includes(filter))).sort(byStatus),
+  })).filter((entry) => entry.servers.length > 0);
+  const selected = openId ? byId.get(openId) : undefined;
+  const costTotal = data.costGroups.reduce((sum, group) => sum + group.amount, 0);
+
+  function openServer(id: string, focusTags = false) {
+    const server = byId.get(id);
+    if (filter && server && !server.tags.includes(filter)) setFilter(null);
+    setOpenId(id);
+    if (focusTags) setTagFocus((n) => n + 1);
+    if (!mobile) requestAnimationFrame(() => document.getElementById(`server-${id}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+  }
+
+  const detail = (server: ServerRow) => (
+    <ServerDetail
+      server={server}
+      series={data.series[server.id]}
+      incidents={data.incidents.filter((incident) => incident.serverId === server.id)}
+      canWrite={canWrite}
+      tagFocus={tagFocus}
+      now={now}
+      locale={locale}
+      t={t}
+    />
+  );
 
   return (
     <div className="flex flex-col gap-4">
+      <div className="bos-srv-head">
+        <span className="bos-live" data-tone={stale ? "bad" : "ok"}>
+          <span className="bos-live__dot" aria-hidden />
+          {t("sections.servers.lastCheck", { when: relativeTime(watch?.lastRunAt, now, t) })}
+        </span>
+        <span>{t("sections.servers.everyFive")}</span>
+        {watch?.costsAt ? <span>{t("sections.servers.kpi.costUpdated", { when: relativeTime(watch.costsAt, now, t) })}</span> : null}
+      </div>
+
       {stale ? <Notice tone="warn">{t("sections.servers.stale", { when: relativeTime(watch?.lastOkAt, now, t) })}</Notice> : null}
 
       <div className="bos-kpis">
-        <KpiCard label={t("sections.servers.kpi.live")} icon={<ServerIcon />} value={`${live}/${counted.length}`} caption={t("sections.servers.kpi.checked", { when: relativeTime(watch?.lastRunAt, now, t) })} t={t} />
+        <KpiCard
+          label={t("sections.servers.kpi.live")}
+          icon={<ServerIcon />}
+          value={`${live}/${counted.length}`}
+          delta={down ? { text: t("sections.servers.health.down", { n: down }), tone: "bad" } : null}
+          caption={off ? t("sections.servers.health.off", { n: off }) : undefined}
+          t={t}
+        />
         <KpiCard
           label={t("sections.servers.kpi.incidents")}
           icon={<AlertIcon />}
@@ -99,7 +197,7 @@ export function Servers({ data, canWrite }: { data: ServersData | undefined; can
           delta={open.length ? { text: t("sections.servers.kpi.needsLook"), tone: "bad" } : { text: t("sections.servers.kpi.allClear"), tone: "ok" }}
           t={t}
         />
-        <KpiCard label={t("sections.servers.kpi.spent")} icon={<CashIcon />} value={watch?.monthToDate === null || watch?.monthToDate === undefined ? null : money(watch.monthToDate, watch.currency, t)} caption={t("sections.servers.kpi.costUpdated", { when: relativeTime(watch?.costsAt, now, t) })} t={t} />
+        <KpiCard label={t("sections.servers.kpi.spent")} icon={<CashIcon />} value={watch?.monthToDate === null || watch?.monthToDate === undefined ? null : money(watch.monthToDate, watch.currency, t)} t={t} />
         <KpiCard
           label={t("sections.servers.kpi.forecast")}
           icon={<StatementIcon />}
@@ -114,67 +212,122 @@ export function Servers({ data, canWrite }: { data: ServersData | undefined; can
         <Card>
           <CardHead title={t("sections.servers.openTitle")} />
           <ul className="bos-rows">
-            {open.map((incident) => (
-              <li key={incident.id} className="bos-row">
-                <span className="bos-row__main">
-                  <span className="bos-row__title">{incident.serverId ? names.get(incident.serverId) : t("sections.servers.account")}</span>
-                  <span className="bos-caption">{incidentText(incident, t)}</span>
-                </span>
-                <span className="flex shrink-0 flex-col items-end gap-1">
-                  <StatusPill tone={incident.severity === "critical" ? "bad" : "warn"} label={t(`sections.servers.severity.${incident.severity}`)} t={t} />
-                  <span className="bos-caption">{relativeTime(incident.openedAt, now, t)}</span>
-                </span>
-              </li>
-            ))}
+            {open.map((incident) => {
+              const server = incident.serverId ? byId.get(incident.serverId) : undefined;
+              const critical = incident.severity === "critical";
+              return (
+                <li key={incident.id} className="bos-row bos-incident" data-tone={critical ? "bad" : "warn"}>
+                  <span className="bos-incident__icon">{critical ? <XCircleIcon size={18} /> : <TriangleIcon size={18} />}</span>
+                  <span className="bos-row__main">
+                    {server ? (
+                      <button type="button" className="bos-row-open bos-row__title bos-incident__server" onClick={() => openServer(server.id)}>
+                        <span aria-hidden>{server.flag}</span> {server.name}
+                      </button>
+                    ) : (
+                      <span className="bos-row__title">{t("sections.servers.account")}</span>
+                    )}
+                    <span className="bos-caption">{incidentText(incident, t)}</span>
+                  </span>
+                  <span className="flex shrink-0 flex-col items-end gap-1">
+                    <StatusPill tone={critical ? "bad" : "warn"} label={t(`sections.servers.severity.${incident.severity}`)} t={t} />
+                    <span className="bos-caption">{relativeTime(incident.openedAt, now, t)}</span>
+                  </span>
+                </li>
+              );
+            })}
           </ul>
         </Card>
       ) : null}
 
       <Card>
-        <CardHead
-          title={t("sections.servers.listTitle")}
-          meta={t("sections.servers.listMeta", { n: data.servers.length })}
-          actions={
-            <div className="bos-chips">
-              <button type="button" className="bos-chip" aria-pressed={filter === null} data-active={filter === null ? "" : undefined} style={{ paddingInlineEnd: 10 }} onClick={() => setFilter(null)}>
-                {t("sections.servers.all")}
-              </button>
-              {tags.map((tag) => (
-                <button key={tag} type="button" className="bos-chip" aria-pressed={filter === tag} data-active={filter === tag ? "" : undefined} style={{ paddingInlineEnd: 10 }} onClick={() => setFilter(filter === tag ? null : tag)}>
-                  {tag}
-                </button>
-              ))}
-            </div>
-          }
-        />
-        <ul className="bos-rows">
-          {shown.map((server) => (
-            <ServerItem
-              key={server.id}
-              server={server}
-              series={data.series[server.id]}
-              incidents={data.incidents.filter((incident) => incident.serverId === server.id)}
-              expanded={openId === server.id}
-              onToggle={() => setOpenId(openId === server.id ? null : server.id)}
-              canWrite={canWrite}
-              now={now}
-              locale={locale}
-              t={t}
-            />
-          ))}
-        </ul>
+        <CardHead title={t("sections.servers.listTitle")} meta={t("sections.servers.listMeta", { n: data.servers.length })} />
+        {roles.length > 1 ? (
+          <div className="bos-table-toolbar bos-srv-filter" role="group" aria-label={t("sections.servers.filterLabel")}>
+            <button type="button" className="bos-chip" aria-pressed={filter === null} onClick={() => setFilter(null)}>
+              {t("sections.servers.all")}
+              <span className="bos-chip__count">{data.servers.length}</span>
+            </button>
+            {roles.map(({ tag, n }) => (
+              <Chip key={tag} variant="role" tone={ROLE_TONE[tag]} size="md" pressed={filter === tag} onClick={() => setFilter(filter === tag ? null : tag)} trailing={<span className="bos-chip__count">{n}</span>}>
+                {tag}
+              </Chip>
+            ))}
+          </div>
+        ) : null}
+        {groups.map(({ group, servers }) => {
+          const label = t(`sections.servers.groups.${group}`);
+          return (
+            <section key={group} className="bos-srv-group" aria-label={label}>
+              <header className="bos-srv-group__head">
+                {group === "other" ? <Chip variant="spec">{label}</Chip> : <Chip variant="role" tone={ROLE_TONE[group]}>{label}</Chip>}
+                <span className="bos-chip__count">{servers.length}</span>
+                <Health servers={servers} t={t} />
+              </header>
+              <ul className="bos-srv-list">
+                {servers.map((server) => (
+                  <ServerItem
+                    key={server.id}
+                    server={server}
+                    series={data.series[server.id]}
+                    expanded={openId === server.id}
+                    inline={!mobile}
+                    onToggle={() => setOpenId(openId === server.id ? null : server.id)}
+                    onEditTags={() => openServer(server.id, true)}
+                    canWrite={canWrite}
+                    t={t}
+                  >
+                    {openId === server.id && !mobile ? detail(server) : null}
+                  </ServerItem>
+                ))}
+              </ul>
+            </section>
+          );
+        })}
       </Card>
+
+      {mobile ? (
+        <Sheet
+          open={Boolean(selected)}
+          onClose={() => setOpenId(null)}
+          title={
+            selected ? (
+              <span className="flex min-w-0 items-center gap-2">
+                <span aria-hidden>{selected.flag}</span>
+                <span className="truncate">{selected.name}</span>
+                <StatusPill tone={STATUS_TONE[selected.status]} label={t(`sections.servers.status.${selected.status}`)} t={t} />
+              </span>
+            ) : (
+              ""
+            )
+          }
+        >
+          {selected ? detail(selected) : null}
+        </Sheet>
+      ) : null}
 
       {data.costGroups.length ? (
         <Card>
           <CardHead title={t("sections.servers.costTitle")} meta={t("sections.servers.costMeta")} />
           <ul className="bos-rows">
-            {data.costGroups.map((group) => (
-              <li key={group.resourceGroup} className="bos-row" style={{ minHeight: 44 }}>
-                <span className="bos-row__main font-mono text-sm">{group.resourceGroup}</span>
-                <span className="bos-num">{money(group.amount, watch?.currency ?? null, t)}</span>
-              </li>
-            ))}
+            {data.costGroups.map((group) => {
+              const share = costTotal > 0 ? Math.round((group.amount / costTotal) * 100) : 0;
+              return (
+                <li key={group.resourceGroup} className="bos-row bos-cost">
+                  <span className="bos-row__main">
+                    <span className="bos-row__line">
+                      <span className="truncate font-mono text-sm">{group.resourceGroup}</span>
+                      <span className="flex shrink-0 items-baseline gap-3">
+                        <span className="bos-caption">{share}%</span>
+                        <span className="bos-num">{money(group.amount, watch?.currency ?? null, t)}</span>
+                      </span>
+                    </span>
+                    <span className="bos-cost__bar" aria-hidden>
+                      <span style={{ width: `${share}%` }} />
+                    </span>
+                  </span>
+                </li>
+              );
+            })}
           </ul>
         </Card>
       ) : null}
@@ -182,59 +335,179 @@ export function Servers({ data, canWrite }: { data: ServersData | undefined; can
   );
 }
 
+function Health({ servers, t }: { servers: ServerRow[]; t: BosTranslate }) {
+  const counts = STATUS_ORDER.map((status) => ({ status, n: servers.filter((server) => server.status === status).length })).filter((count) => count.n > 0);
+  if (counts.length === 1 && counts[0].status === "live") {
+    return (
+      <span className="bos-srv-health" data-tone="ok">
+        {t("sections.servers.health.allLive")}
+      </span>
+    );
+  }
+  return (
+    <span className="bos-srv-health">
+      {counts.map((count) => (
+        <span key={count.status} data-tone={STATUS_TONE[count.status]}>
+          {t(`sections.servers.health.${count.status}`, { n: count.n })}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+function ServerChips({ server, spec, t }: { server: ServerRow; spec: SizeSpec | null; t: BosTranslate }) {
+  const roles = server.tags.filter(isRoleTag);
+  const others = server.tags.filter((tag) => !isRoleTag(tag));
+  return (
+    <>
+      {roles.map((tag) => (
+        <Chip key={tag} variant="role" tone={ROLE_TONE[tag]}>
+          {tag}
+        </Chip>
+      ))}
+      {spec ? (
+        <>
+          <Chip variant="spec" icon={<CpuIcon />}>
+            {t("sections.servers.spec.vcpu", { n: spec.vcpu })}
+          </Chip>
+          <Chip variant="spec" icon={<MemoryIcon />}>
+            {t("sections.servers.spec.ram", { n: spec.ramGb })}
+          </Chip>
+          {spec.arch === "arm64" ? <Chip variant="spec">{t("sections.servers.spec.arm")}</Chip> : null}
+        </>
+      ) : null}
+      {server.provider && server.source === "external" ? (
+        <Chip variant="spec" icon={<CloudIcon />}>
+          {server.provider}
+        </Chip>
+      ) : null}
+      {others.map((tag) => (
+        <Chip key={tag} variant="spec" icon={<TagIcon />}>
+          {tag}
+        </Chip>
+      ))}
+    </>
+  );
+}
+
+function Load({ server, t }: { server: ServerRow; t: BosTranslate }) {
+  if (server.source === "external") return <span className="bos-caption">{t("sections.servers.pingOnly")}</span>;
+  if (server.status === "off" || server.status === "missing" || server.cpu === null) return <span className="bos-caption">—</span>;
+  const cpu = Math.round(server.cpu);
+  const used = server.memFree === null ? null : Math.round(100 - server.memFree);
+  return (
+    <>
+      <Meter label={t("sections.servers.spec.cpuShort")} value={cpu} tone={cpu >= LIMITS.cpuHigh ? "bad" : cpu >= CPU_WARN ? "warn" : undefined} ariaLabel={t("sections.servers.spec.cpuAria", { n: cpu })} />
+      {used !== null ? (
+        <Meter label={t("sections.servers.spec.ramShort")} value={used} tone={used >= 100 - LIMITS.memFreeLow ? "bad" : used >= RAM_WARN ? "warn" : undefined} ariaLabel={t("sections.servers.spec.ramAria", { n: used })} />
+      ) : null}
+    </>
+  );
+}
+
 function ServerItem({
   server,
   series,
-  incidents,
   expanded,
+  inline,
   onToggle,
+  onEditTags,
   canWrite,
-  now,
-  locale,
   t,
+  children,
 }: {
   server: ServerRow;
   series: ServerSeries | undefined;
-  incidents: IncidentRow[];
   expanded: boolean;
+  inline: boolean;
   onToggle: () => void;
+  onEditTags: () => void;
   canWrite: boolean;
-  now: Date;
-  locale: ReturnType<typeof useBosLocale>;
   t: BosTranslate;
+  children: ReactNode;
 }) {
-  const running = server.status !== "off" && server.status !== "missing";
-  const load =
-    server.source === "external"
-      ? t("sections.servers.pingOnly")
-      : running && server.cpu !== null
-        ? [t("sections.servers.cpu", { n: Math.round(server.cpu) }), server.memFree !== null ? t("sections.servers.ram", { n: Math.round(100 - server.memFree) }) : null].filter(Boolean).join(" · ")
-        : null;
+  const detailId = `server-${server.id}-detail`;
+  const shownInline = expanded && inline;
   return (
-    <li className="flex flex-col" style={{ borderBottom: "1px solid var(--color-border)" }}>
-      <button type="button" className="bos-row" style={{ borderBottom: 0 }} aria-expanded={expanded} onClick={onToggle}>
-        <span aria-hidden className="text-lg">{server.flag}</span>
-        <span className="bos-row__main">
-          <span className="bos-row__line">
-            <span className="bos-row__title truncate">{server.name}</span>
+    <li id={`server-${server.id}`} className="bos-srv" data-open={shownInline ? "" : undefined} data-status={server.status}>
+      <div className="bos-srv__row">
+        <button type="button" className="bos-srv__open" aria-expanded={expanded} aria-controls={shownInline ? detailId : undefined} onClick={onToggle}>
+          <span className="bos-srv__flag" aria-hidden>
+            {server.flag}
           </span>
-          <span className="bos-caption truncate">{[regionName(server, t), server.provider, load].filter(Boolean).join(" · ")}</span>
-          {server.tags.length ? (
-            <span className="mt-1 flex flex-wrap gap-1">
-              {server.tags.map((tag) => (
-                <span key={tag} className="bos-pill" data-tone="muted" data-outline="">
-                  <span className="bos-pill__text">{tag}</span>
-                </span>
-              ))}
-            </span>
-          ) : null}
-        </span>
-        <span className="hidden text-[var(--bos-link)] sm:block">{series ? <Sparkline values={series.netIn} /> : null}</span>
-        <StatusPill tone={STATUS_TONE[server.status]} label={t(`sections.servers.status.${server.status}`)} t={t} />
-        <ChevronDownIcon size={16} style={{ transform: expanded ? "rotate(180deg)" : undefined }} />
-      </button>
-      {expanded ? <ServerDetail server={server} series={series} incidents={incidents} canWrite={canWrite} now={now} locale={locale} t={t} /> : null}
+          <span className="bos-srv__name">
+            <span className="bos-row__title">{server.name}</span>
+            <span className="bos-caption truncate">{[regionName(server, t), server.size ? shortSize(server.size) : null].filter(Boolean).join(" · ")}</span>
+          </span>
+          <span className="bos-srv__chips">
+            <ServerChips server={server} spec={sizeSpec(server.size)} t={t} />
+          </span>
+          <span className="bos-srv__load">
+            <Load server={server} t={t} />
+          </span>
+          <span className="bos-srv__spark">{series ? <Sparkline values={series.netIn} className="bos-srv__sparkline" /> : null}</span>
+          <span className="bos-srv__status">
+            <StatusPill tone={STATUS_TONE[server.status]} label={t(`sections.servers.status.${server.status}`)} t={t} />
+          </span>
+          <ChevronDownIcon size={16} className="bos-srv__chev" />
+        </button>
+        <Popover
+          label={<MoreIcon />}
+          title={server.name}
+          align="end"
+          variant="ghost"
+          size="sm"
+          iconOnly
+          ariaLabel={t("sections.servers.menu.label", { name: server.name })}
+          buttonClassName="bos-srv__menu"
+        >
+          <ServerMenu server={server} canWrite={canWrite} onEditTags={onEditTags} t={t} />
+        </Popover>
+      </div>
+      {shownInline ? (
+        <div id={detailId} className="bos-srv__detail">
+          {children}
+        </div>
+      ) : null}
     </li>
+  );
+}
+
+function ServerMenu({ server, canWrite, onEditTags, t }: { server: ServerRow; canWrite: boolean; onEditTags: () => void; t: BosTranslate }) {
+  const close = useSheetClose();
+  const toast = useToast();
+  const portal = portalUrl(server);
+  async function copy() {
+    const ok = await copyText(server.name);
+    toast(t(ok ? "sections.servers.menu.copied" : "sections.servers.menu.copyFailed"), ok ? "ok" : "bad");
+    close();
+  }
+  return (
+    <div className="flex flex-col">
+      {portal ? (
+        <a className="bos-menu-item" href={portal} target="_blank" rel="noreferrer" onClick={close}>
+          <ExternalIcon size={16} />
+          {t("sections.servers.menu.portal")}
+        </a>
+      ) : null}
+      <button type="button" className="bos-menu-item" onClick={() => void copy()}>
+        <CopyIcon size={16} />
+        {t("sections.servers.menu.copy")}
+      </button>
+      {canWrite ? (
+        <button
+          type="button"
+          className="bos-menu-item"
+          onClick={() => {
+            close();
+            onEditTags();
+          }}
+        >
+          <TagIcon size={16} />
+          {t("sections.servers.menu.editTags")}
+        </button>
+      ) : null}
+    </div>
   );
 }
 
@@ -243,6 +516,7 @@ function ServerDetail({
   series,
   incidents,
   canWrite,
+  tagFocus,
   now,
   locale,
   t,
@@ -251,20 +525,40 @@ function ServerDetail({
   series: ServerSeries | undefined;
   incidents: IncidentRow[];
   canWrite: boolean;
+  tagFocus: number;
   now: Date;
   locale: ReturnType<typeof useBosLocale>;
   t: BosTranslate;
 }) {
   const rows = hourRows(series, now);
+  const spec = sizeSpec(server.size);
+  const portal = portalUrl(server);
+  const facts: [string, string][] = [
+    server.size ? [t("sections.servers.details.size"), server.size] : null,
+    spec ? [t("sections.servers.details.family"), t(`sections.servers.families.${spec.family}`)] : null,
+    spec ? [t("sections.servers.details.vcpu"), String(spec.vcpu)] : null,
+    spec ? [t("sections.servers.details.ram"), t("sections.servers.spec.ram", { n: spec.ramGb })] : null,
+    spec ? [t("sections.servers.details.arch"), t(`sections.servers.arch.${spec.arch}`)] : null,
+    server.location ? [t("sections.servers.details.region"), `${server.flag} ${regionName(server, t)}`] : null,
+    server.provider ? [t("sections.servers.details.provider"), server.provider] : null,
+    server.resourceGroup ? [t("sections.servers.details.resourceGroup"), server.resourceGroup] : null,
+    server.powerState ? [t("sections.servers.details.power"), powerText(server.powerState, t)] : null,
+    [t("sections.servers.details.seen"), formatDateTime(server.lastSeenAt, "—", locale)],
+  ].filter((row): row is [string, string] => row !== null);
+
   return (
-    <div className="flex flex-col gap-4 px-4 pb-4">
-      <p className="bos-caption">
-        {[server.size, server.resourceGroup, server.powerState ? t("sections.servers.power", { state: server.powerState }) : null, t("sections.servers.seen", { when: formatDateTime(server.lastSeenAt, "—", locale) })]
-          .filter(Boolean)
-          .join(" · ")}
-      </p>
+    <div className="bos-srv-detail">
+      <div className="bos-srv-detail__specs">
+        <KeyValues rows={facts} />
+        {portal ? (
+          <ButtonLink size="sm" href={portal} target="_blank" rel="noreferrer">
+            <ExternalIcon size={16} />
+            {t("sections.servers.menu.portal")}
+          </ButtonLink>
+        ) : null}
+      </div>
       {server.source === "azure" ? (
-        <div className="grid gap-4 md:grid-cols-2">
+        <>
           <div>
             <p className="bos-label mb-1">{t("sections.servers.chartLoad")}</p>
             <SeriesChart data={rows} series={[{ key: "cpu", label: t("sections.servers.chartCpu"), color: 0 }, { key: "memUsed", label: t("sections.servers.chartRam"), color: 2 }]} kind="line" unit="count" height={160} empty={t("sections.servers.chartEmpty")} />
@@ -273,34 +567,48 @@ function ServerDetail({
             <p className="bos-label mb-1">{t("sections.servers.chartTraffic")}</p>
             <SeriesChart data={rows} series={[{ key: "netIn", label: t("sections.servers.chartNetIn"), color: 1 }]} kind="area" unit="count" height={160} empty={t("sections.servers.chartEmpty")} />
           </div>
-        </div>
+        </>
       ) : null}
-      <div>
+      <div className="bos-srv-detail__wide">
         <p className="bos-label mb-1">{t("sections.servers.history")}</p>
         {incidents.length ? (
-          <ul className="flex flex-col gap-1">
-            {incidents.slice(0, 5).map((incident) => (
-              <li key={incident.id} className="bos-caption flex items-center gap-2">
-                {incident.resolvedAt ? <CheckCircleIcon size={14} /> : <AlertIcon size={14} />}
-                <span>
-                  {formatDateTime(incident.openedAt, "—", locale)} · {incidentText(incident, t)}
-                  {incident.resolvedAt ? ` · ${t("sections.servers.resolved")}` : ""}
-                </span>
-              </li>
-            ))}
+          <ul className="bos-srv-history">
+            {incidents.slice(0, 5).map((incident) => {
+              const opened = new Date(incident.openedAt).getTime();
+              const tone = incident.resolvedAt ? "ok" : incident.severity === "critical" ? "bad" : "warn";
+              const span = incident.resolvedAt
+                ? t("sections.servers.lasted", { d: duration(new Date(incident.resolvedAt).getTime() - opened, t) })
+                : t("sections.servers.openFor", { d: duration(now.getTime() - opened, t) });
+              return (
+                <li key={incident.id} data-tone={tone}>
+                  {tone === "ok" ? <CheckCircleIcon size={16} /> : tone === "bad" ? <XCircleIcon size={16} /> : <TriangleIcon size={16} />}
+                  <span className="flex min-w-0 flex-col">
+                    <span>{incidentText(incident, t)}</span>
+                    <span className="bos-caption">
+                      {formatDateTime(incident.openedAt, "—", locale)} · {span}
+                    </span>
+                  </span>
+                </li>
+              );
+            })}
           </ul>
         ) : (
           <p className="bos-caption">{t("sections.servers.noHistory")}</p>
         )}
       </div>
-      {canWrite ? <TagEditor server={server} t={t} /> : null}
+      {canWrite ? (
+        <div className="bos-srv-detail__wide">
+          <TagEditor server={server} focus={tagFocus} t={t} />
+        </div>
+      ) : null}
     </div>
   );
 }
 
-function TagEditor({ server, t }: { server: ServerRow; t: BosTranslate }) {
+function TagEditor({ server, focus, t }: { server: ServerRow; focus: number; t: BosTranslate }) {
   const router = useRouter();
   const toast = useToast();
+  const input = useRef<HTMLInputElement>(null);
   const [tags, setTags] = useState(server.tags);
   const [expectedOff, setExpectedOff] = useState(server.expectedOff);
   const [draft, setDraft] = useState("");
@@ -308,11 +616,22 @@ function TagEditor({ server, t }: { server: ServerRow; t: BosTranslate }) {
   const [problem, setProblem] = useState<string | null>(null);
   const dirty = expectedOff !== server.expectedOff || tags.join("|") !== server.tags.join("|");
 
+  useEffect(() => {
+    if (focus) input.current?.focus();
+  }, [focus]);
+
   function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const tag = draft.trim().slice(0, 24);
     if (tag && !tags.includes(tag) && tags.length < 8) setTags([...tags, tag]);
     setDraft("");
+  }
+
+  function reset() {
+    setTags(server.tags);
+    setExpectedOff(server.expectedOff);
+    setDraft("");
+    setProblem(null);
   }
 
   async function save() {
@@ -332,22 +651,40 @@ function TagEditor({ server, t }: { server: ServerRow; t: BosTranslate }) {
     <div className="flex flex-col gap-2">
       <p className="bos-label">{t("sections.servers.tags")}</p>
       <div className="bos-chips">
-        {tags.map((tag) => (
-          <button key={tag} type="button" className="bos-chip" aria-label={t("sections.servers.removeTag", { tag })} onClick={() => setTags(tags.filter((item) => item !== tag))}>
-            {tag}
-            <CloseIcon size={14} />
-          </button>
-        ))}
+        {tags.map((tag) => {
+          const remove = () => setTags(tags.filter((item) => item !== tag));
+          const x = (
+            <span className="bos-chip__x" aria-hidden>
+              <CloseIcon size={12} />
+            </span>
+          );
+          const label = t("sections.servers.removeTag", { tag });
+          return isRoleTag(tag) ? (
+            <Chip key={tag} variant="role" tone={ROLE_TONE[tag]} size="md" onClick={remove} ariaLabel={label} trailing={x}>
+              {tag}
+            </Chip>
+          ) : (
+            <Chip key={tag} variant="spec" size="md" icon={<TagIcon />} onClick={remove} ariaLabel={label} trailing={x}>
+              {tag}
+            </Chip>
+          );
+        })}
         <form onSubmit={add} className="flex items-center gap-2">
-          <Input size="sm" value={draft} maxLength={24} placeholder={t("sections.servers.addTag")} aria-label={t("sections.servers.addTag")} onChange={(event) => setDraft(event.target.value)} />
+          <Input ref={input} size="sm" value={draft} maxLength={24} placeholder={t("sections.servers.addTag")} aria-label={t("sections.servers.addTag")} onChange={(event) => setDraft(event.target.value)} />
         </form>
       </div>
+      <p className="bos-caption">{t("sections.servers.tagsHint")}</p>
       <Checkbox label={t("sections.servers.expectedOff")} checked={expectedOff} onChange={(event) => setExpectedOff(event.currentTarget.checked)} />
       {problem ? <Notice tone="bad">{problem}</Notice> : null}
-      <div>
-        <Button size="sm" disabled={!dirty || busy} onClick={() => void save()}>
+      <div className="flex gap-2">
+        <Button size="sm" variant={dirty ? "primary" : "secondary"} disabled={!dirty || busy} onClick={() => void save()}>
           {t("sections.servers.saveTags")}
         </Button>
+        {dirty ? (
+          <Button size="sm" variant="ghost" disabled={busy} onClick={reset}>
+            {t("sections.servers.reset")}
+          </Button>
+        ) : null}
       </div>
     </div>
   );

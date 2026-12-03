@@ -19,6 +19,8 @@ export type ServerRow = {
   memFree: number | null;
   probeOk: boolean | null;
   lastSeenAt: string | null;
+  /** Azure resource id ("/subscriptions/…/virtualMachines/name") for a portal link; null outside Azure. */
+  portalPath: string | null;
 };
 
 export type IncidentRow = {
@@ -55,7 +57,7 @@ export async function loadServers(now = new Date()): Promise<ServersData> {
   const dayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
   const monthStart = `${now.toISOString().slice(0, 7)}-01`;
   const [servers, incidents, watch, costs, samples] = await Promise.all([
-    db.from("servers").select("id, source, name, resource_group, location, flag, size, provider, power_state, status, expected_off, tags, cpu, mem_free_pct, probe_ok, last_seen_at").order("name"),
+    db.from("servers").select("id, source, external_key, name, resource_group, location, flag, size, provider, power_state, status, expected_off, tags, cpu, mem_free_pct, probe_ok, last_seen_at").order("name"),
     db.from("server_incidents").select("id, server_id, kind, severity, params, opened_at, resolved_at").order("opened_at", { ascending: false }).limit(200),
     db.from("server_watch").select("last_run_at, last_ok_at, last_error, costs_at, currency, month_to_date, forecast, last_month").maybeSingle(),
     db.from("cloud_costs").select("resource_group, amount").gte("day", monthStart),
@@ -111,6 +113,7 @@ export async function loadServers(now = new Date()): Promise<ServersData> {
       memFree: num(row.mem_free_pct),
       probeOk: typeof row.probe_ok === "boolean" ? row.probe_ok : null,
       lastSeenAt: str(row.last_seen_at),
+      portalPath: row.source !== "external" && typeof row.external_key === "string" && row.external_key.startsWith("/subscriptions/") ? row.external_key : null,
     })),
     incidents: (incidents.data ?? []).map((row) => ({
       id: String(row.id),

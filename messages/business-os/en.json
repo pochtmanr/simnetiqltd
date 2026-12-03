@@ -1337,7 +1337,6 @@
       "stale": "Monitoring last reached Azure {when}. The figures below may be out of date.",
       "kpi": {
         "live": "Live",
-        "checked": "Checked {when}",
         "incidents": "Open incidents",
         "needsLook": "Needs a look",
         "allClear": "All clear",
@@ -1354,13 +1353,11 @@
         "critical": "Critical"
       },
       "listTitle": "Servers",
-      "listMeta": "{n} servers. Click one to see load, history and tags.",
+      "listMeta": "{n} servers, problems first in each group.",
       "all": "All",
       "costTitle": "Spend by resource group",
       "costMeta": "This month so far. Azure reports cost up to a day late.",
       "pingOnly": "Ping only",
-      "cpu": "CPU {n}%",
-      "ram": "RAM {n}%",
       "status": {
         "live": "Live",
         "warning": "Warning",
@@ -1369,8 +1366,6 @@
         "missing": "Gone",
         "unknown": "Unknown"
       },
-      "power": "Power: {state}",
-      "seen": "Seen {when}",
       "chartLoad": "Load, last 24 h (%)",
       "chartCpu": "CPU",
       "chartRam": "RAM used",
@@ -1378,12 +1373,11 @@
       "chartNetIn": "Incoming",
       "chartEmpty": "No readings yet",
       "history": "Recent incidents",
-      "resolved": "resolved",
       "noHistory": "No incidents.",
       "tags": "Tags",
       "removeTag": "Remove tag {tag}",
       "addTag": "Add a tag",
-      "expectedOff": "Normally switched off (do not alert when it is off)",
+      "expectedOff": "Normally off: don't alert when it is off",
       "saveTags": "Save",
       "tagsSaved": "Tags saved",
       "tagsInvalid": "Up to 8 tags, each 1–24 characters.",
@@ -1419,7 +1413,81 @@
         "japaneast": "Japan",
         "uaenorth": "UAE",
         "israelcentral": "Israel"
-      }
+      },
+      "lastCheck": "Last check {when}",
+      "everyFive": "checked every 5 minutes",
+      "filterLabel": "Filter by role",
+      "groups": {
+        "VPN": "VPN nodes",
+        "Infra": "Infrastructure",
+        "Client": "Clients",
+        "Test": "Test",
+        "other": "Other"
+      },
+      "health": {
+        "allLive": "All live",
+        "live": "{n} live",
+        "warning": "{n} warning",
+        "down": "{n} down",
+        "off": "{n} off",
+        "missing": "{n} gone",
+        "unknown": "{n} unknown"
+      },
+      "spec": {
+        "vcpu": "{n} vCPU",
+        "ram": "{n} GB",
+        "arm": "ARM",
+        "cpuShort": "CPU",
+        "ramShort": "RAM",
+        "cpuAria": "CPU load {n}%",
+        "ramAria": "Memory used {n}%"
+      },
+      "details": {
+        "size": "Size",
+        "family": "Family",
+        "vcpu": "vCPU",
+        "ram": "Memory",
+        "arch": "Architecture",
+        "region": "Region",
+        "provider": "Provider",
+        "resourceGroup": "Resource group",
+        "power": "Power",
+        "seen": "Last seen"
+      },
+      "families": {
+        "B": "B-series, burstable (CPU credits)",
+        "D": "D-series, general purpose",
+        "L": "L-series, storage optimised"
+      },
+      "arch": {
+        "x64": "x64",
+        "arm64": "ARM64"
+      },
+      "powerStates": {
+        "running": "Running",
+        "deallocated": "Deallocated (not billed)",
+        "stopped": "Stopped (still billed)",
+        "starting": "Starting",
+        "stopping": "Stopping",
+        "deallocating": "Deallocating"
+      },
+      "menu": {
+        "label": "Actions for {name}",
+        "portal": "Open in Azure portal",
+        "copy": "Copy name",
+        "copied": "Name copied",
+        "copyFailed": "Could not copy the name",
+        "editTags": "Edit tags"
+      },
+      "duration": {
+        "m": "{n} min",
+        "h": "{n} h",
+        "d": "{n} d"
+      },
+      "lasted": "lasted {d}",
+      "openFor": "open for {d}",
+      "reset": "Reset",
+      "tagsHint": "VPN, Infra, Client or Test sets the server's group and colour."
     }
   },
   "brain": {

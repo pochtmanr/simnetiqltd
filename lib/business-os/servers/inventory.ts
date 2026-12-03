@@ -76,3 +76,41 @@ export function parseExternalServers(raw: string | undefined): ExternalServer[] 
     ];
   });
 }
+
+export type SizeSpec = { vcpu: number; ramGb: number; arch: "x64" | "arm64"; family: string };
+
+/**
+ * Hardware behind every VM size in use, checked against the Resource SKUs API
+ * (`az vm list-skus`) on 2026-12-03. Add a size here when a new VM uses one.
+ */
+const VM_SIZES: Record<string, SizeSpec> = {
+  standard_b2ts_v2: { vcpu: 2, ramGb: 1, arch: "x64", family: "B" },
+  standard_b2pts_v2: { vcpu: 2, ramGb: 1, arch: "arm64", family: "B" },
+  standard_b4als_v2: { vcpu: 4, ramGb: 8, arch: "x64", family: "B" },
+  standard_b4s_v2: { vcpu: 4, ramGb: 16, arch: "x64", family: "B" },
+  standard_d2as_v5: { vcpu: 2, ramGb: 8, arch: "x64", family: "D" },
+  standard_d4s_v5: { vcpu: 4, ramGb: 16, arch: "x64", family: "D" },
+  standard_d8s_v5: { vcpu: 8, ramGb: 32, arch: "x64", family: "D" },
+  standard_l2s_v4: { vcpu: 2, ramGb: 16, arch: "x64", family: "L" },
+};
+
+export function sizeSpec(size: string | null): SizeSpec | null {
+  return (size && VM_SIZES[size.toLowerCase()]) || null;
+}
+
+/** "Standard_B2pts_v2" → "B2pts v2". */
+export function shortSize(size: string): string {
+  return size.replace(/^Standard_/i, "").replaceAll("_", " ");
+}
+
+/** Role tags in the order the page groups by; a server's group is the first one it carries. */
+export const ROLE_TAGS = ["VPN", "Infra", "Client", "Test"] as const;
+export type RoleTag = (typeof ROLE_TAGS)[number];
+
+export function isRoleTag(tag: string): tag is RoleTag {
+  return (ROLE_TAGS as readonly string[]).includes(tag);
+}
+
+export function serverGroup(tags: readonly string[]): RoleTag | "other" {
+  return tags.find(isRoleTag) ?? "other";
+}
