@@ -1,5 +1,6 @@
 import { DatasetButton } from "@/components/business-os/admin/sections/dataset-button";
 import { SourceConnect } from "@/components/business-os/admin/sections/source-connect";
+import { errorCodeLabel, SyncActivity, SyncKpis } from "@/components/business-os/admin/sections/sync-monitor";
 import { hasProjectLogo, ProjectLogo } from "@/components/project-logo";
 import { DatabaseIcon, SourcesIcon } from "@/components/business-os/ui/icons";
 import { Markdown } from "@/components/business-os/ui/markdown";
@@ -21,9 +22,10 @@ const EXPORT_HOSTS: Record<string, string> = {
 };
 
 /**
- * Sources: one card per project, connected or not, with its health, datasets
- * and gates, then sync runs and quarantine. Datasets come from what was
- * imported, so a new integration appears here without UI changes.
+ * Sources: headline sync numbers, one card per project (connected or not) with
+ * its health, datasets and gates, then each source's dataset states and runs,
+ * then quarantine. Datasets come from what was imported, so a new integration
+ * appears here without UI changes.
  */
 export async function Sources({ query, data, profile }: { query: WorkspaceQuery; data: WorkspaceData; profile: IdentityProfile }) {
   const { dictionary } = await loadBosI18n();
@@ -34,6 +36,13 @@ export async function Sources({ query, data, profile }: { query: WorkspaceQuery;
   const gates = "error" in data.gates ? [] : data.gates.rows;
   const orphanSnapshots = snapshots.filter((row) => !row.connectionId || !data.connections.some((connection) => connection.id === row.connectionId));
   const owner = profile.role === "owner";
+  const sync = data.sync && !("error" in data.sync) ? data.sync : null;
+  const enabledConnections = data.connections.filter((connection) => connection.enabled);
+  const monitorSources = enabledConnections.map((connection) => ({
+    connectionId: connection.id,
+    name: data.projects.find((project) => project.slug === connection.projectSlug)?.name ?? connection.projectSlug ?? connection.id,
+    environment: connection.environment,
+  }));
 
   const notConnectedBody = (status: string) =>
     status === "off" ? t("sections.sources.offBody") : t("sections.sources.notConnectedBody");
@@ -41,6 +50,8 @@ export async function Sources({ query, data, profile }: { query: WorkspaceQuery;
   return (
     <div className="flex flex-col gap-8">
       {healthRows === null ? <Notice>{t("sections.sources.healthUnavailable")}</Notice> : null}
+
+      <SyncKpis data={data.sync} enabledConnectionIds={enabledConnections.map((connection) => connection.id)} />
 
       <Section title={t("sections.sources.connectionsTitle")} description={t("sections.sources.connectionsDesc")}>
         {data.projects.length === 0 ? (
@@ -55,6 +66,19 @@ export async function Sources({ query, data, profile }: { query: WorkspaceQuery;
               const connection = data.connections.find((row) => row.projectSlug === project.slug);
               const state = sourceStateFor(data, project.slug, t);
               const health = connection ? healthRows?.find((row) => row.connectionId === connection.id) : undefined;
+              const detail = connection ? sync?.health.find((row) => row.connectionId === connection.id) : undefined;
+              const failingNotice =
+                connection?.enabled && detail && detail.failingDatasets > 0 ? (
+                  <Notice tone={detail.status === "outage" ? "bad" : "warn"}>
+                    <span className="flex flex-col gap-1">
+                      <span className="font-medium">
+                        {t("sections.sources.monitor.failingNotice", { n: detail.failingDatasets, error: errorCodeLabel(detail.lastErrorCode, t) })}
+                      </span>
+                      {detail.lastErrorDetail ? <span className="bos-mono break-words text-sm">{detail.lastErrorDetail}</span> : null}
+                      {detail.lastErrorAt ? <span className="bos-caption">{t("sections.sources.monitor.lastFailed", { when: relativeTime(detail.lastErrorAt, undefined, t) })}</span> : null}
+                    </span>
+                  </Notice>
+                ) : null;
               const datasets = connection ? snapshots.filter((row) => row.connectionId === connection.id) : [];
               const projectGates = gates.filter((gate) => gate.projectSlug === project.slug);
               const verified = projectGates.filter((gate) => gate.state === "verified").length;
@@ -88,10 +112,10 @@ export async function Sources({ query, data, profile }: { query: WorkspaceQuery;
                   <div className="flex flex-col gap-4 p-4 md:p-5">
                     {connection?.enabled ? (
                       <>
+                        {failingNotice}
                         <KeyValues
                           rows={[
                             [t("sections.sources.lastSync"), <span key="s" title={health?.lastSuccessAt ?? undefined}>{health?.lastSuccessAt ? relativeTime(health.lastSuccessAt, undefined, t) : t("sections.sources.notYet")}</span>],
-                            [t("sections.sources.lastError"), health?.lastErrorCode ? humanize(health.lastErrorCode) : t("sections.sources.lastErrorNone")],
                             [t("sections.sources.endpoint"), <span key="u" className="bos-mono break-all">{connection.baseUrl}</span>],
                             [t("sections.sources.secretReference"), <span key="r" className="bos-mono break-all">{connection.secretReference}</span>],
                           ]}
@@ -136,57 +160,35 @@ export async function Sources({ query, data, profile }: { query: WorkspaceQuery;
         </Section>
       ) : null}
 
-      <div className="bos-grid-2" data-even="">
-        <Section title={t("sections.sources.recentSyncRuns")}>
-          <Card className="overflow-hidden">
-            {"error" in data.runs ? (
-              <div className="p-4">
-                <Notice>{t("sections.sources.syncRunsUnavailable")}</Notice>
-              </div>
-            ) : data.runs.rows.length === 0 ? (
-              <EmptyState title={t("sections.sources.noSyncRuns")} />
-            ) : (
-              <ul className="bos-rows">
-                {data.runs.rows.map((run, index) => (
-                  <li key={`${run.endpoint}-${index}`} className="bos-row">
-                    <span className="bos-row__main">
-                      <span className="bos-row__title bos-mono">{run.endpoint}</span>
-                      <span className="bos-caption">
-                        {formatDateTime(run.startedAt)}
-                        {run.errorCode ? ` · ${humanize(run.errorCode)}` : ""}
-                      </span>
-                    </span>
-                    <StatusPill status={run.status} t={t} />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
+      {monitorSources.length > 0 ? (
+        <Section title={t("sections.sources.monitor.sectionTitle")} description={t("sections.sources.monitor.sectionDesc")}>
+          <SyncActivity data={data.sync} sources={monitorSources} />
         </Section>
-        <Section title={t("sections.sources.quarantineTitle")} description={t("sections.sources.quarantineDesc")}>
-          <Card className="overflow-hidden">
-            {"error" in data.quarantine ? (
-              <div className="p-4">
-                <Notice>{t("sections.sources.quarantineUnavailable")}</Notice>
-              </div>
-            ) : data.quarantine.rows.length === 0 ? (
-              <EmptyState title={t("sections.sources.quarantineEmpty")} />
-            ) : (
-              <ul className="bos-rows">
-                {data.quarantine.rows.map((row, index) => (
-                  <li key={`${row.endpoint}-${index}`} className="bos-row">
-                    <span className="bos-row__main">
-                      <span className="bos-row__title bos-mono">{row.endpoint}</span>
-                      <span className="bos-caption">{formatDateTime(row.createdAt)}</span>
-                    </span>
-                    <StatusPill status="quarantined" label={humanize(row.reason)} t={t} />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
-        </Section>
-      </div>
+      ) : null}
+
+      <Section title={t("sections.sources.quarantineTitle")} description={t("sections.sources.quarantineDesc")}>
+        <Card className="overflow-hidden">
+          {"error" in data.quarantine ? (
+            <div className="p-4">
+              <Notice>{t("sections.sources.quarantineUnavailable")}</Notice>
+            </div>
+          ) : data.quarantine.rows.length === 0 ? (
+            <EmptyState title={t("sections.sources.quarantineEmpty")} />
+          ) : (
+            <ul className="bos-rows">
+              {data.quarantine.rows.map((row, index) => (
+                <li key={`${row.endpoint}-${index}`} className="bos-row">
+                  <span className="bos-row__main">
+                    <span className="bos-row__title bos-mono">{row.endpoint}</span>
+                    <span className="bos-caption">{formatDateTime(row.createdAt)}</span>
+                  </span>
+                  <StatusPill status="quarantined" label={humanize(row.reason)} t={t} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </Section>
 
       {"error" in data.gates ? <Notice>{t("sections.sources.gatesUnavailable")}</Notice> : null}
     </div>

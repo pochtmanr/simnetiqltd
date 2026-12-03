@@ -1,5 +1,6 @@
 import type { CompanyChecklist } from "@/lib/business-os/company/load";
 import type { AgentActivity, TaskList } from "@/lib/business-os/tasks/load";
+import type { SyncMonitorData } from "@/lib/business-os/sync/load";
 import type { ServersData } from "@/lib/business-os/servers/load";
 import "server-only";
 import { cookies } from "next/headers";
@@ -103,6 +104,8 @@ export type WorkspaceData = {
   agentActivity?: AgentActivity;
   servers?: ServersData;
   serversAlert?: boolean;
+  /** Dataset states, runs and health detail for the Sources tab. Absent when not requested. */
+  sync?: SyncMonitorData;
   /** Everything dated in and around the visible calendar range. Absent when not requested. */
   calendar?: CalendarData;
 };

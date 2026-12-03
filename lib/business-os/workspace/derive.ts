@@ -22,9 +22,9 @@ export function verifiedFor(data: WorkspaceData, basis: string): boolean {
 }
 
 export type SourceState = {
-  status: "not_connected" | "off" | "syncing" | "failing" | "synced";
+  status: "not_connected" | "off" | "syncing" | "failing" | "degraded" | "synced";
   label: string;
-  tone: "muted" | "info" | "bad" | "ok";
+  tone: "muted" | "info" | "bad" | "warn" | "ok";
   lastSuccessAt: string | null;
 };
 
@@ -37,10 +37,12 @@ function sourceStateLabel(
     if (status === "not_connected") return "Not connected";
     if (status === "off") return "Not switched on";
     if (status === "failing") return last ? `Sync failing · last ${relativeTime(last)}` : "Sync failing";
+    if (status === "degraded") return last ? `Some datasets failing · synced ${relativeTime(last)}` : "Some datasets failing";
     if (status === "syncing") return "First sync running";
     return `Synced ${relativeTime(last)}`;
   }
   if (status === "failing" && last) return t("sections.sources.state.failingLast", { when: relativeTime(last, undefined, t) });
+  if (status === "degraded" && last) return t("sections.sources.state.degradedLast", { when: relativeTime(last, undefined, t) });
   return t(`sections.sources.state.${status}`, last ? { when: relativeTime(last, undefined, t) } : undefined);
 }
 
@@ -51,8 +53,12 @@ export function sourceStateFor(data: WorkspaceData, slug: string, t?: BosTransla
   if (!connection.enabled) return { status: "off", label: sourceStateLabel("off", null, t), tone: "muted", lastSuccessAt: null };
   const health = "error" in data.health ? undefined : data.health.rows.find((row) => row.connectionId === connection.id);
   const last = health?.lastSuccessAt ?? null;
-  if (health && (health.status === "outage" || health.status === "degraded")) {
+  // Outage: the source itself cannot be read. Degraded: it answers, but some datasets fail.
+  if (health?.status === "outage") {
     return { status: "failing", label: sourceStateLabel("failing", last, t), tone: "bad", lastSuccessAt: last };
+  }
+  if (health?.status === "degraded") {
+    return { status: "degraded", label: sourceStateLabel("degraded", last, t), tone: "warn", lastSuccessAt: last };
   }
   if (!last) return { status: "syncing", label: sourceStateLabel("syncing", null, t), tone: "info", lastSuccessAt: null };
   return { status: "synced", label: sourceStateLabel("synced", last, t), tone: "ok", lastSuccessAt: last };

@@ -601,6 +601,11 @@ test("admin sources page lists connections, datasets, and unknown datasets gener
   const markup = await html("integrations", {
     connections: [{ id: "c1", projectSlug: "doppler", environment: "production", baseUrl: "https://example.test", secretReference: "BUSINESS_OS_SOURCE_DOPPLER_PRODUCTION", enabled: true }],
     health: { rows: [{ connectionId: "c1", status: "degraded", lastSuccessAt: null, lastErrorCode: "timeout" }] },
+    sync: {
+      datasets: [],
+      runs: [],
+      health: [{ connectionId: "c1", status: "degraded", lastSuccessAt: null, lastErrorCode: "timeout", lastErrorDetail: "No answer within 18 s (attempt 3 of 3)", lastErrorAt: null, lagSeconds: null, failingDatasets: 1 }],
+    },
     snapshots: {
       rows: [
         { dataset: "billing/invoices", snapshotId: "s1", status: "current", grain: "day", timezone: "UTC", coverage: "complete", dataAsOf: "2026-09-29T12:00:00.000Z", projectSlug: "doppler", connectionId: "c1", body: { rows: [{ invoice: "A1", total: "5.00" }] } },
@@ -608,8 +613,9 @@ test("admin sources page lists connections, datasets, and unknown datasets gener
     },
   });
   assert.match(markup, /Doppler/);
-  assert.match(markup, /Sync failing/);
-  assert.match(markup, /Timeout/);
+  assert.match(markup, /Some datasets failing/);
+  assert.match(markup, /1 failing · No answer/);
+  assert.match(markup, /No answer within 18 s/);
   assert.match(markup, /Refresh datasets/);
   assert.match(markup, /billing · invoices/);
   assert.match(markup, /BUSINESS_OS_SOURCE_DOPPLER_PRODUCTION/);
