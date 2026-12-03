@@ -27,13 +27,26 @@ export function schemaForEndpoint(endpoint: string): string | null {
   return SCHEMA_BY_ENDPOINT[endpoint] ?? null;
 }
 
-export function validateContract(def: string, data: unknown): boolean {
+function validatorFor(def: string) {
   let validate = validators.get(def);
   if (!validate) {
     validate = ajv.compile({ $ref: `${responses.$id}#/$defs/${def}` });
     validators.set(def, validate);
   }
-  return validate(data) === true;
+  return validate;
+}
+
+export function validateContract(def: string, data: unknown): boolean {
+  return validatorFor(def)(data) === true;
+}
+
+/** The first few contract violations, as "path message", for the run's error detail. Empty when valid. */
+export function contractErrors(def: string, data: unknown, limit = 5): string[] {
+  const validate = validatorFor(def);
+  if (validate(data) === true) return [];
+  const errors = validate.errors ?? [];
+  if (errors.length === 0) return ["invalid"];
+  return errors.slice(0, limit).map((error) => `${error.instancePath || "/"} ${error.message ?? error.keyword}`.trim());
 }
 
 export type Capabilities = {

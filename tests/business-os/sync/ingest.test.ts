@@ -30,6 +30,11 @@ const phaseSql = readFileSync(
   "utf8",
 );
 
+const observabilitySql = readFileSync(
+  join(dirname(fileURLToPath(import.meta.url)), "../../../supabase/business-os/migrations/20261204120000_sync_observability.sql"),
+  "utf8",
+);
+
 const capabilities = {
   contract_version: "business-os.contract.v1",
   project_id: "doppler",
@@ -45,6 +50,7 @@ async function withSync() {
   await db.exec(reconciliationSql);
   await db.exec(retentionSql);
   await db.exec(phaseSql);
+  await db.exec(observabilitySql);
   return db;
 }
 
@@ -96,20 +102,36 @@ function store(db: PGlite): SyncStore {
       );
       return json(rows.rows[0]?.result);
     },
-    async resync(connectionId, workerId, endpoint) {
+    async resync(connectionId, workerId, endpoint, run) {
       const rows = await db.query<{ result: unknown }>(
-        `select business_os.begin_resync($1::uuid, $2, $3) as result`,
-        [connectionId, workerId, endpoint],
+        `select business_os.begin_resync($1::uuid, $2, $3, $4::jsonb) as result`,
+        [connectionId, workerId, endpoint, run ? JSON.stringify(run) : null],
       );
       return json(rows.rows[0]?.result);
     },
-    async fail(connectionId, workerId, endpoint, errorCode, retrySeconds, markStale) {
+    async fail(failure) {
       await db.query(
-        `select business_os.record_sync_failure($1::uuid, $2, $3, $4, $5, $6, $7)`,
-        [connectionId, workerId, endpoint, errorCode, errorCode, retrySeconds, markStale],
+        `select business_os.record_sync_failure($1::uuid, $2, $3, $4, $5, $6, $7, $8::jsonb, $9)`,
+        [
+          failure.connectionId,
+          failure.workerId,
+          failure.endpoint,
+          failure.code,
+          failure.detail,
+          failure.retrySeconds,
+          failure.markStale,
+          JSON.stringify(failure.run),
+          failure.scope,
+        ],
       );
     },
   };
+}
+
+/** Makes every connection and dataset due now, as if their backoff had passed. */
+async function due(db: PGlite) {
+  await db.exec(`update business_os.source_connections set next_attempt_at = null`);
+  await db.exec(`update business_os.sync_cursors set next_attempt_at = null`);
 }
 
 function sale(overrides: Record<string, unknown> = {}) {
@@ -282,7 +304,7 @@ test("duplicate replay, a void revision, a hash conflict, and a foreign project 
   assert.equal(hashRow.rows[0].content_hash, hash(1));
   assert.equal((await cursorOf(db, id)).checkpoint, "ckpt-1");
 
-  await db.exec(`update business_os.source_connections set next_attempt_at = null where id = '${id}'`);
+  await due(db);
   await claim(db, "worker-bind");
   const bound = await commit(db, id, "worker-bind", recordsPage([
     sale({ project_slug: "smscode", record_id: "other-1", external_object_id: "other-1", economic_transaction_id: "econ-9", content_hash: hash(4) }),
@@ -386,7 +408,7 @@ test("a timeout after the response is received does not advance the cursor, and 
   });
   assert.equal(first.claimed && first.outcome, "commit_failed");
   assert.equal(await observationCount(db), 0);
-  await db.exec(`update business_os.source_connections set next_attempt_at = clock_timestamp() - interval '1 second'`);
+  await due(db);
   const second = await runSyncTick(sync, {
     workerId: "worker-two",
     secretFor: () => "test-secret",
@@ -504,4 +526,199 @@ test("a several-page dataset keeps its phase while paging, so every page asks fo
   const follow = await claim(db, "worker-dddd");
   assert.equal(follow?.phase, "incremental");
   assert.equal(follow?.cursor, "next-page");
+});
+
+function gscPage(snapshot: string, rows: unknown[], hasMore: boolean, nextCursor: string | null = null) {
+  return {
+    ...analyticsFixture,
+    report: "gsc_dimension_rows",
+    provider: "gsc",
+    snapshot_id: snapshot,
+    rows,
+    page: { limit: 2, has_more: hasMore, next_cursor: nextCursor, complete_property_total: true },
+  };
+}
+
+test("a failing dataset backs off on its own while the others keep syncing, and health keeps its error", async () => {
+  const db = await withSync();
+  const id = await enable(db, "doppler", ["analytics/ga4_overview_daily", "analytics/gsc_dimension_rows", "overview"]);
+  const sync = store(db);
+  const seen: string[] = [];
+  const pull = async (input: { claim: { endpoint: string } }) => {
+    seen.push(input.claim.endpoint);
+    if (input.claim.endpoint === "analytics/gsc_dimension_rows") {
+      return {
+        kind: "outage" as const,
+        code: "source_rejected",
+        retryAfterSeconds: 900,
+        detail: "HTTP 400 — malformed_parameter: Cursor is malformed.",
+        scope: "dataset" as const,
+        paths: [],
+        requestPath: "/api/business-os/v1/analytics/report?report=gsc_dimension_rows",
+        httpStatus: 400,
+        durationMs: 42,
+        cursorSent: false,
+        cursorDropped: false,
+        window: null,
+      };
+    }
+    const body = input.claim.endpoint === "overview" ? overviewFixture : analyticsFixture;
+    return { kind: "ok" as const, body, paths: [], requestPath: null, httpStatus: 200, durationMs: 5, cursorSent: false, cursorDropped: false, window: null };
+  };
+  for (let i = 0; i < 6; i += 1) {
+    await runSyncTick(sync, { workerId: `worker-${i}xxxx`, secretFor: () => "s", pull: pull as never });
+    await db.exec(`update business_os.source_connections set next_attempt_at = null`);
+  }
+  // The failing dataset ran once; the others took the remaining ticks instead of it.
+  assert.equal(seen.filter((endpoint) => endpoint === "analytics/gsc_dimension_rows").length, 1);
+  assert.ok(seen.filter((endpoint) => endpoint !== "analytics/gsc_dimension_rows").length >= 2);
+
+  const cursor = await db.query<{ failure_count: number; due: boolean; last_error_code: string }>(
+    `select failure_count, next_attempt_at > now() as due, last_error_code from business_os.sync_cursors
+     where connection_id = $1 and endpoint = 'analytics/gsc_dimension_rows'`,
+    [id],
+  );
+  assert.deepEqual(cursor.rows[0], { failure_count: 1, due: true, last_error_code: "source_rejected" });
+
+  const health = await db.query<{ status: string; last_error_code: string; last_error_detail: string; failing_datasets: number }>(
+    `select status, last_error_code, last_error_detail, failing_datasets from business_os.source_health where connection_id = $1`,
+    [id],
+  );
+  assert.deepEqual(health.rows[0], {
+    status: "degraded",
+    last_error_code: "source_rejected",
+    last_error_detail: "HTTP 400 — malformed_parameter: Cursor is malformed.",
+    failing_datasets: 1,
+  });
+
+  const runs = await db.query<{ status: string; http_status: number | null; duration_ms: number | null; error_detail: string | null }>(
+    `select status, http_status, duration_ms, error_detail from business_os.sync_runs where endpoint = 'analytics/gsc_dimension_rows'`,
+  );
+  assert.deepEqual(runs.rows, [
+    { status: "failed", http_status: 400, duration_ms: 42, error_detail: "HTTP 400 — malformed_parameter: Cursor is malformed." },
+  ]);
+  const leased = await db.query<{ count: string }>(`select count(*)::text as count from business_os.sync_runs where status = 'leased'`);
+  assert.equal(leased.rows[0].count, "0");
+});
+
+test("a paged snapshot keeps every page's rows, and a new pass drops rows from an unfinished one", async () => {
+  const db = await withSync();
+  const id = await enable(db, "doppler", ["analytics/gsc_dimension_rows"]);
+  const commitPage = async (worker: string, body: Record<string, unknown>, first: boolean) => {
+    await claim(db, worker);
+    const page = body.page as { has_more: boolean; next_cursor: string | null };
+    await db.query(`select business_os.commit_snapshot_page($1::uuid, $2, $3::jsonb)`, [
+      id,
+      worker,
+      JSON.stringify({
+        endpoint: "analytics/gsc_dimension_rows",
+        has_more: page.has_more,
+        next_cursor: page.next_cursor,
+        grain: "gsc_dimension_rows",
+        first_page: first,
+        window_from: "2026-12-01T00:00:00Z",
+        window_to: "2027-01-01T00:00:00Z",
+        body,
+      }),
+    ]);
+  };
+  const stored = async () =>
+    (await db.query<{ rows: unknown[] }>(
+      `select body -> 'rows' as rows from business_os.imported_snapshots where connection_id = $1 and status = 'current'`,
+      [id],
+    )).rows[0]?.rows;
+
+  await commitPage("worker-p1xx", gscPage("s1", [{ n: 1 }, { n: 2 }], true, "c2"), true);
+  const window = await db.query<{ cursor_from: string }>(
+    `select to_char(cursor_from at time zone 'UTC', 'YYYY-MM-DD') as cursor_from from business_os.sync_cursors where connection_id = $1`,
+    [id],
+  );
+  assert.equal(window.rows[0].cursor_from, "2026-12-01");
+  await commitPage("worker-p2xx", gscPage("s1", [{ n: 3 }], false), false);
+  assert.deepEqual(await stored(), [{ n: 1 }, { n: 2 }, { n: 3 }]);
+
+  // An unfinished pass, then the cursor is dropped and a new pass starts from page one.
+  await commitPage("worker-p3xx", gscPage("s2", [{ n: 9 }], true, "c9"), true);
+  await commitPage("worker-p4xx", gscPage("s3", [{ n: 4 }], true, "c5"), true);
+  await commitPage("worker-p5xx", gscPage("s3", [{ n: 5 }], false), false);
+  assert.deepEqual(await stored(), [{ n: 4 }, { n: 5 }]);
+});
+
+test("a cursor the source refuses is dropped and the run says why", async () => {
+  const db = await withSync();
+  const id = await enable(db, "doppler", ["analytics/gsc_dimension_rows"]);
+  await db.query(
+    `update business_os.sync_cursors set phase = 'incremental', cursor = 'stale-cursor',
+       cursor_from = '2026-11-01T00:00:00Z', cursor_to = '2026-12-01T00:00:00Z', pending_rows = '[{"n":1}]'
+     where connection_id = $1`,
+    [id],
+  );
+  // A cursor bound to the current window, so the request carries it, and the source refuses it.
+  const { londonWindow } = await import("@/lib/business-os/finance/london");
+  const month = londonWindow("month", new Date());
+  await db.query(`update business_os.sync_cursors set cursor_from = $2, cursor_to = $3 where connection_id = $1`, [
+    id,
+    month.from,
+    month.to,
+  ]);
+  const { pullSigned } = await import("@/lib/business-os/sync/pull");
+  const urls: string[] = [];
+  const result = await runSyncTick(store(db), {
+    workerId: "worker-refused",
+    secretFor: () => "s",
+    pull: (input) =>
+      pullSigned(input, {
+        sleep: async () => {},
+        fetchImpl: async (url) => {
+          urls.push(url);
+          return new Response(JSON.stringify({ error: { code: "malformed_parameter", message: "Cursor is malformed." } }), { status: 400 });
+        },
+      }),
+  });
+  assert.equal(result.claimed && result.outcome, "resync");
+  assert.match(urls[0], /cursor=stale-cursor/);
+  const cursor = await db.query<{ cursor: string | null; pending_rows: unknown; next_attempt_at: string | null }>(
+    `select cursor, pending_rows, next_attempt_at from business_os.sync_cursors where connection_id = $1`,
+    [id],
+  );
+  assert.deepEqual(cursor.rows[0], { cursor: null, pending_rows: null, next_attempt_at: null });
+  const run = await db.query<{ status: string; error_code: string; error_detail: string; http_status: number }>(
+    `select status, error_code, error_detail, http_status from business_os.sync_runs`,
+  );
+  assert.deepEqual(run.rows, [
+    { status: "resync", error_code: "cursor_rejected", error_detail: "HTTP 400 — malformed_parameter: Cursor is malformed.", http_status: 400 },
+  ]);
+});
+
+test("a run whose worker died is closed as abandoned by the next prune", async () => {
+  const db = await withSync();
+  await enable(db, "doppler", ["overview"]);
+  await claim(db, "worker-dead");
+  await db.query(`update business_os.sync_runs set started_at = now() - interval '20 minutes'`);
+  const pruned = json<{ abandoned: number }>(
+    (await db.query<{ result: unknown }>(`select business_os.prune_sync_history(30) as result`)).rows[0].result,
+  );
+  assert.equal(pruned.abandoned, 1);
+  const rows = await db.query<{ status: string }>(`select status from business_os.sync_runs`);
+  assert.deepEqual(rows.rows, [{ status: "abandoned" }]);
+});
+
+test("the alert state lists failing datasets and remembers what was announced", async () => {
+  const db = await withSync();
+  const id = await enable(db, "doppler", ["overview"]);
+  await claim(db, "worker-alert");
+  await db.query(
+    `select business_os.record_sync_failure($1::uuid, 'worker-alert', 'overview', 'source_error', 'HTTP 500', 120, true)`,
+    [id],
+  );
+  const state = json<Array<{ project: string; status: string; failing: Array<{ endpoint: string; failure_count: number }> }>>(
+    (await db.query<{ result: unknown }>(`select business_os.sync_alert_state() as result`)).rows[0].result,
+  );
+  assert.equal(state[0].failing[0].endpoint, "overview");
+  assert.equal(state[0].failing[0].failure_count, 1);
+  await db.query(`select business_os.mark_sync_alerted($1::uuid, 'failing')`, [id]);
+  const after = json<Array<{ alerted_status: string }>>(
+    (await db.query<{ result: unknown }>(`select business_os.sync_alert_state() as result`)).rows[0].result,
+  );
+  assert.equal(after[0].alerted_status, "failing");
 });

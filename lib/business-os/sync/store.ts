@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { createSecretClient } from "@/lib/business-os/db/client";
+import type { AlertSource, SyncAlertDeps } from "@/lib/business-os/sync/alerts";
 import type { SyncClaim, SyncStore } from "@/lib/business-os/sync/worker";
 
 function asClaim(value: unknown): SyncClaim | null {
@@ -14,10 +15,13 @@ async function rpc(name: string, args: Record<string, unknown>): Promise<unknown
   return result.data;
 }
 
+/** Longer than three 18 s pull attempts plus their waits, so a slow source cannot lose the lease mid-commit. */
+export const SYNC_LEASE_SECONDS = 90;
+
 export function secretStore(): SyncStore {
   return {
     async claim(workerId) {
-      return asClaim(await rpc("claim_sync_lease", { worker_id: workerId, lease_seconds: 60 }));
+      return asClaim(await rpc("claim_sync_lease", { worker_id: workerId, lease_seconds: SYNC_LEASE_SECONDS }));
     },
     async commitRecords(connectionId, workerId, page) {
       return rpc("commit_records_page", { target: connectionId, worker_id: workerId, page });
@@ -25,18 +29,20 @@ export function secretStore(): SyncStore {
     async commitSnapshot(connectionId, workerId, page) {
       return rpc("commit_snapshot_page", { target: connectionId, worker_id: workerId, page });
     },
-    async resync(connectionId, workerId, endpoint) {
-      return rpc("begin_resync", { target: connectionId, worker_id: workerId, target_endpoint: endpoint });
+    async resync(connectionId, workerId, endpoint, run) {
+      return rpc("begin_resync", { target: connectionId, worker_id: workerId, target_endpoint: endpoint, run: run ?? null });
     },
-    async fail(connectionId, workerId, endpoint, errorCode, retrySeconds, markStale, detail) {
+    async fail(failure) {
       await rpc("record_sync_failure", {
-        target: connectionId,
-        worker_id: workerId,
-        target_endpoint: endpoint,
-        error_code: errorCode,
-        error_detail: (detail ?? errorCode).slice(0, 200),
-        retry_seconds: retrySeconds,
-        mark_stale: markStale,
+        target: failure.connectionId,
+        worker_id: failure.workerId,
+        target_endpoint: failure.endpoint,
+        error_code: failure.code,
+        error_detail: failure.detail.slice(0, 1000),
+        retry_seconds: failure.retrySeconds,
+        mark_stale: failure.markStale,
+        run: failure.run,
+        scope: failure.scope,
       });
     },
   };
@@ -64,4 +70,22 @@ export function readSourceSecret(reference: string): string | null {
   if (!SECRET_NAME.test(reference)) return null;
   const value = process.env[reference]?.trim();
   return value ? value : null;
+}
+
+/** Database side of the sync alerts; the decisions live in alerts.ts. */
+export function alertDeps(now: Date, send: SyncAlertDeps["send"]): SyncAlertDeps {
+  return {
+    now,
+    send,
+    async state() {
+      return (await rpc("sync_alert_state", {})) as AlertSource[];
+    },
+    async mark(connectionId, next) {
+      await rpc("mark_sync_alerted", { target: connectionId, next_status: next });
+    },
+    async recipients() {
+      const bot = process.env.BUSINESS_OS_TELEGRAM_BOT_ID?.trim();
+      return bot ? ((await rpc("servers_recipients", { bot })) as string[]) : [];
+    },
+  };
 }

@@ -214,3 +214,66 @@ test("records carry no window and continue from the checkpoint; period datasets 
     ["as_of", "2026-12-01T00:00:00Z"],
   ]);
 });
+
+test("a cursor minted for another window is left out, so a month rollover mid-paging starts the pass again", () => {
+  const gsc = { ...claim, endpoint: "analytics/gsc_dimension_rows", cursor: "nov-page-2", phase: "incremental" };
+  const december = new Date("2026-12-01T00:05:00Z");
+  const moved = queryFor({ ...gsc, cursor_from: "2026-11-01T00:00:00Z", cursor_to: "2026-12-01T00:00:00Z" }, december);
+  assert.equal(new Map(moved.pairs).has("cursor"), false);
+  assert.equal(moved.cursorDropped, true);
+  assert.equal(moved.cursorSent, false);
+  assert.deepEqual(moved.window, { from: "2026-12-01T00:00:00Z", to: "2027-01-01T00:00:00Z" });
+
+  const same = queryFor({ ...gsc, cursor_from: "2026-12-01T00:00:00Z", cursor_to: "2027-01-01T00:00:00Z" }, december);
+  assert.equal(new Map(same.pairs).get("cursor"), "nov-page-2");
+  assert.equal(same.cursorSent, true);
+
+  // A cursor stored before windows were recorded: unknown window, dropped once incremental.
+  assert.equal(queryFor(gsc, december).cursorDropped, true);
+  assert.equal(queryFor({ ...gsc, phase: "backfill" }, december).cursorSent, true);
+});
+
+test("refusals keep the HTTP status and the source's message, and each kind has its own code and scope", async () => {
+  const gsc = {
+    ...claim,
+    endpoint: "analytics/gsc_dimension_rows",
+    cursor: "page-2",
+    phase: "backfill",
+  };
+  const answer = (status: number, body: unknown) => async () =>
+    new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+  const input = { claim: gsc, baseUrl: "https://source.example", keyId: "doppler-prod-1", secret: SECRET };
+  const malformed = { error: { code: "malformed_parameter", message: "Cursor is malformed." } };
+
+  const withCursor = await pullSigned(input, { sleep: async () => {}, fetchImpl: answer(400, malformed) });
+  assert.equal(withCursor.kind, "resync");
+  if (withCursor.kind === "resync") {
+    assert.equal(withCursor.code, "cursor_rejected");
+    assert.match(withCursor.detail, /HTTP 400 — malformed_parameter: Cursor is malformed\./);
+    assert.equal(withCursor.httpStatus, 400);
+    assert.match(withCursor.requestPath ?? "", /cursor=page-2/);
+  }
+
+  const plain = { ...input, claim: { ...gsc, cursor: null } };
+  const rejected = await pullSigned(plain, { sleep: async () => {}, fetchImpl: answer(422, malformed) });
+  assert.equal(rejected.kind === "outage" && rejected.code, "source_rejected");
+  assert.equal(rejected.kind === "outage" && rejected.scope, "dataset");
+
+  const auth = await pullSigned(plain, { sleep: async () => {}, fetchImpl: answer(401, { error: { code: "signature_invalid" } }) });
+  assert.equal(auth.kind === "outage" && auth.code, "source_auth");
+  assert.equal(auth.kind === "outage" && auth.scope, "connection");
+  assert.equal(auth.kind === "outage" && auth.detail, "HTTP 401 — signature_invalid");
+
+  const broken = await pullSigned(plain, {
+    sleep: async () => {},
+    fetchImpl: async () => new Response("<html>Bad gateway</html>", { status: 500 }),
+  });
+  assert.equal(broken.kind === "outage" && broken.code, "source_error");
+  assert.equal(broken.kind === "outage" && broken.detail, "HTTP 500 — <html>Bad gateway</html>");
+
+  const huge = await pullSigned(plain, {
+    sleep: async () => {},
+    fetchImpl: async () => new Response("{}", { status: 429, headers: { "retry-after": "999999" } }),
+  });
+  assert.equal(huge.kind === "retry" && huge.retryAfterSeconds, 86_400);
+});
