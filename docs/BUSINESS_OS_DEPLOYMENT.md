@@ -29,7 +29,7 @@ Rollback app deployment without rewriting source data. Stop a faulty connector/j
 
 ## Servers tab
 
-`/admin?section=servers` lists every Azure VM in the subscription plus the VPN nodes outside Azure. The `servers` tick (`app/api/business-os/servers/tick`, every 5 minutes from `simnetiq-cron@servers` via `simnetiq-cron-servers.timer` in doppler-infra) reads Azure, stores the readings and raises incidents to the same Telegram recipients as reminders. Rules and thresholds live in `lib/business-os/servers/rules.ts`.
+`/admin?section=servers` lists every Azure VM in the subscription plus the VPN nodes outside Azure. The `servers` tick (`app/api/business-os/servers/tick`, every 5 minutes from `simnetiq-cron@servers` via `simnetiq-cron-servers.timer` in doppler-infra) reads Azure, stores the readings and sends incidents on Telegram to every owner and admin linked to the current bot (`servers_recipients`), whether or not they turned on calendar reminders. Rules and thresholds live in `lib/business-os/servers/rules.ts`.
 
 - **Azure access:** the core-apps VM's system-assigned managed identity, with the read-only roles Reader, Monitoring Reader and Cost Management Reader on the subscription. No secret is stored. For local runs set `AZURE_ACCESS_TOKEN` (from `az account get-access-token --resource https://management.azure.com/`) and `AZURE_SUBSCRIPTION_ID`.
 - **Nodes outside Azure:** `BUSINESS_OS_EXTRA_SERVERS` is a JSON list of `{key, name, location, flag, provider, host, port, tags}`. These nodes are probed with a TCP connect only. The host stays in the env; the database never stores an IP or hostname.

@@ -29,7 +29,7 @@ export type ServersState = {
   watch: { failures: number; costsAt: string | null; digestOn: string | null; forecast: number | null; lastMonth: number | null } | null;
 };
 
-export type CommitResult = { notify: Announcement[]; recipients: string[] };
+export type CommitResult = { notify: Announcement[] };
 
 export type ServersDeps = {
   now: Date;
@@ -39,6 +39,8 @@ export type ServersDeps = {
   readCosts(): Promise<{ summary: CostSummary; days: CostDay[] }>;
   commit(payload: Record<string, unknown>): Promise<CommitResult>;
   markNotified(ids: string[]): Promise<void>;
+  /** Telegram chats of the owner and admins. */
+  recipients(): Promise<string[]>;
   /** Null when Telegram is not configured: incidents are still stored, just not sent. */
   send: ((chatId: string, text: string) => Promise<"sent" | "failed" | "ambiguous">) | null;
 };
@@ -82,7 +84,9 @@ export async function runServersTick(deps: ServersDeps) {
 
   payload.servers = items.map((item) => {
     const stored = known.get(item.key);
-    const problems = serverProblems(item, stored);
+    // First sight: judge it with the defaults it is about to be stored with (e.g. normally off).
+    const judged = stored ?? { key: item.key, expectedOff: item.expectedOff, last: null, baseline: null };
+    const problems = serverProblems(item, judged);
     checkedKeys.add(item.key);
     for (const problem of problems) holding.push({ key: item.key, ...problem });
     const cpu = item.cpu.filter((value): value is number => value !== null).at(-1) ?? null;
@@ -97,7 +101,7 @@ export async function runServersTick(deps: ServersDeps) {
       size: item.size,
       provider: item.provider,
       powerState: item.power,
-      status: serverStatus(item, stored ?? { key: item.key, expectedOff: item.expectedOff, last: null, baseline: null }, problems),
+      status: serverStatus(item, judged, problems),
       cpu,
       memFree,
       netIn: item.netIn,
@@ -148,11 +152,12 @@ export async function runServersTick(deps: ServersDeps) {
   const result = await deps.commit(payload);
 
   let sent = 0;
-  if (deps.send && result.recipients.length) {
+  const recipients = deps.send ? await deps.recipients() : [];
+  if (deps.send && recipients.length) {
     const notified: string[] = [];
     for (const item of result.notify) {
       const text = announcementText(item, deps.now);
-      const outcomes = await Promise.all(result.recipients.map((chat) => deps.send!(chat, text)));
+      const outcomes = await Promise.all(recipients.map((chat) => deps.send!(chat, text)));
       if (outcomes.some((outcome) => outcome !== "failed")) notified.push(item.id);
       sent += outcomes.filter((outcome) => outcome === "sent").length;
     }
@@ -172,7 +177,7 @@ export async function runServersTick(deps: ServersDeps) {
         forecast: summary?.forecast ?? state.watch?.forecast ?? null,
         lastMonth: summary?.lastMonth ?? state.watch?.lastMonth ?? null,
       });
-      for (const chat of result.recipients) if ((await deps.send(chat, text)) === "sent") sent += 1;
+      for (const chat of recipients) if ((await deps.send(chat, text)) === "sent") sent += 1;
     }
   }
 

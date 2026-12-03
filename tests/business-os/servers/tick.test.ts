@@ -54,11 +54,12 @@ function harness(options: { state?: Partial<ServersState>; items?: FleetItem[]; 
         server: "vpn-se",
         openedAt: new Date().toISOString(),
       }));
-      return { notify: opened, recipients: ["111"] };
+      return { notify: opened };
     },
     markNotified: async (ids) => {
       marked.push(ids);
     },
+    recipients: async () => ["111"],
     send: options.telegram === false ? null : async (_chat, text) => {
       sent.push(text);
       return "sent";
@@ -129,4 +130,11 @@ test("without Telegram, incidents are still stored", async () => {
   await runServersTick(h.deps);
   assert.deepEqual((h.commits[0].open as { kind: string }[]).map((entry) => entry.kind), ["ddos"]);
   assert.deepEqual(h.marked, []);
+});
+
+test("a server seen for the first time is judged with its default 'normally off'", async () => {
+  const h = harness({ items: [item({ key: "vm-test", name: "win-test", power: "deallocated", cpu: [], memFree: [], expectedOff: true, tags: ["Test"] })] });
+  await runServersTick(h.deps);
+  assert.deepEqual(h.commits[0].open, []);
+  assert.equal((h.commits[0].servers as { status: string }[])[0].status, "off");
 });

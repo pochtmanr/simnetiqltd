@@ -123,5 +123,9 @@ export function serversDeps(now: Date, send: ServersDeps["send"]): ServersDeps {
     async markNotified(ids) {
       await rpc("servers_mark_notified", { incident_ids: ids });
     },
+    async recipients() {
+      const bot = process.env.BUSINESS_OS_TELEGRAM_BOT_ID?.trim();
+      return bot ? ((await rpc("servers_recipients", { bot })) as string[]) : [];
+    },
   };
 }
