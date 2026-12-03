@@ -1,6 +1,7 @@
 import { DatasetButton } from "@/components/business-os/admin/sections/dataset-button";
 import { SourceConnect } from "@/components/business-os/admin/sections/source-connect";
-import { errorCodeLabel, SyncActivity, SyncKpis } from "@/components/business-os/admin/sections/sync-monitor";
+import { SyncActivity, SyncKpis } from "@/components/business-os/admin/sections/sync-monitor";
+import { errorCodeLabel } from "@/lib/business-os/sync/present";
 import { hasProjectLogo, ProjectLogo } from "@/components/project-logo";
 import { DatabaseIcon, SourcesIcon } from "@/components/business-os/ui/icons";
 import { Markdown } from "@/components/business-os/ui/markdown";

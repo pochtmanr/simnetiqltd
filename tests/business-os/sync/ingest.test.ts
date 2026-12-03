@@ -35,6 +35,11 @@ const observabilitySql = readFileSync(
   "utf8",
 );
 
+const ownerSql = readFileSync(
+  join(dirname(fileURLToPath(import.meta.url)), "../../../supabase/business-os/migrations/20261204130000_sync_function_owner.sql"),
+  "utf8",
+);
+
 const capabilities = {
   contract_version: "business-os.contract.v1",
   project_id: "doppler",
@@ -51,6 +56,7 @@ async function withSync() {
   await db.exec(retentionSql);
   await db.exec(phaseSql);
   await db.exec(observabilitySql);
+  await db.exec(ownerSql);
   return db;
 }
 

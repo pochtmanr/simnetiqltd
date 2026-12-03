@@ -1,4 +1,6 @@
 import type { SyncDatasetRow, SyncMonitorData, SyncRunRow } from "@/lib/business-os/sync/load";
+import type { BosTranslate } from "@/lib/business-os/t";
+import { humanize } from "@/lib/business-os/workspace/format";
 
 /** A dataset with no success for this long is called stale on the Sources tab. */
 export const DATASET_STALE_MS = 24 * 3_600_000;
@@ -62,4 +64,15 @@ export function formatDuration(ms: number | null): string {
   if (ms < 1000) return `${ms} ms`;
   if (ms < 60_000) return `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)} s`;
   return `${Math.round(ms / 60_000)} min`;
+}
+
+/**
+ * Readable name for an error code; falls back to the code itself for codes added later.
+ * Lives here, not in the client component, because the server-rendered Sources page calls it too.
+ */
+export function errorCodeLabel(code: string | null, t: BosTranslate): string {
+  if (!code) return "";
+  const path = `sections.sources.errorCode.${code}`;
+  const label = t(path);
+  return label === path ? humanize(code) : label;
 }

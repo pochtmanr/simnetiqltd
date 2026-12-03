@@ -9,7 +9,7 @@ import { Sheet } from "@/components/business-os/ui/overlay";
 import { DataTable, type TableColumn } from "@/components/business-os/ui/data-table";
 import { Button, Card, CardHead, EmptyState, KeyValues, Notice, StatusPill, type Tone } from "@/components/business-os/ui/primitives";
 import type { SyncDatasetRow, SyncMonitorData, SyncRunRow } from "@/lib/business-os/sync/load";
-import { datasetState, formatDuration, isFailedRun, runDisplayStatus, summarizeSync, type DatasetState } from "@/lib/business-os/sync/present";
+import { datasetState, errorCodeLabel, formatDuration, isFailedRun, runDisplayStatus, summarizeSync, type DatasetState } from "@/lib/business-os/sync/present";
 import type { BosTranslate } from "@/lib/business-os/t";
 import { formatDateTime, humanize, relativeTime } from "@/lib/business-os/workspace/format";
 import { describeDataset } from "@/lib/business-os/workspace/sources";
@@ -19,14 +19,6 @@ const RUN_TONE: Record<string, Tone> = { committed: "ok", resync: "info", leased
 const RUNS_PAGE = 25;
 
 export type MonitorSource = { connectionId: string; name: string; environment: string };
-
-/** Readable name for an error code; falls back to the code itself for codes added later. */
-export function errorCodeLabel(code: string | null, t: BosTranslate): string {
-  if (!code) return "";
-  const path = `sections.sources.errorCode.${code}`;
-  const label = t(path);
-  return label === path ? humanize(code) : label;
-}
 
 function untilText(iso: string | null, now: Date, t: BosTranslate): string | null {
   if (!iso) return null;
