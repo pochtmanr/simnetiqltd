@@ -20,6 +20,8 @@ const EXTENSION: Record<string, string> = {
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
 };
 
+const INLINE_TYPES = new Set(["application/pdf", "image/png", "image/jpeg", "image/webp"]);
+
 /** A safe download name: the file's title plus the extension of its stored type. */
 function fileName(raw: string | null, mime: string): string {
   const base = (raw ?? "").replace(/[\u0000-\u001f"\\/]/g, "").trim().slice(0, 150) || "document";
@@ -88,8 +90,8 @@ export async function GET(request: NextRequest) {
   if (!upstream.ok || !upstream.body) return jsonError("unavailable", 404);
   const mime = row.mimeType ?? "application/octet-stream";
   const kind = kindOf(mime);
-  // Only types a browser shows safely are opened in the tab; Word and Excel files always download.
-  const inline = preview && (kind === "pdf" || kind === "image" || kind === "text");
+  // Only an explicit list of passive types opens in the tab (never SVG or HTML); everything else downloads.
+  const inline = preview && (INLINE_TYPES.has(mime) || kind === "text");
   const name = fileName(request.nextUrl.searchParams.get("name"), mime);
   const headers = new Headers({
     "content-type": kind === "text" ? "text/plain; charset=utf-8" : mime,
@@ -97,6 +99,8 @@ export async function GET(request: NextRequest) {
     "cache-control": "private, no-store",
     "x-content-type-options": "nosniff",
   });
+  // User bytes are served from our own origin, so lock the page down. PDFs skip the sandbox: it breaks Chrome's viewer.
+  if (mime !== "application/pdf") headers.set("content-security-policy", "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'");
   const length = upstream.headers.get("content-length");
   if (length) headers.set("content-length", length);
   return new Response(upstream.body, { headers });
