@@ -6,6 +6,7 @@ import { useBosLocale, useBosT } from "@/components/business-os/i18n-provider";
 import type { BosTranslate } from "@/lib/business-os/t";
 import { AudienceIcon, CalendarIcon, ChartIcon, CheckCircleIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, FolderIcon, NoteIcon, PlusIcon, ProjectIcon, SearchIcon, SortIcon, UserIcon } from "@/components/business-os/ui/icons";
 import { useFolderColors } from "@/components/business-os/admin/brain/folder-colors";
+import { noteScopes, type NoteScope } from "@/components/business-os/admin/brain/notes-overview";
 import { buildFolderTree, folderAncestors, folderColor, type FolderColors, type FolderNode } from "@/components/business-os/admin/brain/note-shared";
 import { Popover, useSheetClose } from "@/components/business-os/ui/overlay";
 import { Button, Card, EmptyState } from "@/components/business-os/ui/primitives";
@@ -223,6 +224,8 @@ export function NoteList({
   onCreate,
   filter,
   onFilter,
+  scope,
+  onScope,
   vault,
 }: {
   notes: NoteMeta[];
@@ -236,6 +239,9 @@ export function NoteList({
   /** Search text; lifted so the editor can filter by a tag. */
   filter: string;
   onFilter: (filter: string) => void;
+  /** A list picked from the overview cards: notes edited this week, or notes with no links. */
+  scope: NoteScope | null;
+  onScope: (scope: NoteScope | null) => void;
   /** The vault import/export menu, rendered in the toolbar for writers. */
   vault: ReactNode;
 }) {
@@ -322,8 +328,11 @@ export function NoteList({
     return from;
   }, [links]);
 
+  const scoped = useMemo(() => (scope ? noteScopes(notes, links)[scope] : null), [scope, notes, links]);
+
   const visible = useMemo(() => {
     let list = folder === null ? notes : notes.filter((note) => note.folder === folder);
+    if (scoped) list = list.filter((note) => scoped.has(note.id));
     if (tagFilter !== null) {
       list = list.filter((note) => note.tags.some((tag) => tag.toLowerCase() === tagFilter));
     } else if (query) {
@@ -332,9 +341,9 @@ export function NoteList({
     }
     if (sort === "title") list = [...list].sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: "base" }));
     return list;
-  }, [notes, folder, tagFilter, query, hits, sort]);
+  }, [notes, folder, scoped, tagFilter, query, hits, sort]);
 
-  const filtered = folder !== null || query !== "";
+  const filtered = folder !== null || query !== "" || scope !== null;
   const tree = useMemo(() => buildFolderTree(visible), [visible]);
   const rowProps: RowProps = { selected, onSelect, hits, backlinks, pickedColors, t };
   const folderName = (name: string) => name || t("sections.notes.topLevel");
@@ -342,6 +351,7 @@ export function NoteList({
   function clear() {
     setFolder(null);
     onFilter("");
+    onScope(null);
   }
 
   const dailyExists = notes.some((note) => note.key === noteKey(dayStamp(new Date())));
@@ -361,6 +371,7 @@ export function NoteList({
   }
 
   const activeLabel = [
+    scope !== null ? t(`sections.notes.overview.scope.${scope}`) : null,
     folder !== null ? t("sections.notes.filterInFolder", { name: folderName(folder) }) : null,
     tagFilter !== null ? t("sections.notes.filterTagged", { tag: tagFilter }) : query ? t("sections.notes.filterMatching", { q: filter.trim() }) : null,
   ]

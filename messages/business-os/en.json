@@ -618,7 +618,23 @@
       "obsidianBody": "Use the Vault menu above to import a folder or .zip of Markdown files. Links and tags come with them.",
       "emptyTitle": "No notes yet",
       "emptyBody": "Nothing has been written yet.",
-      "noMatchTitle": "No notes match"
+      "noMatchTitle": "No notes match",
+      "overview": {
+        "notes": "Notes",
+        "folders": "Folders: {n}",
+        "recent": "Edited this week",
+        "lastEdit": "Last edit {when}",
+        "links": "Links",
+        "linksCaption": "[[Links]] between notes",
+        "unresolved": "{n} point to notes not written yet",
+        "unlinked": "Unlinked notes",
+        "unlinkedCaption": "No link in or out. Click to see them.",
+        "recentlyEdited": "Recently edited",
+        "scope": {
+          "recent": "edited this week",
+          "unlinked": "with no links"
+        }
+      }
     },
     "files": {
       "unavailable": "Files are unavailable right now.",

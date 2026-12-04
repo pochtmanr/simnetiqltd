@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { NoteGraph, type GraphInput } from "@/components/business-os/admin/brain/graph";
 import { NoteEditor } from "@/components/business-os/admin/brain/note-editor";
 import { NoteList, type NewNote } from "@/components/business-os/admin/brain/note-list";
+import { NotesOverview, type NoteScope } from "@/components/business-os/admin/brain/notes-overview";
 import { explainNoteError } from "@/components/business-os/admin/brain/note-shared";
 import { useBosT } from "@/components/business-os/i18n-provider";
 import { VaultMenu } from "@/components/business-os/admin/brain/vault";
@@ -39,6 +40,7 @@ export function Notes({ rows, links: initialLinks, error, canWrite }: { rows: No
   const [selected, setSelected] = useState<string | null>(null);
   const [view, setView] = useState<"note" | "graph">("note");
   const [filter, setFilter] = useState("");
+  const [scope, setScope] = useState<NoteScope | null>(null);
   // Bumped after an import so the open editor reloads text the import may have replaced.
   const [reload, setReload] = useState(0);
 
@@ -130,76 +132,81 @@ export function Notes({ rows, links: initialLinks, error, canWrite }: { rows: No
   const showMain = !mobile || selected !== null || view === "graph";
 
   return (
-    <div className="bos-notes">
-      {showList ? (
-        <NoteList
-          notes={notes}
-          links={links}
-          selected={selected}
-          canWrite={canWrite}
-          view={view}
-          onView={setView}
-          onSelect={select}
-          onCreate={(note) => void create(note, false)}
-          filter={filter}
-          onFilter={setFilter}
-          vault={<VaultMenu onImported={() => setReload((value) => value + 1)} />}
-        />
-      ) : null}
+    <div className="flex flex-col gap-4">
+      {notes.length > 0 && showList ? <NotesOverview notes={notes} links={links} scope={scope} onScope={setScope} onOpen={select} /> : null}
+      <div className="bos-notes">
+        {showList ? (
+          <NoteList
+            notes={notes}
+            links={links}
+            selected={selected}
+            canWrite={canWrite}
+            view={view}
+            onView={setView}
+            onSelect={select}
+            onCreate={(note) => void create(note, false)}
+            filter={filter}
+            onFilter={setFilter}
+            scope={scope}
+            onScope={setScope}
+            vault={<VaultMenu onImported={() => setReload((value) => value + 1)} />}
+          />
+        ) : null}
 
-      {showMain ? (
-        <section className="flex min-w-0 flex-col gap-4">
-          {view === "graph" ? (
-            <>
-              {mobile ? (
-                <Button variant="ghost" size="sm" onClick={() => setView("note")}>
-                  {t("sections.notes.backToNotes")}
-                </Button>
-              ) : null}
-              <NoteGraph input={graphInput} current={selected} onOpen={(id, ghost) => (ghost ? void openTitle(ghost) : select(id))} />
-              <p className="bos-caption">{t("sections.notes.graphHint")}</p>
-            </>
-          ) : current ? (
-            <NoteEditor
-              key={`${current.id}:${reload}`}
-              meta={current}
-              canWrite={canWrite}
-              allNotes={notes}
-              onCreate={(note) => void create(note)}
-              onTag={(tag) => {
-                setFilter(`#${tag}`);
-                if (mobile) select(null);
-              }}
-              backlinks={links.filter((link) => link.toKey === current.key && link.from !== current.id).flatMap((link) => notes.filter((note) => note.id === link.from))}
-              outgoing={links.filter((link) => link.from === current.id).map((link) => link.toKey)}
-              resolve={(title) => byKey.get(noteKey(title)) ?? null}
-              onOpenTitle={openTitle}
-              onOpen={select}
-              onBack={mobile ? () => select(null) : undefined}
-              onSaved={(result, folder) => {
-                applySaved(current.id, result, folder);
-                if (result.relinked > 0) {
-                  toast(result.relinked === 1 ? t("sections.notes.relinkedOne") : t("sections.notes.relinkedMany", { n: result.relinked }));
-                  router.refresh();
-                }
-              }}
-              onDelete={() => remove(current.id)}
-            />
-          ) : selected ? (
-            <Card>
-              <EmptyState icon={<NoteIcon />} title={t("sections.notes.missingTitle")}>
-                {t("sections.notes.missingBody")}
-              </EmptyState>
-            </Card>
-          ) : (
-            <Card>
-              <EmptyState icon={<NoteIcon />} title={t("sections.notes.pickTitle")}>
-                {canWrite ? t("sections.notes.pickBodyWrite") : t("sections.notes.pickBodyRead")}
-              </EmptyState>
-            </Card>
-          )}
-        </section>
-      ) : null}
+        {showMain ? (
+          <section className="flex min-w-0 flex-col gap-4">
+            {view === "graph" ? (
+              <>
+                {mobile ? (
+                  <Button variant="ghost" size="sm" onClick={() => setView("note")}>
+                    {t("sections.notes.backToNotes")}
+                  </Button>
+                ) : null}
+                <NoteGraph input={graphInput} current={selected} onOpen={(id, ghost) => (ghost ? void openTitle(ghost) : select(id))} />
+                <p className="bos-caption">{t("sections.notes.graphHint")}</p>
+              </>
+            ) : current ? (
+              <NoteEditor
+                key={`${current.id}:${reload}`}
+                meta={current}
+                canWrite={canWrite}
+                allNotes={notes}
+                onCreate={(note) => void create(note)}
+                onTag={(tag) => {
+                  setFilter(`#${tag}`);
+                  if (mobile) select(null);
+                }}
+                backlinks={links.filter((link) => link.toKey === current.key && link.from !== current.id).flatMap((link) => notes.filter((note) => note.id === link.from))}
+                outgoing={links.filter((link) => link.from === current.id).map((link) => link.toKey)}
+                resolve={(title) => byKey.get(noteKey(title)) ?? null}
+                onOpenTitle={openTitle}
+                onOpen={select}
+                onBack={mobile ? () => select(null) : undefined}
+                onSaved={(result, folder) => {
+                  applySaved(current.id, result, folder);
+                  if (result.relinked > 0) {
+                    toast(result.relinked === 1 ? t("sections.notes.relinkedOne") : t("sections.notes.relinkedMany", { n: result.relinked }));
+                    router.refresh();
+                  }
+                }}
+                onDelete={() => remove(current.id)}
+              />
+            ) : selected ? (
+              <Card>
+                <EmptyState icon={<NoteIcon />} title={t("sections.notes.missingTitle")}>
+                  {t("sections.notes.missingBody")}
+                </EmptyState>
+              </Card>
+            ) : (
+              <Card>
+                <EmptyState icon={<NoteIcon />} title={t("sections.notes.pickTitle")}>
+                  {canWrite ? t("sections.notes.pickBodyWrite") : t("sections.notes.pickBodyRead")}
+                </EmptyState>
+              </Card>
+            )}
+          </section>
+        ) : null}
+      </div>
     </div>
   );
 }
