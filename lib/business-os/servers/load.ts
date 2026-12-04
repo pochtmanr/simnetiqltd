@@ -153,14 +153,14 @@ export type ServersSummary =
   | { total: number; live: number; warning: number; down: number; openIncidents: number; critical: number; currency: string | null; monthToDate: number | null; forecast: number | null; lastMonth: number | null }
   | { error: string };
 
-/** Fleet counts for the Dashboard. Servers meant to be off are left out; "missing" counts as down. */
+/** Fleet counts for the Dashboard, matching the Servers tab: servers that are off or gone from the cloud ("missing") are left out. */
 export function summarizeServers(rows: { status: string; expectedOff: boolean }[]): { total: number; live: number; warning: number; down: number } {
-  const watched = rows.filter((row) => !(row.expectedOff && row.status === "off"));
+  const watched = rows.filter((row) => row.status !== "off" && row.status !== "missing");
   return {
     total: watched.length,
     live: watched.filter((row) => row.status === "live").length,
     warning: watched.filter((row) => row.status === "warning").length,
-    down: watched.filter((row) => row.status === "down" || row.status === "missing").length,
+    down: watched.filter((row) => row.status === "down").length,
   };
 }
 
