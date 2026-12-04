@@ -31,6 +31,20 @@ async function readPayload(response: Response): Promise<Record<string, unknown>>
   return (await response.json().catch(() => ({}))) as Record<string, unknown>;
 }
 
+/** POST JSON with the CSRF header and hand back the raw response, for routes that stream. Renews the session once. */
+export async function businessStream(path: string, body: unknown, signal?: AbortSignal): Promise<Response> {
+  const send = async () =>
+    fetch(path, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json", "x-business-os-csrf": await csrfToken() },
+      body: JSON.stringify(body),
+      signal,
+    });
+  const response = await send();
+  return response.status === 401 && (await renewSession()) ? send() : response;
+}
+
 /** What the confirmation dialog and the Telegram message call a sensitive request, by route. */
 const CONFIRM_LABELS: [string, string][] = [
   ["/finance/drafts/post", "Post an expense"],

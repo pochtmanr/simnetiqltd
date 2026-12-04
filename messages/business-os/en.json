@@ -1248,10 +1248,6 @@
           "title": "Registrations are coming next",
           "body": "Company, tax and service registrations with their renewal dates will live here."
         },
-        "ask": {
-          "title": "Ask is coming next",
-          "body": "Ask Claude about your notes, files and figures, with sources cited and token usage shown."
-        },
         "appstore": {
           "title": "App Store is coming next",
           "body": "Daily units, proceeds and countries from App Store Connect sales and finance reports."
@@ -1596,6 +1592,52 @@
       "untrackedBody": "This product has links but no data source, so there are no figures for it.",
       "sites": "Sites",
       "data": "Data source"
+    },
+    "ask": {
+      "unavailable": "Ask could not load your chats. Reload to try again.",
+      "loadFailed": "Could not open that chat.",
+      "failed": "Claude could not answer. Try again in a moment.",
+      "failedSaved": "Claude could not answer this one.",
+      "renameFailed": "Could not rename the chat.",
+      "deleteFailed": "Could not delete the chat.",
+      "deleted": "Chat deleted",
+      "conversation": "Conversation",
+      "chats": "Chats · {n}",
+      "chatsTitle": "Chats",
+      "newChat": "New chat",
+      "noChats": "No chats yet. Your questions and answers are kept here.",
+      "threadMenu": "Options for {title}",
+      "rename": "Rename",
+      "renameLabel": "Chat name",
+      "delete": "Delete",
+      "deleteConfirm": "Tap again to delete",
+      "notConnected": "Ask isn't connected to Claude yet. Your questions are saved and will show as unanswered until ANTHROPIC_API_KEY is set on the server.",
+      "notAnswered": "Not answered: Claude isn't connected yet.",
+      "welcomeTitle": "Ask about your company",
+      "welcomeBody": "Claude reads the notes, files, figures and servers you choose below and answers with the sources it used.",
+      "suggest": {
+        "spend": "What are we spending on servers this month, and is anything wasteful?",
+        "month": "How did this month go compared with last month?",
+        "decisions": "Summarise the decisions written down in my notes recently.",
+        "contracts": "Which contracts or invoices mention a renewal date?"
+      },
+      "thinking": "Thinking…",
+      "reading": "Reading {n} sources…",
+      "sources": "Sources",
+      "stopped": "Stopped",
+      "usage": "{input} tokens in · {output} out",
+      "scopesLabel": "Sources Claude may read",
+      "readFrom": "Read from",
+      "scope": {
+        "notes": "Notes",
+        "files": "Files",
+        "money": "Figures",
+        "servers": "Servers"
+      },
+      "placeholder": "Ask anything about your notes, files, figures or servers…",
+      "send": "Send",
+      "stop": "Stop",
+      "hint": "Enter to send · Shift+Enter for a new line"
     }
   },
   "brain": {

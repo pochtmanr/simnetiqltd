@@ -1,4 +1,5 @@
 import type { CompanyChecklist } from "@/lib/business-os/company/load";
+import type { AskData } from "@/lib/business-os/ask/load";
 import type { AgentActivity, TaskList } from "@/lib/business-os/tasks/load";
 import type { SyncMonitorData } from "@/lib/business-os/sync/load";
 import type { ServersData } from "@/lib/business-os/servers/load";
@@ -108,6 +109,8 @@ export type WorkspaceData = {
   sync?: SyncMonitorData;
   /** Everything dated in and around the visible calendar range. Absent when not requested. */
   calendar?: CalendarData;
+  /** The person's Ask threads and whether Claude is connected. Absent when not requested. */
+  ask?: AskData;
 };
 
 export type DocumentRow = {

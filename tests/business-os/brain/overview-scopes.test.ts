@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { noteScopes } from "@/components/business-os/admin/brain/notes-overview";
 import { inScope, isIncomplete } from "@/components/business-os/admin/sections/files-overview";
+import { searchTerms } from "@/lib/business-os/ask/context";
 import type { DocumentRow, NoteMeta } from "@/lib/business-os/workspace/load";
 
 const NOW = Date.parse("2026-12-04T12:00:00Z");
@@ -32,4 +33,10 @@ test("file scopes: recent, unfinished uploads (source files never count) and one
   assert.equal(inScope(doc({ projectSlug: "doppler" }), "project:doppler"), true);
   assert.equal(inScope(doc({ projectSlug: "doppler" }), "project:"), false);
   assert.equal(inScope(doc({}), "project:"), true);
+});
+
+test("ask search terms: distinctive words joined with or, short words dropped", () => {
+  assert.equal(searchTerms("What did we spend on Azure servers in November?"), "what or did or spend or azure or servers or november");
+  assert.equal(searchTerms("Сколько стоят серверы?"), "сколько or стоят or серверы");
+  assert.equal(searchTerms("a b ?"), null);
 });

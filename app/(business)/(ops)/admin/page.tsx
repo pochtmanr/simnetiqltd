@@ -12,6 +12,7 @@ import { loadCalendar } from "@/lib/business-os/calendar/load";
 import { parseCalendarParams } from "@/lib/business-os/calendar/params";
 import { loadSyncMonitor } from "@/lib/business-os/sync/load";
 import { loadServers, loadServersAlert } from "@/lib/business-os/servers/load";
+import { loadAsk } from "@/lib/business-os/ask/load";
 
 export default async function AdminPage({
   searchParams,
@@ -24,7 +25,7 @@ export default async function AdminPage({
     if (identity.kind === "denied") redirect("/api/business-os/auth/clear-revoked");
     if (identity.kind !== "ready") redirect("/login?next=/admin");
     const query = parseWorkspaceQuery(params, "admin");
-    const [workspace, bank, calendar, checklist, agentActivity, servers, serversAlert, sync] = await Promise.all([
+    const [workspace, bank, calendar, checklist, agentActivity, servers, serversAlert, sync, ask] = await Promise.all([
       loadWorkspace(identity.profile, query, { trend: query.section === "overview", upcoming: query.section === "home", documents: query.section === "documents", notes: query.section === "notes" }),
       query.section === "bank" ? loadBank(query) : Promise.resolve(undefined),
       query.section === "timeline" ? loadCalendar(query, parseCalendarParams(params)) : Promise.resolve(undefined),
@@ -33,12 +34,13 @@ export default async function AdminPage({
       query.section === "servers" ? loadServers() : Promise.resolve(undefined),
       loadServersAlert(),
       query.section === "integrations" ? loadSyncMonitor() : Promise.resolve(undefined),
+      query.section === "ask" ? loadAsk(identity.profile) : Promise.resolve(undefined),
     ]);
     const tasks = query.section === "home" || query.section === "tasks" ? await loadTasks(workspace.projects) : undefined;
     const revolut = Array.isArray(params.revolut) ? params.revolut[0] : params.revolut;
     const withBank = bank ? { ...workspace, bank, bankNotice: revolut && /^[a-z_]{1,40}$/.test(revolut) ? revolut : null } : workspace;
     const withCalendar = calendar ? { ...withBank, calendar } : withBank;
-    const data = { ...withCalendar, ...(checklist ? { checklist } : {}), ...(tasks ? { tasks } : {}), ...(agentActivity ? { agentActivity } : {}), ...(servers ? { servers } : {}), ...(sync ? { sync } : {}), serversAlert };
+    const data = { ...withCalendar, ...(checklist ? { checklist } : {}), ...(tasks ? { tasks } : {}), ...(agentActivity ? { agentActivity } : {}), ...(servers ? { servers } : {}), ...(sync ? { sync } : {}), ...(ask ? { ask } : {}), serversAlert };
     const config = readBusinessOsConfig();
     return (
       <BusinessWorkspace

@@ -1,5 +1,6 @@
 import { Later, Settings } from "@/components/business-os/admin/sections/company";
 import { Projects } from "@/components/business-os/admin/sections/projects";
+import { Ask } from "@/components/business-os/admin/sections/ask";
 import { Bank } from "@/components/business-os/admin/sections/bank";
 import { Calendar } from "@/components/business-os/admin/calendar/calendar";
 import { Audience, Subscriptions } from "@/components/business-os/admin/sections/insights";
@@ -95,6 +96,7 @@ export function AdminSection({
     case "agent":
       return <AgentActivityLog activity={data.agentActivity} />;
     case "ask":
+      return <Ask data={data.ask} />;
     case "appstore":
       return <Later section={query.section} />;
     case "settings":

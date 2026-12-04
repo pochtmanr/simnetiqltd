@@ -42,3 +42,8 @@ export function requireBusinessOsConfig(): BusinessOsConfig {
   if (!config) throw new BusinessOsUnconfiguredError();
   return config;
 }
+
+/** Key for Ask. Optional: without it Ask saves the question and says it is not connected yet. */
+export function readAnthropicKey(): string | null {
+  return read("ANTHROPIC_API_KEY");
+}

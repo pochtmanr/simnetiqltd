@@ -658,9 +658,17 @@ test("today says when the timeline cannot be read instead of showing nothing due
   assert.match(await html("home", { upcoming: { rows: [] } }), /Nothing due/);
 });
 
-test("phase placeholders render for ask and app store", async () => {
-  assert.match(await html("ask"), /Ask is coming next/);
+test("the app store placeholder still renders", async () => {
   assert.match(await html("appstore"), /App Store is coming next/);
+});
+
+test("ask lists chats, offers starter questions and says when Claude is not connected", async () => {
+  const markup = await html("ask", { ask: { threads: [{ id: "t1", title: "Server spend in November", updatedAt: "2026-12-01T10:00:00Z", messages: 2 }], configured: false } });
+  assert.match(markup, /Server spend in November/);
+  assert.match(markup, /Ask about your company/);
+  assert.match(markup, /isn&#x27;t connected to Claude yet/);
+  assert.doesNotMatch(await html("ask", { ask: { threads: [], configured: true } }), /isn&#x27;t connected/);
+  assert.match(await html("ask", { ask: { error: "unavailable" } }), /could not load your chats/);
 });
 
 test("projects lists every product grouped by reporting state, with its figures link", async () => {

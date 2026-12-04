@@ -74,6 +74,9 @@ export const IncomeIcon = make(<><path d="M12 19V7" /><path d="m7 12 5-5 5 5" />
 export const ChartIcon = make(<><path d="M4 20h16" /><path d="M7 16v-5M12 16V7M17 16v-8" /></>);
 export const NoteIcon = make(<><path d="M5 4h14v16H5z" /><path d="M9 4v16" /><path d="M12 9h4M12 13h4" /></>);
 export const SparkIcon = make(<><path d="M12 3v4M12 17v4M3 12h4M17 12h4" /><path d="m7.5 7.5 2 2M14.5 14.5l2 2M16.5 7.5l-2 2M9.5 14.5l-2 2" /></>);
+export const SendIcon = make(<path d="M5 12h13M12 5l7 7-7 7" />);
+export const StopIcon = make(<rect x="7" y="7" width="10" height="10" rx="2" />);
+export const ChatIcon = make(<path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4 3v-3H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z" />);
 export const AppIcon = make(<><rect x="4" y="4" width="16" height="16" rx="4" /><path d="M9 15l3-6 3 6M10 13h4" /></>);
 export const BrainIcon = make(<><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 3 3h0V4z" /><path d="M15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-3 3h0V4z" /></>);
 export const FolderIcon = make(<><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></>);

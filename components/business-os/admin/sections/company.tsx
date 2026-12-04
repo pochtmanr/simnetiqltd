@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { AppSettings } from "@/components/business-os/admin/chrome";
 import { IdentityActions } from "@/components/business-os/identity-actions";
-import { AppIcon, LockIcon, RegistryIcon, ServerIcon, SparkIcon, UserIcon } from "@/components/business-os/ui/icons";
+import { AppIcon, LockIcon, RegistryIcon, ServerIcon, UserIcon } from "@/components/business-os/ui/icons";
 import { Card, CardHead, EmptyState, Section, StatusPill } from "@/components/business-os/ui/primitives";
 import type { IdentityProfile } from "@/lib/business-os/auth/authorize";
 import { loadBosI18n } from "@/lib/business-os/dictionaries";
@@ -9,10 +9,10 @@ import { bosT, type BosTranslate } from "@/lib/business-os/t";
 import { humanize } from "@/lib/business-os/workspace/format";
 
 function laterCopy(section: string, t: BosTranslate): { title: string; icon: ReactNode; body: string } {
-  const key = section === "ask" || section === "appstore" || section === "records" ? section : "records";
+  const key = section === "appstore" || section === "records" ? section : "records";
   return {
     title: t(`sections.settings.later.${key}.title`),
-    icon: key === "ask" ? <SparkIcon /> : key === "appstore" ? <AppIcon /> : <RegistryIcon />,
+    icon: key === "appstore" ? <AppIcon /> : <RegistryIcon />,
     body: t(`sections.settings.later.${key}.body`),
   };
 }
