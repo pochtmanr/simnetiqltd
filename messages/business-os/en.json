@@ -773,6 +773,27 @@
           "upload_incomplete": "The upload did not finish. Try again.",
           "storage_quota_exceeded": "Storage is full (10 GB). Delete files before uploading more."
         }
+      },
+      "overview": {
+        "files": "Files",
+        "folders": "Folders: {n}",
+        "of": "of {quota}",
+        "nearlyFull": "Nearly full",
+        "recent": "Added this week",
+        "recentCaption": "Click to list them",
+        "incomplete": "Unfinished uploads",
+        "needsLook": "Upload again or delete",
+        "allStored": "All stored",
+        "byProject": "By project",
+        "showing": "Showing {label} · {n}",
+        "noneInScope": "No files here",
+        "fromDrive": "Import from Google Drive",
+        "scope": {
+          "recent": "files added this week",
+          "incomplete": "unfinished uploads",
+          "project": "files for {name}",
+          "company": "company-wide files"
+        }
       }
     },
     "calendar": {

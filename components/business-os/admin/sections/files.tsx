@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, t
 import { useRouter } from "next/navigation";
 import { CompanyInfoCard } from "@/components/business-os/admin/sections/company-card";
 import { DrivePanel } from "@/components/business-os/admin/sections/drive";
+import { FilesOverview, inScope, scopeLabel, type FileScope } from "@/components/business-os/admin/sections/files-overview";
 import { explainUpload, uploadDocument } from "@/components/business-os/admin/upload";
 import { useBosT } from "@/components/business-os/i18n-provider";
 import type { BosTranslate } from "@/lib/business-os/t";
@@ -101,6 +102,7 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
   const [newFolderOpen, setNewFolderOpen] = useState(false);
   const [usage, setUsage] = useState<StorageUsage | null>(null);
   const [panel, setPanel] = useState<"files" | "connectors">("files");
+  const [scope, setScope] = useState<FileScope | null>(null);
   const input = useRef<HTMLInputElement>(null);
 
   // The folder lives in the URL so other screens can link straight into one.
@@ -154,7 +156,10 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
   const children = folders.filter((item) => parentOf(item) === folder);
   const byId = useMemo(() => new Map(rows.map((row) => [row.id, row])), [rows]);
   const searching = hits !== null;
-  const visible = searching ? hits.flatMap((hit) => byId.get(hit.id) ?? []) : rows.filter((row) => row.folder === folder);
+  const base = searching ? hits.flatMap((hit) => byId.get(hit.id) ?? []) : scope ? rows : rows.filter((row) => row.folder === folder);
+  const visible = scope ? base.filter((row) => inScope(row, scope)) : base;
+  // Search and the overview filters both list files from every folder, so rows show where they live.
+  const across = searching || scope !== null;
   const snippets = useMemo(() => new Map((hits ?? []).map((hit) => [hit.id, hit.snippet])), [hits]);
 
   useEffect(() => {
@@ -239,7 +244,7 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
           <span className="flex min-w-0 flex-col">
             <span className="truncate font-medium">{row.title}</span>
             {searching && snippets.get(row.id) ? <Snippet text={snippets.get(row.id) ?? ""} /> : null}
-            {searching && row.folder ? <span className="bos-caption">{row.folder}</span> : null}
+            {across && row.folder ? <span className="bos-caption">{row.folder}</span> : null}
           </span>
         </span>
       ),
@@ -275,6 +280,22 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
 
   return (
     <div className="bos-files-layout flex flex-col gap-4">
+      {rows.length > 0 ? (
+        <FilesOverview
+          rows={rows}
+          projects={projects}
+          folderCount={folders.length}
+          usedBytes={usedBytes}
+          quotaBytes={quotaBytes}
+          fileCount={usage?.fileCount ?? null}
+          scope={scope}
+          onScope={(next) => {
+            setScope(next);
+            setPanel("files");
+          }}
+        />
+      ) : null}
+
       <CompanyInfoCard />
 
       <div className="bos-files">
@@ -282,9 +303,10 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
           <button
             type="button"
             className="bos-folder"
-            aria-current={panel === "files" && folder === "" && !searching ? "true" : undefined}
+            aria-current={panel === "files" && folder === "" && !across ? "true" : undefined}
             onClick={() => {
               setPanel("files");
+              setScope(null);
               setFolder("");
             }}
           >
@@ -298,10 +320,11 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
               type="button"
               className="bos-folder"
               style={{ paddingInlineStart: `${10 + 14 * item.split("/").length}px` }}
-              aria-current={panel === "files" && folder === item && !searching ? "true" : undefined}
+              aria-current={panel === "files" && folder === item && !across ? "true" : undefined}
               onClick={() => {
                 setPanel("files");
                 setQuery("");
+                setScope(null);
                 setFolder(item);
               }}
             >
@@ -337,7 +360,7 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
             }}
             onDrop={onDrop}
           >
-            <StorageUsageBar usedBytes={usedBytes} quotaBytes={quotaBytes} fileCount={usage?.fileCount ?? null} t={t} />
+            {rows.length === 0 ? <StorageUsageBar usedBytes={usedBytes} quotaBytes={quotaBytes} fileCount={usage?.fileCount ?? null} t={t} /> : null}
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative min-w-[12rem] flex-1">
                 <span className="pointer-events-none absolute inset-y-0 start-3 flex items-center text-[var(--color-text-dim)]">
@@ -382,7 +405,16 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
 
             {searchError ? <Notice tone="warn">{searchError}</Notice> : null}
 
-            {!searching ? (
+            {scope ? (
+              <div className="bos-notes-active">
+                <span className="bos-caption min-w-0 flex-1 truncate">{t("sections.files.overview.showing", { label: scopeLabel(scope, projects, t), n: visible.length })}</span>
+                <Button variant="ghost" size="sm" onClick={() => setScope(null)}>
+                  {t("sections.notes.clear")}
+                </Button>
+              </div>
+            ) : null}
+
+            {!across ? (
               <div className="bos-crumbs" aria-label={t("sections.files.currentFolderAria")}>
                 <button type="button" aria-current={folder === "" ? "true" : undefined} onClick={() => setFolder("")}>
                   {t("sections.files.allFiles")}
@@ -431,13 +463,13 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
               </Card>
             ) : null}
 
-            {!searching && children.length > 0 ? (
+            {!across && children.length > 0 ? (
               <div className="bos-chips flex flex-wrap gap-2">
                 {children.map((item) => (
                   <button key={item} type="button" className="bos-chip" style={{ paddingInlineEnd: "10px" }} onClick={() => setFolder(item)}>
                     <FolderIcon size={14} />
                     {leafOf(item)}
-                    <span className="bos-caption">{counts.get(item) ?? 0}</span>
+                    <span className="bos-chip__count">{counts.get(item) ?? 0}</span>
                   </button>
                 ))}
               </div>
@@ -462,8 +494,30 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
                       {t("sections.files.noMatchesBody")}
                     </EmptyState>
                   ) : (
-                    <EmptyState icon={<FolderIcon />} title={folder ? t("sections.files.emptyFolderTitle") : t("sections.files.emptyTitle")}>
-                      {canWrite ? t("sections.files.emptyBodyWrite") : t("sections.files.emptyBodyRead")}
+                    <EmptyState
+                      icon={<FolderIcon />}
+                      title={scope ? t("sections.files.overview.noneInScope") : folder ? t("sections.files.emptyFolderTitle") : t("sections.files.emptyTitle")}
+                      action={
+                        scope ? (
+                          <Button size="sm" onClick={() => setScope(null)}>
+                            {t("sections.notes.clear")}
+                          </Button>
+                        ) : canWrite ? (
+                          <span className="flex flex-wrap justify-center gap-2">
+                            <Button size="sm" variant="primary" onClick={() => input.current?.click()}>
+                              <UploadIcon size={14} />
+                              {t("common.upload")}
+                            </Button>
+                            {!folder ? (
+                              <Button size="sm" onClick={() => setPanel("connectors")}>
+                                {t("sections.files.overview.fromDrive")}
+                              </Button>
+                            ) : null}
+                          </span>
+                        ) : undefined
+                      }
+                    >
+                      {scope ? null : canWrite ? t("sections.files.emptyBodyWrite") : t("sections.files.emptyBodyRead")}
                     </EmptyState>
                   )
                 }
