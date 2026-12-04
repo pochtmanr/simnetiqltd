@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { useRouter } from "next/navigation";
 import { useBosLocale, useBosT } from "@/components/business-os/i18n-provider";
 import { businessPost, explainFinanceError } from "@/components/business-os/business-post";
-import { KpiCard } from "@/components/business-os/admin/parts";
+import { KpiCard, StatTile } from "@/components/business-os/admin/parts";
 import { SeriesChart, Sparkline, type ChartRow } from "@/components/business-os/ui/charts";
 import {
   AlertIcon,
@@ -544,24 +544,6 @@ function mbpsText(value: number, t: BosTranslate): string {
 }
 
 type Spend = { amount: number; currency: string | null; group: string; shared: number };
-
-function StatTile({ icon, label, value, caption, tone, bar }: { icon: ReactNode; label: string; value: string; caption: string; tone?: "warn" | "bad"; bar?: number }) {
-  return (
-    <div className="bos-card bos-srv-tile" data-tone={tone}>
-      <span className="bos-srv-tile__label">
-        {icon}
-        {label}
-      </span>
-      <span className="bos-srv-tile__value bos-num">{value}</span>
-      {bar !== undefined ? (
-        <span className="bos-srv-tile__bar" aria-hidden>
-          <span style={{ width: `${Math.max(0, Math.min(100, bar))}%` }} />
-        </span>
-      ) : null}
-      <span className="bos-caption">{caption}</span>
-    </div>
-  );
-}
 
 function NowValue({ color, label, value }: { color: number; label: string; value: string }) {
   return (

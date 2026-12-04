@@ -1,4 +1,5 @@
-import { Later, Projects, Settings } from "@/components/business-os/admin/sections/company";
+import { Later, Settings } from "@/components/business-os/admin/sections/company";
+import { Projects } from "@/components/business-os/admin/sections/projects";
 import { Bank } from "@/components/business-os/admin/sections/bank";
 import { Calendar } from "@/components/business-os/admin/calendar/calendar";
 import { Audience, Subscriptions } from "@/components/business-os/admin/sections/insights";
@@ -52,7 +53,7 @@ export function AdminSection({
     case "integrations":
       return <Sources query={query} data={data} profile={profile} />;
     case "projects":
-      return <Projects data={data} />;
+      return <Projects query={query} data={data} />;
     case "servers":
       return <Servers data={data.servers} canWrite={canWrite} />;
     case "home":

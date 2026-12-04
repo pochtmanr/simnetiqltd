@@ -1,5 +1,6 @@
 import { hasProjectLogo, ProjectLogo } from "@/components/project-logo";
 import { sectionIcon } from "@/components/business-os/admin/nav-icons";
+import { HubLink } from "@/components/business-os/admin/project-links";
 import { ProjectLiveDot, ProjectLiveList } from "@/components/business-os/admin/project-status";
 import { isClosed, TaskMeta } from "@/components/business-os/admin/sections/task-meta";
 import { CompanyStrip } from "@/components/business-os/admin/sections/company-strip";
@@ -7,10 +8,10 @@ import { AttentionCard, HeadlineKpis } from "@/components/business-os/admin/sect
 import { KpiCard } from "@/components/business-os/admin/parts";
 import { loadBosI18n } from "@/lib/business-os/dictionaries";
 import { bosT, type BosTranslate } from "@/lib/business-os/t";
-import { AudienceIcon, ChevronRightIcon, ExternalIcon, ServerIcon, TimelineIcon } from "@/components/business-os/ui/icons";
+import { AudienceIcon, ChevronRightIcon, ServerIcon, TimelineIcon } from "@/components/business-os/ui/icons";
 import { Card, CardHead, EmptyState, Notice, Section, StatusPill } from "@/components/business-os/ui/primitives";
 import { londonDate } from "@/lib/business-os/finance/london";
-import { brandIcon, PROJECT_STACKS, type ProjectStack, type ServerProvider, type StackGroup, type StackLink } from "@/lib/business-os/projects/stack";
+import { PROJECT_STACKS, type ProjectStack, type ServerProvider, type StackGroup } from "@/lib/business-os/projects/stack";
 import { workspaceHref, type WorkspaceQuery } from "@/lib/business-os/workspace/filters";
 import { mauFor, sourceStateFor, type SourceState } from "@/lib/business-os/workspace/derive";
 import { formatDate, groupDigits, periodLabel } from "@/lib/business-os/workspace/format";
@@ -331,33 +332,6 @@ function ServerHost({ host, t }: { host: ServerProvider; t: BosTranslate }) {
           </li>
         ))}
       </ul>
-    </div>
-  );
-}
-
-function HubLink({ link }: { link: StackLink }) {
-  const icon = brandIcon(link);
-  const tooltip = link.note ? `${link.label} — ${link.note}` : link.label;
-  const body = (
-    <>
-      <span className="bos-hub-link__title">
-        {icon ? (
-          // eslint-disable-next-line @next/next/no-img-element -- tiny static brand mark; next/image adds nothing here.
-          <img src={icon.src} alt="" width={16} height={16} className={`bos-hub-provider-logo${icon.dark ? " bos-hub-brand--dark" : ""}`} />
-        ) : null}
-        <span className="bos-hub-link__label">{link.label}</span>
-        {link.href ? <ExternalIcon size={12} /> : null}
-      </span>
-      {link.note ? <span className="bos-caption truncate">{link.note}</span> : null}
-    </>
-  );
-  return link.href ? (
-    <a className="bos-hub-link" href={link.href} target="_blank" rel="noopener noreferrer" title={tooltip}>
-      {body}
-    </a>
-  ) : (
-    <div className="bos-hub-link" title={tooltip}>
-      {body}
     </div>
   );
 }

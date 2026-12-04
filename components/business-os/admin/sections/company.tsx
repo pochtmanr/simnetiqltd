@@ -1,64 +1,12 @@
 import type { ReactNode } from "react";
 import { AppSettings } from "@/components/business-os/admin/chrome";
 import { IdentityActions } from "@/components/business-os/identity-actions";
-import { AppIcon, LockIcon, ProjectIcon, RegistryIcon, ServerIcon, SparkIcon, UserIcon } from "@/components/business-os/ui/icons";
+import { AppIcon, LockIcon, RegistryIcon, ServerIcon, SparkIcon, UserIcon } from "@/components/business-os/ui/icons";
 import { Card, CardHead, EmptyState, Section, StatusPill } from "@/components/business-os/ui/primitives";
 import type { IdentityProfile } from "@/lib/business-os/auth/authorize";
 import { loadBosI18n } from "@/lib/business-os/dictionaries";
 import { bosT, type BosTranslate } from "@/lib/business-os/t";
 import { humanize } from "@/lib/business-os/workspace/format";
-import type { WorkspaceData } from "@/lib/business-os/workspace/load";
-
-export async function Projects({ data }: { data: WorkspaceData }) {
-  const { dictionary } = await loadBosI18n();
-  const t: BosTranslate = (path, vars) => bosT(dictionary, path, vars);
-  const exclusions = data.company.report?.exclusions ?? data.byProject.flatMap((project) => project.report?.exclusions ?? []);
-  if (data.projects.length === 0) {
-    return (
-      <Card>
-        <EmptyState icon={<ProjectIcon />} title={t("sections.settings.noProjectsTitle")} />
-      </Card>
-    );
-  }
-  return (
-    <Card className="overflow-hidden">
-      <table className="bos-table" aria-label={t("sections.settings.projectsAria")}>
-        <thead>
-          <tr>
-            <th>{t("sections.settings.colProject")}</th>
-            <th>{t("sections.settings.colState")}</th>
-            <th>{t("sections.settings.colReporting")}</th>
-            <th className="hidden md:table-cell">{t("sections.settings.colNote")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.projects.map((project) => {
-            const exclusion = exclusions.find((item) => item.projectSlug === project.slug);
-            return (
-              <tr key={project.id}>
-                <td>
-                  <span className="font-medium">{project.name}</span>
-                  <span className="bos-caption block bos-mono">{project.slug}</span>
-                </td>
-                <td>
-                  <StatusPill status={project.state} label={humanize(project.state)} t={t} />
-                </td>
-                <td>
-                  {project.reportingEnabled ? (
-                    <StatusPill status="active" label={t("sections.settings.reportingOn")} t={t} />
-                  ) : (
-                    <StatusPill status="unconfigured" label={t("sections.settings.reportingDisabled")} t={t} />
-                  )}
-                </td>
-                <td className="bos-caption hidden md:table-cell">{exclusion ? humanize(exclusion.reason) : "—"}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </Card>
-  );
-}
 
 function laterCopy(section: string, t: BosTranslate): { title: string; icon: ReactNode; body: string } {
   const key = section === "ask" || section === "appstore" || section === "records" ? section : "records";

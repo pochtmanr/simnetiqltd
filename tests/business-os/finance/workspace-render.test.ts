@@ -663,6 +663,13 @@ test("phase placeholders render for ask and app store", async () => {
   assert.match(await html("appstore"), /App Store is coming next/);
 });
 
+test("projects lists every product grouped by reporting state, with its figures link", async () => {
+  const markup = await html("projects");
+  assert.match(markup, /Doppler VPN/);
+  assert.match(markup, /Links only|Reporting|Setting up/);
+  assert.match(markup, /Sites up/);
+});
+
 const documentRow = {
   id: "d1",
   title: "Hetzner invoice",

@@ -1204,14 +1204,7 @@
       "brokerEnabled": "Enabled",
       "brokerOff": "Off until staging proof",
       "settings": "Settings",
-      "projectsAria": "Projects",
-      "colProject": "Project",
-      "colState": "State",
-      "colReporting": "Reporting",
-      "colNote": "Note",
       "noProjectsTitle": "No projects yet",
-      "reportingOn": "On",
-      "reportingDisabled": "Reporting disabled",
       "laterNotAvailable": "It is not available in this workspace yet.",
       "later": {
         "records": {
@@ -1511,6 +1504,61 @@
         "incidents30": "{n} in the last 30 days"
       },
       "mbps": "{n} Mbit/s"
+    },
+    "projects": {
+      "checking": "Checking sites…",
+      "allUp": "All sites up",
+      "someDown": "{n} down",
+      "everyMinute": "Sites are checked every minute",
+      "figuresFor": "Figures for {period}",
+      "kpi": {
+        "projects": "Tracked projects",
+        "projectsCaption": "{n} reporting figures",
+        "sites": "Sites up",
+        "sources": "Data sources synced",
+        "sourcesCaption": "Open Sources for the detail",
+        "failing": "{n} failing",
+        "sales": "Sales, all projects"
+      },
+      "listTitle": "Projects",
+      "listMeta": "{n} products, problems first in each group.",
+      "groups": {
+        "reporting": "Reporting",
+        "setup": "Setting up",
+        "links": "Links only"
+      },
+      "groupHint": {
+        "reporting": "Figures count in the company report",
+        "setup": "Tracked, figures not in the report yet",
+        "links": "Sites and consoles, no data source"
+      },
+      "notTracked": "Not tracked",
+      "state": {
+        "verified": "Verified",
+        "unverified": "Unverified"
+      },
+      "reportingOn": "Reporting on",
+      "reportingOff": "Reporting off",
+      "sales": "sales",
+      "users": "monthly users",
+      "noSites": "No sites",
+      "openPage": "Open project page",
+      "openFigures": "Figures",
+      "excluded": "Left out of the company report: {reason}.",
+      "tile": {
+        "sales": "Sales",
+        "salesCaption": "What customers paid this period",
+        "net": "Net proceeds",
+        "netCaption": "After store and payment fees",
+        "profit": "Operating profit",
+        "profitCaption": "After direct costs and expenses",
+        "users": "Monthly users",
+        "usersCaption": "Website visitors from Google Analytics",
+        "usersNone": "No analytics imported"
+      },
+      "untrackedBody": "This product has links but no data source, so there are no figures for it.",
+      "sites": "Sites",
+      "data": "Data source"
     }
   },
   "brain": {

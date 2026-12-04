@@ -36,12 +36,17 @@ export function KpiCard({
   delta,
   caption,
   value,
+  onClick,
+  pressed,
   t,
 }: {
   label: string;
   icon?: ReactNode;
   metric?: MoneyMetric | null;
   href?: string;
+  /** Makes the card a toggle, for cards that filter the list below them. */
+  onClick?: () => void;
+  pressed?: boolean;
   spark?: (number | null)[];
   delta?: { text: string; tone: "ok" | "bad" | "muted" } | null;
   caption?: ReactNode;
@@ -74,12 +79,38 @@ export function KpiCard({
       </div>
     </>
   );
+  if (onClick) {
+    return (
+      <button type="button" className="bos-card bos-kpi bos-kpi--toggle" aria-pressed={pressed} onClick={onClick}>
+        {body}
+      </button>
+    );
+  }
   return href ? (
     <a href={href} className="bos-card bos-kpi">
       {body}
     </a>
   ) : (
     <div className="bos-card bos-kpi">{body}</div>
+  );
+}
+
+/** Small figure card: label with icon, big value, optional bar, one line of context. */
+export function StatTile({ icon, label, value, caption, tone, bar }: { icon: ReactNode; label: string; value: string; caption: string; tone?: "warn" | "bad"; bar?: number }) {
+  return (
+    <div className="bos-card bos-srv-tile" data-tone={tone}>
+      <span className="bos-srv-tile__label">
+        {icon}
+        {label}
+      </span>
+      <span className="bos-srv-tile__value bos-num">{value}</span>
+      {bar !== undefined ? (
+        <span className="bos-srv-tile__bar" aria-hidden>
+          <span style={{ width: `${Math.max(0, Math.min(100, bar))}%` }} />
+        </span>
+      ) : null}
+      <span className="bos-caption">{caption}</span>
+    </div>
   );
 }
 

@@ -38,7 +38,8 @@ function subscribe(listener: () => void) {
   };
 }
 
-function useHealth() {
+/** Latest result per checked URL, shared with every other subscriber; null until the first check returns. */
+export function useHealth() {
   return useSyncExternalStore(subscribe, () => results, () => null);
 }
 
