@@ -114,19 +114,27 @@ function lastComplete(list: Point[], pick: (point: Point) => number | null): num
 
 export type VmMetrics = { cpu: (number | null)[]; memFree: (number | null)[]; netIn: number | null; flowsRate: number | null; cpuCredits: number | null };
 
-const VM_METRICS = ["Percentage CPU", "Available Memory Percentage", "Network In Total", "Inbound Flows Maximum Creation Rate", "CPU Credits Remaining"];
+// "Network In" (billable traffic only) is the fallback: on some VMs, vpn-ca for one
+// (checked 2026-12-04), Azure returns an empty series for "Network In Total".
+const VM_METRICS = ["Percentage CPU", "Available Memory Percentage", "Network In Total", "Network In", "Inbound Flows Maximum Creation Rate", "CPU Credits Remaining"];
 
 export async function vmMetrics(context: AzureContext, vmId: string): Promise<VmMetrics> {
   const names = VM_METRICS.map(encodeURIComponent).join(",");
   const body = await arm(context, `${vmId}/providers/Microsoft.Insights/metrics?api-version=2023-10-01&metricnames=${names}&timespan=PT30M&interval=PT5M&aggregation=Average,Total,Maximum`);
+  return metricsFromBody(body);
+}
+
+/** Turns an Azure Monitor metrics response into the readings the rules use. */
+export function metricsFromBody(body: Record<string, unknown>): VmMetrics {
   const cpu = points(body, "Percentage CPU");
   const mem = points(body, "Available Memory Percentage");
   // Drop the newest (partial) bucket, keep the three before it.
   const lastThree = (list: Point[]) => list.slice(0, -1).slice(-3).map((point) => num(point.average));
+  const total = (point: Point) => num(point.total);
   return {
     cpu: lastThree(cpu),
     memFree: lastThree(mem),
-    netIn: lastComplete(points(body, "Network In Total"), (point) => num(point.total)),
+    netIn: lastComplete(points(body, "Network In Total"), total) ?? lastComplete(points(body, "Network In"), total),
     flowsRate: lastComplete(points(body, "Inbound Flows Maximum Creation Rate"), (point) => num(point.maximum)),
     cpuCredits: lastComplete(points(body, "CPU Credits Remaining"), (point) => num(point.average) ?? num(point.maximum)),
   };
