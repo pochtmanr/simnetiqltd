@@ -6,9 +6,10 @@ import { useBosT } from "@/components/business-os/i18n-provider";
 import { KpiCard, StatTile } from "@/components/business-os/admin/parts";
 import { HubLink } from "@/components/business-os/admin/project-links";
 import { ProjectLiveDot, ProjectLiveList, useHealth } from "@/components/business-os/admin/project-status";
-import { AudienceIcon, CashIcon, ChartIcon, ChevronDownIcon, ProjectIcon, SalesIcon, SourcesIcon } from "@/components/business-os/ui/icons";
+import { AudienceIcon, CashIcon, ChartIcon, ChevronDownIcon, ChevronRightIcon, ProjectIcon, SalesIcon, SourcesIcon } from "@/components/business-os/ui/icons";
 import { Sheet, useIsMobile } from "@/components/business-os/ui/overlay";
-import { ButtonLink, Card, CardHead, Chip, Notice, StatusPill, type Tone } from "@/components/business-os/ui/primitives";
+import { Button, ButtonLink, Card, CardHead, Chip, EmptyState, Notice, StatusPill, type Tone } from "@/components/business-os/ui/primitives";
+import { inProjectScope, type ProjectScope } from "@/components/business-os/admin/sections/project-scope";
 import type { StackGroup } from "@/lib/business-os/projects/stack";
 import type { HealthResult } from "@/lib/business-os/projects/health";
 import type { BosTranslate } from "@/lib/business-os/t";
@@ -57,6 +58,8 @@ export function ProjectsBoard({ items, sales, period, sourcesHref }: { items: Pr
   const mobile = useIsMobile();
   const health = useHealth();
   const [openSlug, setOpenSlug] = useState<string | null>(null);
+  const [scope, setScope] = useState<ProjectScope | null>(null);
+  const toggle = (next: ProjectScope) => setScope((current) => (current === next ? null : next));
 
   const tracked = items.filter((item) => item.state !== null);
   const reporting = tracked.filter((item) => item.reporting).length;
@@ -67,7 +70,7 @@ export function ProjectsBoard({ items, sales, period, sourcesHref }: { items: Pr
   const failing = tracked.filter((item) => item.source?.status === "failing" || item.source?.status === "degraded").length;
   const groups = GROUPS.map((group) => ({
     group,
-    items: items.filter((item) => groupOf(item) === group).sort((a, b) => trouble(a, health) - trouble(b, health) || a.name.localeCompare(b.name)),
+    items: items.filter((item) => groupOf(item) === group && (!scope || inProjectScope(item, scope, health))).sort((a, b) => trouble(a, health) - trouble(b, health) || a.name.localeCompare(b.name)),
   })).filter((entry) => entry.items.length > 0);
   const selected = openSlug ? items.find((item) => item.slug === openSlug) : undefined;
   const allUp = checked.length === urls.length && up === urls.length;
@@ -89,6 +92,8 @@ export function ProjectsBoard({ items, sales, period, sourcesHref }: { items: Pr
           icon={<ProjectIcon />}
           value={`${tracked.length}/${items.length}`}
           caption={t("sections.projects.kpi.projectsCaption", { n: reporting })}
+          onClick={() => toggle("reporting")}
+          pressed={scope === "reporting"}
           t={t}
         />
         <KpiCard
@@ -96,6 +101,8 @@ export function ProjectsBoard({ items, sales, period, sourcesHref }: { items: Pr
           icon={<ChartIcon />}
           value={checked.length < urls.length ? "…" : `${up}/${urls.length}`}
           delta={checked.length < urls.length ? null : up < urls.length ? { text: t("sections.projects.someDown", { n: urls.length - up }), tone: "bad" } : { text: t("sections.projects.allUp"), tone: "ok" }}
+          onClick={() => toggle("down")}
+          pressed={scope === "down"}
           t={t}
         />
         <KpiCard
@@ -104,14 +111,39 @@ export function ProjectsBoard({ items, sales, period, sourcesHref }: { items: Pr
           value={`${synced}/${tracked.length}`}
           delta={failing ? { text: t("sections.projects.kpi.failing", { n: failing }), tone: "bad" } : null}
           caption={t("sections.projects.kpi.sourcesCaption")}
-          href={sourcesHref}
+          onClick={() => toggle("failing")}
+          pressed={scope === "failing"}
           t={t}
         />
         <KpiCard label={t("sections.projects.kpi.sales")} icon={<SalesIcon />} metric={sales} caption={period} t={t} />
       </div>
 
+      {scope ? (
+        <div className="bos-notes-active">
+          <span className="bos-caption min-w-0 flex-1 truncate">{t("sections.projects.showing", { label: t(`sections.projects.scope.${scope}`), n: groups.reduce((sum, entry) => sum + entry.items.length, 0) })}</span>
+          <Button variant="ghost" size="sm" onClick={() => setScope(null)}>
+            {t("sections.notes.clear")}
+          </Button>
+        </div>
+      ) : null}
+
       <Card>
-        <CardHead title={t("sections.projects.listTitle")} meta={t("sections.projects.listMeta", { n: items.length })} />
+        <CardHead
+          title={t("sections.projects.listTitle")}
+          meta={t("sections.projects.listMeta", { n: items.length })}
+          actions={
+            <a className="bos-caption bos-link" href={sourcesHref}>
+              {t("sections.today.openSources")}
+            </a>
+          }
+        />
+        {groups.length === 0 ? (
+          <EmptyState icon={<ProjectIcon />} title={t("sections.projects.noneInScope")}>
+            <Button size="sm" onClick={() => setScope(null)}>
+              {t("sections.notes.clear")}
+            </Button>
+          </EmptyState>
+        ) : null}
         {groups.map(({ group, items: rows }) => {
           const label = t(`sections.projects.groups.${group}`);
           return (
@@ -227,6 +259,12 @@ function ProjectRow({
           <span className="bos-srv__status">{item.health.length ? <ProjectLiveDot urls={item.health} /> : <span className="bos-caption">{t("sections.projects.noSites")}</span>}</span>
           <ChevronDownIcon size={16} className="bos-srv__chev" />
         </button>
+        {item.pageHref ? (
+          <a className="bos-btn bos-proj__open" data-variant="ghost" data-size="sm" href={item.pageHref} title={t("sections.projects.openPage")}>
+            <span className="bos-desktop-only">{t("sections.projects.openPage")}</span>
+            <ChevronRightIcon size={16} />
+          </a>
+        ) : null}
       </div>
       {shownInline ? (
         <div id={detailId} className="bos-srv__detail">
@@ -297,8 +335,12 @@ function ProjectDetail({ item, t }: { item: ProjectItem; t: BosTranslate }) {
           </Card>
         ) : null}
         {item.groups.map((group) => (
-          <Card key={group.title}>
-            <CardHead title={group.title} meta={String(group.links.length)} />
+          <details key={group.title} className="bos-acc bos-card">
+            <summary className="bos-acc__head">
+              <span className="bos-h3">{group.title}</span>
+              <span className="bos-chip__count">{group.links.length}</span>
+              <ChevronDownIcon size={16} className="bos-acc__chev" />
+            </summary>
             <div className="bos-hub-group">
               <ul className="bos-hub-links">
                 {group.links.map((link) => (
@@ -308,7 +350,7 @@ function ProjectDetail({ item, t }: { item: ProjectItem; t: BosTranslate }) {
                 ))}
               </ul>
             </div>
-          </Card>
+          </details>
         ))}
       </div>
     </div>

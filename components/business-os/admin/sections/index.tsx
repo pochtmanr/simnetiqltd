@@ -14,7 +14,8 @@ import { CashAndPayouts, Statements } from "@/components/business-os/admin/secti
 import { Overview } from "@/components/business-os/admin/sections/overview";
 import { Sources } from "@/components/business-os/admin/sections/sources";
 import { Servers } from "@/components/business-os/admin/sections/servers";
-import { ProjectPage, Today } from "@/components/business-os/admin/sections/today";
+import { Today } from "@/components/business-os/admin/sections/today";
+import { ProjectPage } from "@/components/business-os/admin/sections/project-page";
 import type { IdentityProfile } from "@/lib/business-os/auth/authorize";
 import { CHECKLIST_FOLDER } from "@/lib/business-os/company/checklist";
 import { londonDate } from "@/lib/business-os/finance/london";

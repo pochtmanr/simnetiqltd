@@ -4,7 +4,7 @@ import { Card, EmptyState } from "@/components/business-os/ui/primitives";
 import { loadBosI18n } from "@/lib/business-os/dictionaries";
 import { PROJECT_STACKS } from "@/lib/business-os/projects/stack";
 import { bosT, type BosTranslate } from "@/lib/business-os/t";
-import { headlineMetrics, mauFor, primaryReport, sourceStateFor } from "@/lib/business-os/workspace/derive";
+import { headlineMetrics, mauFor, primaryReport, projectFigures, sourceStateFor } from "@/lib/business-os/workspace/derive";
 import { workspaceHref, type WorkspaceQuery } from "@/lib/business-os/workspace/filters";
 import { humanize, periodLabel } from "@/lib/business-os/workspace/format";
 import type { WorkspaceData } from "@/lib/business-os/workspace/load";
@@ -28,8 +28,6 @@ export async function Projects({ query, data }: { query: WorkspaceQuery; data: W
   const items: ProjectItem[] = slugs.map((slug) => {
     const stack = PROJECT_STACKS.find((item) => item.slug === slug);
     const row = data.projects.find((item) => item.slug === slug);
-    const report = data.byProject.find((item) => item.slug === slug);
-    const { metrics, limit } = headlineMetrics(report?.report?.buckets[0]);
     const source = row ? sourceStateFor(data, slug, t) : null;
     const exclusion = exclusions.find((item) => item.projectSlug === slug);
     return {
@@ -41,7 +39,7 @@ export async function Projects({ query, data }: { query: WorkspaceQuery; data: W
       exclusion: exclusion ? humanize(exclusion.reason) : null,
       source: source ? { status: source.status, label: source.label, tone: source.tone } : null,
       mau: row ? mauFor(data, slug) : null,
-      figures: row ? { sales: metrics?.gross_customer_sales ?? null, net: metrics?.net_proceeds ?? null, profit: metrics?.operating_profit ?? null, limit: limit ?? report?.error ?? null } : null,
+      figures: projectFigures(data, slug),
       health: stack?.health ?? [],
       groups: stack?.groups ?? [],
       pageHref: stack ? workspaceHref(BASE, query, { section: "project", project: slug, metric: null }) : null,

@@ -82,7 +82,7 @@
         "description": "Connections, datasets, sync runs and quarantine."
       },
       "projects": {
-        "label": "Projects",
+        "label": "All projects",
         "description": "Products and their reporting status."
       },
       "servers": {
@@ -158,7 +158,32 @@
     "chipSource": "Source: {name}",
     "chipStatus": "Status: {name}",
     "chipDrill": "Drill: {name}",
-    "serverNeedsAttentionAria": "A server needs attention"
+    "serverNeedsAttentionAria": "A server needs attention",
+    "logWin": "Log a win",
+    "palette": {
+      "title": "Quick actions",
+      "search": "Search…",
+      "placeholder": "Jump to a tab, project or action…",
+      "empty": "Nothing matches.",
+      "move": "move",
+      "open": "open",
+      "ask": "Ask Claude: “{text}”",
+      "askHint": "Opens Ask with this question ready to send",
+      "newExpense": "New expense",
+      "newIncome": "New income",
+      "newTask": "New task",
+      "newTaskHint": "Open Tasks to add one",
+      "newNote": "New note",
+      "newNoteHint": "Open Notes to write one",
+      "upload": "Upload a file",
+      "uploadHint": "Open Files to upload",
+      "groups": {
+        "actions": "Actions",
+        "projects": "Projects",
+        "goto": "Go to",
+        "ask": "Ask"
+      }
+    }
   },
   "auth": {
     "signIn": "Sign in",
@@ -408,7 +433,9 @@
     "no": "No",
     "all": "All",
     "none": "None",
-    "comingNext": "Coming next."
+    "comingNext": "Coming next.",
+    "collapse": "Collapse",
+    "expand": "Expand"
   },
   "sections": {
     "overview": {
@@ -794,7 +821,12 @@
           "project": "files for {name}",
           "company": "company-wide files"
         }
-      }
+      },
+      "foldersTitle": "Folders",
+      "folderMeta": "{n} files · {size}",
+      "folderMetaOne": "1 file · {size}",
+      "recentTitle": "All files, newest first",
+      "filesTitle": "Files in this folder"
     },
     "calendar": {
       "loadError": "The calendar couldn't load",
@@ -1320,7 +1352,8 @@
       "checklistUnavailable": "Checklist unavailable",
       "checklistMissing": "{missing} required still missing. Open the checklist.",
       "checklistComplete": "Every required document is on file.",
-      "checklistOpen": "Open the checklist."
+      "checklistOpen": "Open the checklist.",
+      "companyStripShort": "No. {number}"
     },
     "insights": {
       "subscriptionsUnavailable": "Subscription snapshots are unavailable.",
@@ -1549,7 +1582,7 @@
         "projectsCaption": "{n} reporting figures",
         "sites": "Sites up",
         "sources": "Data sources synced",
-        "sourcesCaption": "Open Sources for the detail",
+        "sourcesCaption": "Tap to list the failing ones",
         "failing": "{n} failing",
         "sales": "Sales, all projects"
       },
@@ -1591,7 +1624,15 @@
       },
       "untrackedBody": "This product has links but no data source, so there are no figures for it.",
       "sites": "Sites",
-      "data": "Data source"
+      "data": "Data source",
+      "allProjects": "All projects",
+      "showing": "Showing {label} · {n}",
+      "scope": {
+        "reporting": "projects in the report",
+        "down": "projects with a site down",
+        "failing": "projects whose data source fails"
+      },
+      "noneInScope": "No projects match this filter."
     },
     "ask": {
       "unavailable": "Ask could not load your chats. Reload to try again.",
@@ -2260,8 +2301,6 @@
     },
     "infoCard": {
       "title": "Company info",
-      "hide": "Hide",
-      "show": "Show",
       "caption": "Copy fields for SaaS and government forms. No bank details here.",
       "copy": "Copy {label}"
     }

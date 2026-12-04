@@ -20,7 +20,7 @@ import {
   ProjectIcon,
   SunIcon,
 } from "@/components/business-os/admin/nav-icons";
-import { MonitorIcon } from "@/components/business-os/ui/icons";
+import { MonitorIcon, SendIcon } from "@/components/business-os/ui/icons";
 import { MenuLink, Popover, Sheet, useSheetClose } from "@/components/business-os/ui/overlay";
 import { Button } from "@/components/business-os/ui/primitives";
 import { useTheme, type ThemeChoice } from "@/components/theme-provider";
@@ -132,7 +132,7 @@ function NewEntryChooser({ onPick }: { onPick: (kind: "expense" | "manual_income
   );
 }
 
-function EntrySheet({ kind, onClose, projects, categories, project }: { kind: "expense" | "manual_income" | null; onClose: () => void; projects: Projects; categories: Categories; project: string | null }) {
+export function EntrySheet({ kind, onClose, projects, categories, project }: { kind: "expense" | "manual_income" | null; onClose: () => void; projects: Projects; categories: Categories; project: string | null }) {
   const t = useBosT();
   return (
     <Sheet open={kind !== null} onClose={onClose} title={kind === "manual_income" ? t("chrome.newIncome") : t("chrome.newExpense")}>
@@ -147,6 +147,7 @@ export function NewEntryButton({
   project,
   kind,
   label,
+  fly = false,
 }: {
   projects: Projects;
   categories: Categories;
@@ -154,10 +155,40 @@ export function NewEntryButton({
   /** Skip the chooser and open this form directly. */
   kind?: "expense" | "manual_income";
   label?: string;
+  /** The Dashboard's main button: on hover the label turns into a win and a paper plane takes off. */
+  fly?: boolean;
 }) {
   const t = useBosT();
   const entryLabel = label === undefined ? t("chrome.newEntry") : label;
   const [open, setOpen] = useState<"expense" | "manual_income" | null>(null);
+  if (fly && !kind) {
+    return (
+      <>
+        <Popover
+          title={t("chrome.newEntry")}
+          align="end"
+          variant="primary"
+          buttonClassName="bos-fly"
+          label={
+            <>
+              <span className="bos-fly__icon" aria-hidden>
+                <SendIcon size={16} />
+              </span>
+              <span className="bos-fly__labels">
+                <span className="bos-fly__label">{entryLabel}</span>
+                <span className="bos-fly__label bos-fly__label--win" aria-hidden>
+                  {t("chrome.logWin")}
+                </span>
+              </span>
+            </>
+          }
+        >
+          <NewEntryChooser onPick={(next) => setOpen(next)} />
+        </Popover>
+        <EntrySheet kind={open} onClose={() => setOpen(null)} projects={projects} categories={categories} project={project} />
+      </>
+    );
+  }
   return (
     <>
       {kind ? (

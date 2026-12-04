@@ -112,6 +112,16 @@ export function headlineMetrics(bucket: ReportBucket | null | undefined): { metr
   return { metrics: null, limit: bucket.gbp.reason };
 }
 
+export type ProjectFigures = { sales: MoneyMetric | null; net: MoneyMetric | null; profit: MoneyMetric | null; limit: string | null };
+
+/** One tracked project's headline figures for the window; null when it has no business_os.projects row. Shared by the board and the project page. */
+export function projectFigures(data: WorkspaceData, slug: string): ProjectFigures | null {
+  if (!data.projects.some((row) => row.slug === slug)) return null;
+  const report = data.byProject.find((item) => item.slug === slug);
+  const { metrics, limit } = headlineMetrics(report?.report?.buckets[0]);
+  return { sales: metrics?.gross_customer_sales ?? null, net: metrics?.net_proceeds ?? null, profit: metrics?.operating_profit ?? null, limit: limit ?? report?.error ?? null };
+}
+
 /** True when any source connection is not healthy, or health could not be read. */
 export function sourcesNeedAttention(data: WorkspaceData): boolean {
   if ("error" in data.health) return data.connections.length > 0;

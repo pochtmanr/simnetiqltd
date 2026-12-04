@@ -1,6 +1,7 @@
 import { CopyControl } from "@/components/business-os/ui/copy-control";
 import { DeadlineRow } from "@/components/business-os/admin/sections/deadline-row";
-import { ButtonLink, Card, CardHead } from "@/components/business-os/ui/primitives";
+import { FoldCard } from "@/components/business-os/ui/fold";
+import { ButtonLink } from "@/components/business-os/ui/primitives";
 import type { BosTranslate } from "@/lib/business-os/t";
 import { checklistProgress, checklistRows, CHECKLIST_FOLDER } from "@/lib/business-os/company/checklist";
 import { upcomingDeadlines } from "@/lib/business-os/company/deadlines";
@@ -31,16 +32,16 @@ export function CompanyStrip({ query, checklist, t }: { query: WorkspaceQuery; c
   const deadlines = upcomingDeadlines(companyDatesFrom(saved), today, 3);
 
   return (
-    <Card>
-      <CardHead
-        title={COMPANY_PROFILE.legalName}
-        meta={t("sections.today.companyStripMeta")}
-        actions={
-          <ButtonLink variant="ghost" size="sm" href={filesHref}>
-            {t("sections.today.companyDocuments")}
-          </ButtonLink>
-        }
-      />
+    // Folded on phones so the day's work is above the fold; the summary line still says how the paperwork stands.
+    <FoldCard
+      title={COMPANY_PROFILE.legalName}
+      meta={progress ? `${t("sections.today.companyStripShort", { number: saved?.companyNumber ?? COMPANY_PROFILE.companyNumber })} · ${t("sections.today.checklistProgress", { onFile: String(progress.onFile), required: String(progress.required) })}` : t("sections.today.companyStripMeta")}
+      actions={
+        <ButtonLink variant="ghost" size="sm" href={filesHref} className="bos-desktop-only">
+          {t("sections.today.companyDocuments")}
+        </ButtonLink>
+      }
+    >
       <div className="bos-company-strip">
         <div className="bos-facts">
           <Fact label={t("sections.today.companyNumber")} value={saved?.companyNumber ?? COMPANY_PROFILE.companyNumber} t={t} />
@@ -75,6 +76,6 @@ export function CompanyStrip({ query, checklist, t }: { query: WorkspaceQuery; c
           </ul>
         </div>
       </div>
-    </Card>
+    </FoldCard>
   );
 }

@@ -141,25 +141,29 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
   }, [rows]);
 
   const folders = useMemo(() => allFolders(rows, madeFolders), [rows, madeFolders]);
-  const counts = useMemo(() => {
-    const map = new Map<string, number>();
+  const [counts, sizes] = useMemo(() => {
+    const count = new Map<string, number>();
+    const size = new Map<string, number>();
     for (const row of rows) {
       let current = row.folder;
-      map.set("", (map.get("") ?? 0) + 1);
+      count.set("", (count.get("") ?? 0) + 1);
       while (current) {
-        map.set(current, (map.get(current) ?? 0) + 1);
+        count.set(current, (count.get(current) ?? 0) + 1);
+        size.set(current, (size.get(current) ?? 0) + (row.byteSize ?? 0));
         current = parentOf(current);
       }
     }
-    return map;
+    return [count, size];
   }, [rows]);
   const children = folders.filter((item) => parentOf(item) === folder);
   const byId = useMemo(() => new Map(rows.map((row) => [row.id, row])), [rows]);
   const searching = hits !== null;
-  const base = searching ? hits.flatMap((hit) => byId.get(hit.id) ?? []) : scope ? rows : rows.filter((row) => row.folder === folder);
+  // "All files" means every file, newest first, like a drive's home; a folder lists only what sits directly in it.
+  const base = searching ? hits.flatMap((hit) => byId.get(hit.id) ?? []) : scope || folder === "" ? rows : rows.filter((row) => row.folder === folder);
   const visible = scope ? base.filter((row) => inScope(row, scope)) : base;
-  // Search and the overview filters both list files from every folder, so rows show where they live.
   const across = searching || scope !== null;
+  // Lists drawn from more than one folder show where each file lives.
+  const mixed = across || folder === "";
   const snippets = useMemo(() => new Map((hits ?? []).map((hit) => [hit.id, hit.snippet])), [hits]);
 
   useEffect(() => {
@@ -244,7 +248,12 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
           <span className="flex min-w-0 flex-col">
             <span className="truncate font-medium">{row.title}</span>
             {searching && snippets.get(row.id) ? <Snippet text={snippets.get(row.id) ?? ""} /> : null}
-            {across && row.folder ? <span className="bos-caption">{row.folder}</span> : null}
+            {mixed && row.folder ? (
+              <span className="bos-caption inline-flex items-center gap-1">
+                <FolderIcon size={12} />
+                {row.folder}
+              </span>
+            ) : null}
           </span>
         </span>
       ),
@@ -280,6 +289,8 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
 
   return (
     <div className="bos-files-layout flex flex-col gap-4">
+      {/* First on phones, folded until tapped; on wide screens CSS moves it to the side column. */}
+      <CompanyInfoCard />
       {rows.length > 0 ? (
         <FilesOverview
           rows={rows}
@@ -295,8 +306,6 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
           }}
         />
       ) : null}
-
-      <CompanyInfoCard />
 
       <div className="bos-files">
         <nav className="bos-files__tree" aria-label={t("sections.files.foldersAria")}>
@@ -464,17 +473,31 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
             ) : null}
 
             {!across && children.length > 0 ? (
-              <div className="bos-chips flex flex-wrap gap-2">
-                {children.map((item) => (
-                  <button key={item} type="button" className="bos-chip" style={{ paddingInlineEnd: "10px" }} onClick={() => setFolder(item)}>
-                    <FolderIcon size={14} />
-                    {leafOf(item)}
-                    <span className="bos-chip__count">{counts.get(item) ?? 0}</span>
-                  </button>
-                ))}
-              </div>
+              <section className="flex flex-col gap-2" aria-label={t("sections.files.foldersTitle")}>
+                <p className="bos-label">{t("sections.files.foldersTitle")}</p>
+                <ul className="bos-ftiles">
+                  {children.map((item) => (
+                    <li key={item}>
+                      <button type="button" className="bos-ftile" onClick={() => setFolder(item)}>
+                        <span className="bos-ftile__icon" aria-hidden>
+                          <FolderIcon size={26} />
+                        </span>
+                        <span className="bos-ftile__name" title={leafOf(item)}>
+                          {leafOf(item)}
+                        </span>
+                        <span className="bos-caption">
+                          {t(counts.get(item) === 1 ? "sections.files.folderMetaOne" : "sections.files.folderMeta", { n: counts.get(item) ?? 0, size: formatBytes(sizes.get(item) ?? 0) })}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
             ) : null}
 
+            {!across && children.length > 0 && visible.length > 0 ? <p className="bos-label">{folder === "" ? t("sections.files.recentTitle") : t("sections.files.filesTitle")}</p> : null}
+
+            {!across && children.length > 0 && visible.length === 0 ? null : (
             <Card className="overflow-hidden">
               <DataTable
                 label={searching ? t("sections.files.searchResults") : t("sections.files.tableLabel")}
@@ -485,7 +508,7 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
                 onRowClick={setSelected}
                 mobileRow={(row) => ({
                   title: row.title,
-                  caption: `${humanize(kindOf(row.mimeType) ?? "file")} · ${formatBytes(row.byteSize)} · ${formatDate(row.createdAt)}`,
+                  caption: `${mixed && row.folder ? `${row.folder} · ` : ""}${humanize(kindOf(row.mimeType) ?? "file")} · ${formatBytes(row.byteSize)} · ${formatDate(row.createdAt)}`,
                   badge: row.uploadStatus === "stored" || row.origin === "source" ? undefined : <StatusPill status="pending" label={t("sections.files.incomplete")} />,
                 })}
                 empty={
@@ -523,6 +546,7 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
                 }
               />
             </Card>
+            )}
             {rows.length >= limit ? <p className="bos-caption">{t("sections.files.newestLimit", { limit })}</p> : null}
           </div>
         )}

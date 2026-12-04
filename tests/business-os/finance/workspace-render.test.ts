@@ -695,7 +695,7 @@ const documentRow = {
   createdAt: "2026-11-01T10:00:00.000Z",
 };
 
-test("files shows the folder tree, upload controls, and an empty root", async () => {
+test("files shows the folder tree, folder tiles, upload controls, and every file at the root", async () => {
   const markup = await html("documents", { documents: { rows: [documentRow, { ...documentRow, id: "d2", title: "Half upload", folder: "", uploadStatus: "pending" }] } });
   assert.match(markup, /Company info/);
   assert.match(markup, /Simnetiq Ltd/);
@@ -707,7 +707,11 @@ test("files shows the folder tree, upload controls, and an empty root", async ()
   assert.match(markup, />Upload</);
   assert.match(markup, /Half upload/);
   assert.match(markup, /Incomplete/);
-  assert.doesNotMatch(markup, /Hetzner invoice/);
+  // The root is "All files": files inside folders are listed too, with their folder, under tiles for the top-level folders.
+  assert.match(markup, /Hetzner invoice/);
+  assert.match(markup, /Finance\/2026/);
+  assert.match(markup, /class="bos-ftile"[^]*?>Finance</);
+  assert.match(markup, /1 file · 2(\.0)? KB/);
 });
 
 test("files says when it cannot load instead of showing an empty folder", async () => {

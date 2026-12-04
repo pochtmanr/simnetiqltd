@@ -1,19 +1,17 @@
 import { hasProjectLogo, ProjectLogo } from "@/components/project-logo";
 import { sectionIcon } from "@/components/business-os/admin/nav-icons";
-import { HubLink } from "@/components/business-os/admin/project-links";
-import { ProjectLiveDot, ProjectLiveList } from "@/components/business-os/admin/project-status";
+import { ProjectLiveDot } from "@/components/business-os/admin/project-status";
 import { isClosed, TaskMeta } from "@/components/business-os/admin/sections/task-meta";
 import { CompanyStrip } from "@/components/business-os/admin/sections/company-strip";
 import { AttentionCard, HeadlineKpis } from "@/components/business-os/admin/sections/overview";
-import { KpiCard } from "@/components/business-os/admin/parts";
 import { loadBosI18n } from "@/lib/business-os/dictionaries";
 import { bosT, type BosTranslate } from "@/lib/business-os/t";
-import { AudienceIcon, ChevronRightIcon, ServerIcon, TimelineIcon } from "@/components/business-os/ui/icons";
+import { ChevronRightIcon, TimelineIcon } from "@/components/business-os/ui/icons";
 import { Card, CardHead, EmptyState, Notice, Section, StatusPill } from "@/components/business-os/ui/primitives";
 import { londonDate } from "@/lib/business-os/finance/london";
-import { PROJECT_STACKS, type ProjectStack, type ServerProvider, type StackGroup } from "@/lib/business-os/projects/stack";
+import { PROJECT_STACKS } from "@/lib/business-os/projects/stack";
 import { workspaceHref, type WorkspaceQuery } from "@/lib/business-os/workspace/filters";
-import { mauFor, sourceStateFor, type SourceState } from "@/lib/business-os/workspace/derive";
+import { mauFor, sourceStateFor } from "@/lib/business-os/workspace/derive";
 import { formatDate, groupDigits, periodLabel } from "@/lib/business-os/workspace/format";
 import type { ProjectRow, UpcomingRow, WorkspaceData } from "@/lib/business-os/workspace/load";
 
@@ -37,25 +35,26 @@ export async function Today({ query, data }: { query: WorkspaceQuery; data: Work
   return (
     // Two columns on wide screens. On narrow ones the wrappers dissolve and CSS `order` restores the single-column reading order.
     <div className="bos-dash">
+      {/* Reference first but folded on phones, then how the month is going, then the products. The rail is what needs you. */}
       <div className="bos-dash__main">
         <div className="bos-dash__slot" data-slot="company">
           <CompanyStrip query={query} checklist={data.checklist} t={t} />
-        </div>
-        <div className="bos-dash__slot" data-slot="hubs">
-          <ProjectList query={query} data={data} t={t} />
         </div>
         <div className="bos-dash__slot" data-slot="kpis">
           <Section title={periodLabel(query)} description={t("sections.today.headlineDesc")}>
             <HeadlineKpis query={query} data={data} users t={t} />
           </Section>
         </div>
+        <div className="bos-dash__slot" data-slot="hubs">
+          <ProjectList query={query} data={data} t={t} />
+        </div>
       </div>
       <aside className="bos-dash__rail">
-        <div className="bos-dash__slot" data-slot="steps">
-          <NextSteps tasks={data.tasks} projects={data.projects} href={link("tasks")} t={t} />
-        </div>
         <div className="bos-dash__slot" data-slot="attention">
           <AttentionCard query={query} data={data} t={t} />
+        </div>
+        <div className="bos-dash__slot" data-slot="steps">
+          <NextSteps tasks={data.tasks} projects={data.projects} href={link("tasks")} t={t} />
         </div>
         <div className="bos-dash__slot" data-slot="upnext">
           <UpNext upcoming={data.upcoming} href={link("timeline")} t={t} />
@@ -115,10 +114,15 @@ function Mau({ value, t }: { value: number | null; t: BosTranslate }) {
 function ProjectList({ query, data, t }: { query: WorkspaceQuery; data: WorkspaceData; t: BosTranslate }) {
   return (
     <Card>
-      <CardHead title={t("sections.today.projectsTitle")} meta={t("sections.today.projectsMeta")} />
+      <CardHead
+        title={<IconTitle section="projects">{t("sections.today.projectsTitle")}</IconTitle>}
+        meta={t("sections.today.projectsMeta")}
+        actions={<a className="bos-caption bos-link" href={workspaceHref(BASE, query, { section: "projects", metric: null })}>{t("sections.projects.allProjects")}</a>}
+      />
       <ul className="bos-rows">
         {PROJECT_STACKS.map((stack) => {
           const tracked = data.projects.some((row) => row.slug === stack.slug);
+          const source = tracked ? sourceStateFor(data, stack.slug, t) : null;
           return (
             <li key={stack.slug}>
               <a className="bos-row bos-project-row" href={workspaceHref(BASE, query, { section: "project", project: stack.slug, metric: null })}>
@@ -128,11 +132,10 @@ function ProjectList({ query, data, t }: { query: WorkspaceQuery; data: Workspac
                 </span>
                 <span className="bos-row__main">
                   <span className="bos-row__title">{stack.name}</span>
-                  {stack.health ? (
-                    <span className="bos-project-row__status">
-                      <ProjectLiveDot urls={stack.health} />
-                    </span>
-                  ) : null}
+                  <span className="bos-project-row__status">
+                    {stack.health ? <ProjectLiveDot urls={stack.health} /> : null}
+                    {source ? <StatusPill tone={source.tone} label={source.label} compact t={t} /> : <span className="bos-caption">{t("sections.projects.notTracked")}</span>}
+                  </span>
                 </span>
                 {tracked ? <Mau value={mauFor(data, stack.slug)} t={t} /> : null}
                 <ChevronRightIcon size={16} className="bos-row__chev" />
@@ -142,197 +145,6 @@ function ProjectList({ query, data, t }: { query: WorkspaceQuery; data: Workspac
         })}
       </ul>
     </Card>
-  );
-}
-
-/** One project's own page: its figures link, data source, monthly users, sites, consoles and servers. */
-export async function ProjectPage({ query, data }: { query: WorkspaceQuery; data: WorkspaceData }) {
-  const { dictionary } = await loadBosI18n();
-  const t: BosTranslate = (path, vars) => bosT(dictionary, path, vars);
-  const stack = PROJECT_STACKS.find((item) => item.slug === query.project);
-  if (!stack) {
-    return <Notice tone="warn">{t("sections.today.noProject", { name: query.project ?? "—" })}</Notice>;
-  }
-  const tracked = data.projects.some((row) => row.slug === stack.slug);
-  return (
-    <ProjectHub
-      stack={stack}
-      source={tracked ? sourceStateFor(data, stack.slug, t) : null}
-      mau={tracked ? mauFor(data, stack.slug) : null}
-      overviewHref={workspaceHref(BASE, query, { section: "overview", project: stack.slug, metric: null })}
-      sourcesHref={workspaceHref(BASE, query, { section: "integrations", project: null, metric: null })}
-      trafficHref={workspaceHref(BASE, query, { section: "traffic", project: stack.slug, metric: null })}
-      t={t}
-    />
-  );
-}
-
-/** One product's sites, consoles and servers, grouped so everything about it is in one place. */
-function ProjectHub({
-  stack,
-  source,
-  mau,
-  overviewHref,
-  sourcesHref,
-  trafficHref,
-  t,
-}: {
-  stack: ProjectStack;
-  /** Null for a stack with no business_os.projects row: it has nothing to report yet. */
-  source: SourceState | null;
-  mau: number | null;
-  overviewHref: string;
-  sourcesHref: string;
-  trafficHref: string;
-  t: BosTranslate;
-}) {
-  // Infrastructure on the left; money, sites and consoles on the right, money first.
-  const infra = stack.groups.filter((group) => INFRA_GROUPS.has(group.title));
-  const other = stack.groups.filter((group) => !INFRA_GROUPS.has(group.title));
-  const product = [...other.filter((group) => group.title === FINANCE_GROUP), ...other.filter((group) => group.title !== FINANCE_GROUP)];
-  const serverCount = stack.servers?.reduce((sum, host) => sum + host.servers.length, 0) ?? 0;
-  return (
-    <div className="bos-hub">
-      <Card>
-        <CardHead
-          title={
-            <span className="flex items-center gap-2">
-              {hasProjectLogo(stack.slug) ? <ProjectLogo project={stack.slug} alt="" size={22} /> : null}
-              {stack.name}
-              {stack.health ? <ProjectLiveDot urls={stack.health} /> : null}
-            </span>
-          }
-          meta={stack.tagline}
-          actions={
-            source ? (
-              <a className="bos-caption bos-link" href={overviewHref}>
-                {t("sections.today.figures")}
-              </a>
-            ) : null
-          }
-        />
-        {source ? (
-          <div className="bos-hub-group">
-            <p className="bos-label">{t("sections.today.data")}</p>
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-              <a href={sourcesHref} title={t("sections.today.openSources")}>
-                <StatusPill tone={source.tone} label={source.label} t={t} />
-              </a>
-            </div>
-          </div>
-        ) : null}
-        {stack.health ? (
-          <div className="bos-hub-group">
-            <p className="bos-label">{t("sections.today.live")}</p>
-            <ProjectLiveList urls={stack.health} />
-          </div>
-        ) : null}
-      </Card>
-      {source ? (
-        <div className="bos-kpis">
-          <KpiCard
-            label={t("sections.overview.kpiUsers")}
-            icon={<AudienceIcon />}
-            value={mau === null ? "—" : groupDigits(String(mau))}
-            href={trafficHref}
-            caption={mau === null ? t("sections.overview.noAnalytics") : t("sections.today.mauTitle")}
-          />
-        </div>
-      ) : null}
-      <div className="bos-hub-cols">
-        <div className="bos-hub-col">
-          {stack.servers ? (
-            <Card>
-              <CardHead
-                title={t("sections.today.servers")}
-                meta={t("sections.today.serverProviders", {
-                  count: String(serverCount),
-                  providers: String(stack.servers.length),
-                  providerWord: stack.servers.length === 1 ? t("sections.today.provider") : t("sections.today.providers"),
-                })}
-              />
-              <div className="bos-hub-group">
-                <ul className="bos-hub-links" data-wide="">
-                  {stack.servers.map((host, index) => (
-                    <li key={host.provider ?? `unrecorded-${index}`}>
-                      <ServerHost host={host} t={t} />
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </Card>
-          ) : null}
-          {infra.map((group) => (
-            <LinkGroupCard key={group.title} group={group} />
-          ))}
-        </div>
-        <div className="bos-hub-col">
-          {product.map((group) => (
-            <LinkGroupCard key={group.title} group={group} />
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-const INFRA_GROUPS = new Set<StackGroup["title"]>(["Hosting", "Backend"]);
-const FINANCE_GROUP: StackGroup["title"] = "Stores & billing";
-
-function LinkGroupCard({ group }: { group: StackGroup }) {
-  return (
-    <Card>
-      <CardHead title={group.title} />
-      <div className="bos-hub-group">
-        <ul className="bos-hub-links">
-          {group.links.map((link) => (
-            <li key={link.label}>
-              <HubLink link={link} />
-            </li>
-          ))}
-        </ul>
-      </div>
-    </Card>
-  );
-}
-
-function ServerHost({ host, t }: { host: ServerProvider; t: BosTranslate }) {
-  const name = host.provider ?? t("sections.today.providerNotRecorded");
-  return (
-    <div className="bos-hub-host">
-      <p className="bos-hub-link__title">
-        {host.logo ? (
-          // eslint-disable-next-line @next/next/no-img-element -- tiny static favicon; next/image adds nothing here.
-          <img src={host.logo} alt="" width={16} height={16} className="bos-hub-provider-logo" />
-        ) : (
-          <ServerIcon size={16} />
-        )}
-        {host.href ? (
-          <a className="bos-link bos-hub-link__label" href={host.href} target="_blank" rel="noopener noreferrer" title={name}>
-            {name}
-          </a>
-        ) : (
-          <span className={`bos-hub-link__label${host.provider ? "" : " text-[var(--color-text-dim)]"}`} title={name}>
-            {name}
-          </span>
-        )}
-        <span className="bos-caption">· {host.servers.length}</span>
-      </p>
-      {host.note ? (
-        <p className="bos-caption truncate" title={host.note}>
-          {host.note}
-        </p>
-      ) : null}
-      <ul className="bos-hub-servers" aria-label={`${name} servers`}>
-        {host.servers.map((server) => (
-          <li key={server.place} className="bos-hub-server" title={server.role}>
-            <span aria-hidden>{server.flag}</span>
-            <span className="whitespace-nowrap">{server.place}</span>
-            {server.role ? <span className="bos-caption">· {server.role}</span> : null}
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }
 

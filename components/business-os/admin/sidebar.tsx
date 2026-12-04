@@ -7,6 +7,7 @@ import { useBosT } from "@/components/business-os/i18n-provider";
 import { sectionIcon } from "@/components/business-os/admin/nav-icons";
 import { SIDEBAR_COOKIE, serializeSidebarPrefs, type SidebarPrefs } from "@/components/business-os/admin/sidebar-prefs";
 import { businessPost } from "@/components/business-os/business-post";
+import { PaletteTrigger } from "@/components/business-os/admin/command-palette";
 import { ChevronDownIcon, EyeIcon, EyeOffIcon, LogoutIcon, MonitorIcon, MoonIcon, SidebarIcon, SortIcon, SunIcon } from "@/components/business-os/ui/icons";
 import { Logo } from "@/components/logo";
 import { hasProjectLogo, ProjectLogo } from "@/components/project-logo";
@@ -94,6 +95,7 @@ export function AdminSidebar({
           <SidebarIcon size={18} />
         </button>
       </div>
+      <PaletteTrigger compact={prefs.collapsed && !editing} />
 
       <nav aria-label={t("chrome.admin")} className="bos-side-scroll">
         {editing ? (

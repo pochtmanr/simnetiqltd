@@ -106,6 +106,14 @@ export function Ask({ data }: { data: AskData | undefined }) {
     // Read after hydration: the server render has no URL search params.
     const id = threadParam();
     if (id && threads.some((thread) => thread.id === id)) void open(id);
+    // The ⌘K palette hands over a question as `q`: put it in the box, then drop it so a reload does not refill it.
+    const url = new URL(window.location.href);
+    const question = url.searchParams.get("q");
+    if (question) {
+      setDraft(question.slice(0, 8000));
+      url.searchParams.delete("q");
+      window.history.replaceState(window.history.state, "", url);
+    }
     // Only on load.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

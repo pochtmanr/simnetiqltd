@@ -30,7 +30,10 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     id: "projects",
     label: "Projects",
-    items: PROJECT_STACKS.map((stack) => ({ section: "project", project: stack.slug, label: stack.name, description: stack.tagline, periodic: false })),
+    items: [
+      { section: "projects", label: "All projects", description: "Products and their reporting status.", periodic: false },
+      ...PROJECT_STACKS.map((stack) => ({ section: "project", project: stack.slug, label: stack.name, description: stack.tagline, periodic: false })),
+    ],
   },
   {
     id: "money",
@@ -76,7 +79,6 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "System",
     items: [
       { section: "integrations", label: "Sources", description: "Connections, datasets, sync runs and quarantine.", periodic: false },
-      { section: "projects", label: "Projects", description: "Products and their reporting status.", periodic: false },
       { section: "servers", label: "Servers", description: "Every server, whether it is up, attacks and cloud spend.", periodic: false },
       { section: "agent", label: "Agent activity", description: "Everything the agent did over MCP, newest first.", periodic: false },
     ],

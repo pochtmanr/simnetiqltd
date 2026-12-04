@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
-import { MobileTabBar, ProjectSwitcher } from "@/components/business-os/admin/chrome";
+import { MobileTabBar, NewEntryButton, ProjectSwitcher } from "@/components/business-os/admin/chrome";
+import { CommandPalette, PaletteTrigger } from "@/components/business-os/admin/command-palette";
 import { navItem, navItemCopy } from "@/components/business-os/admin/nav";
 import { loadBosI18n } from "@/lib/business-os/dictionaries";
 import { bosT, type BosTranslate } from "@/lib/business-os/t";
@@ -74,6 +75,12 @@ export async function AdminWorkspace({
                   </div>
                   <p className="bos-caption bos-page-head__intro mt-1">{copy.description}</p>
                 </div>
+                <div className="bos-page-head__tools">
+                  {query.section === "home" && canWrite ? <NewEntryButton projects={data.projects} categories={categories} project={query.project} fly /> : null}
+                  <span className="bos-page-head__search">
+                    <PaletteTrigger compact />
+                  </span>
+                </div>
                 {item.periodic === "period" ? (
                   <div className="bos-page-head__row">
                     <PeriodControl base={BASE} query={query} />
@@ -93,6 +100,7 @@ export async function AdminWorkspace({
             </main>
           </div>
 
+          <CommandPalette query={query} projects={data.projects} categories={categories} canWrite={canWrite} />
           <MobileTabBar query={query} projects={data.projects} categories={categories} canWrite={canWrite} sourcesAlert={sourcesAlert || (data.serversAlert ?? false)} />
         </StepUpProvider>
       </ToastProvider>
