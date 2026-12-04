@@ -692,7 +692,7 @@ function FileSheet({
     // Open the window during the click so Safari does not block it, then point it at the signed link.
     const popup = window.open("", "_blank");
     setPending("open");
-    const response = await businessPost("/api/business-os/documents/file", { documentId: row.id, preview });
+    const response = await businessPost("/api/business-os/documents/file", { documentId: row.id, preview, name: row.title });
     setPending(null);
     const url = typeof response.payload.url === "string" ? response.payload.url : null;
     if (!response.ok || !url) {
@@ -769,14 +769,22 @@ function FileSheet({
 
   let body: ReactNode = null;
   if (row) {
-    const openButton = stored ? (
+    // Word and Excel files cannot be shown in a browser tab, so they only download.
+    const kind = kindOf(row.mimeType);
+    const viewable = kind === "pdf" || kind === "image" || kind === "text";
+    const downloadButton = stored ? (
+      <Button onClick={() => open(false)} disabled={pending !== null}>
+        {t("sections.files.download")}
+      </Button>
+    ) : null;
+    const openButton = stored && viewable ? (
       <Button onClick={() => open(true)} disabled={pending !== null}>
         {t("sections.files.open")}
       </Button>
     ) : null;
     body = (
       <div className="bos-file-view">
-        <FilePreview key={row.id} row={row} mobile={mobile} fallbackAction={openButton} />
+        <FilePreview key={row.id} row={row} mobile={mobile} fallbackAction={openButton ?? downloadButton} />
         <div className="bos-file-view__side">
           {error ? <Notice tone="bad">{error}</Notice> : null}
           {row.origin === "source" ? <Notice>{t("sections.files.sourceReadOnly")}</Notice> : null}
@@ -784,9 +792,7 @@ function FileSheet({
           {stored ? (
             <div className="flex flex-wrap gap-2">
               {openButton}
-              <Button onClick={() => open(false)} disabled={pending !== null}>
-                {t("sections.files.download")}
-              </Button>
+              {downloadButton}
               {editable ? (
                 <Button variant="ghost" onClick={() => void makeNote()} disabled={pending !== null}>
                   {t("sections.files.makeNote")}

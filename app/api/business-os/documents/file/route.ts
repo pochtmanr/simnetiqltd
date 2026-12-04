@@ -4,8 +4,28 @@ import { createSecretClient } from "@/lib/business-os/db/client";
 import { isUuid } from "@/lib/business-os/finance/body";
 import { readDocumentAccess, signDocumentAccess } from "@/lib/business-os/operations/documents";
 import { DOCUMENTS_BUCKET } from "@/lib/business-os/files/bucket";
+import { kindOf } from "@/lib/business-os/files/kinds";
 import { operationsData } from "@/lib/business-os/operations/rpc";
 import { beginOperationsRead } from "@/lib/business-os/operations/route-guard";
+
+const EXTENSION: Record<string, string> = {
+  "application/pdf": "pdf",
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "text/plain": "txt",
+  "text/markdown": "md",
+  "text/csv": "csv",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+};
+
+/** A safe download name: the file's title plus the extension of its stored type. */
+function fileName(raw: string | null, mime: string): string {
+  const base = (raw ?? "").replace(/[\u0000-\u001f"\\/]/g, "").trim().slice(0, 150) || "document";
+  const ext = EXTENSION[mime];
+  return ext && !base.toLowerCase().endsWith(`.${ext}`) ? `${base}.${ext}` : base;
+}
 
 function secret(): string | null {
   const value = process.env.BUSINESS_OS_JOB_SECRET?.trim();
@@ -36,7 +56,8 @@ export async function POST(request: NextRequest) {
   if (!row || (row.origin === "central" && row.uploadStatus !== "stored")) return jsonError("upload_incomplete", 400);
   const token = signDocumentAccess(key, body.documentId, Date.now());
   const preview = body.preview === true ? "&preview=1" : "";
-  return NextResponse.json({ url: `/api/business-os/documents/file?token=${encodeURIComponent(token)}${preview}` });
+  const name = typeof body.name === "string" && body.name.trim() ? `&name=${encodeURIComponent(body.name.trim().slice(0, 160))}` : "";
+  return NextResponse.json({ url: `/api/business-os/documents/file?token=${encodeURIComponent(token)}${preview}${name}` });
 }
 
 export async function GET(request: NextRequest) {
@@ -59,9 +80,24 @@ export async function GET(request: NextRequest) {
   if (row.origin === "source") return jsonError("source_bytes_unavailable", 409);
   if (row.uploadStatus !== "stored" || !row.objectPath) return jsonError("upload_incomplete", 400);
   const preview = request.nextUrl.searchParams.get("preview") === "1";
-  const signed = await createSecretClient().storage.from(DOCUMENTS_BUCKET).createSignedUrl(row.objectPath, 60, {
-    download: preview ? false : true,
-  });
+  const signed = await createSecretClient().storage.from(DOCUMENTS_BUCKET).createSignedUrl(row.objectPath, 60);
   if (signed.error || !signed.data?.signedUrl) return jsonError("unavailable", 404);
-  return NextResponse.redirect(signed.data.signedUrl);
+  // Stream the bytes with the type recorded for the document. Storage keeps whatever type the uploader sent,
+  // and files sent without one come back as application/octet-stream, which browsers download instead of showing.
+  const upstream = await fetch(signed.data.signedUrl, { cache: "no-store" });
+  if (!upstream.ok || !upstream.body) return jsonError("unavailable", 404);
+  const mime = row.mimeType ?? "application/octet-stream";
+  const kind = kindOf(mime);
+  // Only types a browser shows safely are opened in the tab; Word and Excel files always download.
+  const inline = preview && (kind === "pdf" || kind === "image" || kind === "text");
+  const name = fileName(request.nextUrl.searchParams.get("name"), mime);
+  const headers = new Headers({
+    "content-type": kind === "text" ? "text/plain; charset=utf-8" : mime,
+    "content-disposition": `${inline ? "inline" : "attachment"}; filename="${name.replace(/[^\x20-\x7e]/g, "_")}"; filename*=UTF-8''${encodeURIComponent(name)}`,
+    "cache-control": "private, no-store",
+    "x-content-type-options": "nosniff",
+  });
+  const length = upstream.headers.get("content-length");
+  if (length) headers.set("content-length", length);
+  return new Response(upstream.body, { headers });
 }
