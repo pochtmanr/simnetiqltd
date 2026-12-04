@@ -1,5 +1,6 @@
 import type { CompanyChecklist } from "@/lib/business-os/company/load";
 import type { AskData } from "@/lib/business-os/ask/load";
+import type { RcData } from "@/lib/business-os/rc/view";
 import type { AgentActivity, TaskList } from "@/lib/business-os/tasks/load";
 import type { SyncMonitorData } from "@/lib/business-os/sync/load";
 import type { ServersData, ServersSummary } from "@/lib/business-os/servers/load";
@@ -113,6 +114,8 @@ export type WorkspaceData = {
   calendar?: CalendarData;
   /** The person's Ask threads and whether Claude is connected. Absent when not requested. */
   ask?: AskData;
+  /** RevenueCat figures for the period and the one before. Absent when not requested. */
+  rc?: RcData | { error: string };
 };
 
 export type DocumentRow = {

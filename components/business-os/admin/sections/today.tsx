@@ -1,3 +1,4 @@
+import { AppsKpis } from "@/components/business-os/admin/sections/apps-kpis";
 import { hasProjectLogo, ProjectLogo } from "@/components/project-logo";
 import { sectionIcon } from "@/components/business-os/admin/nav-icons";
 import { ProjectLiveDot } from "@/components/business-os/admin/project-status";
@@ -47,6 +48,9 @@ export async function Today({ query, data }: { query: WorkspaceQuery; data: Work
           </Section>
           <Section title={t("sections.today.ops.title")} description={t("sections.today.ops.desc")}>
             <OpsKpis query={query} data={data} t={t} />
+          </Section>
+          <Section title={t("sections.rc.appsTitle")} description={t("sections.rc.appsDesc")}>
+            <AppsKpis query={query} data={data} t={t} />
           </Section>
         </div>
         <div className="bos-dash__slot" data-slot="hubs">

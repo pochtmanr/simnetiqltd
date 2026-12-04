@@ -19,7 +19,8 @@
     "test:business-os-company": "node --import ./tests/business-os/stub-server-only.mjs --import tsx --test tests/business-os/company/*.test.ts",
     "test:business-os-mcp": "node --import ./tests/business-os/stub-server-only.mjs --import tsx --test tests/business-os/mcp/*.test.ts",
     "test:business-os-calendar": "node --import ./tests/business-os/stub-server-only.mjs --import tsx --test tests/business-os/calendar/*.test.ts",
-    "test:business-os-servers": "node --import ./tests/business-os/stub-server-only.mjs --import tsx --test tests/business-os/servers/*.test.ts"
+    "test:business-os-servers": "node --import ./tests/business-os/stub-server-only.mjs --import tsx --test tests/business-os/servers/*.test.ts",
+    "test:business-os-rc": "node --import ./tests/business-os/stub-server-only.mjs --import tsx --test tests/business-os/rc/*.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

@@ -203,7 +203,8 @@ test("source expenses stay read-only and the company checklist counts tagged fil
   assert.match(checklist, /Confirmation statement/);
   assert.match(await html("traffic"), /Distinct users stay with their provider/);
   assert.match(await html("traffic"), /Visitor totals stay unavailable/);
-  assert.match(await html("subscriptions"), /MRR stays unavailable/);
+  // RC Subscriptions without RevenueCat data says so instead of showing zeros.
+  assert.match(await html("subscriptions"), /RevenueCat figures are unavailable/);
 });
 
 test("overview shows project performance and does not invent a figure for a failed project", async () => {
@@ -743,4 +744,36 @@ test("notes browses like Files: folder tree, tiles and every note", async () => 
 test("notes says when it cannot load", async () => {
   assert.match(await html("notes", { notes: { error: "unavailable" } }), /Notes are unavailable/);
   assert.match(await html("notes", { notes: { rows: [], links: [] } }), /Write your first note/);
+});
+
+const rcStatus = (slug: string, fetchedAt: string | null) => ({ slug, configured: true, currency: "USD", overview: { revenue: 101.31, new_customers: 887, active_users: 1577 }, fetchedAt, lastRunAt: fetchedAt, lastError: null });
+const rcDays = [
+  { project: "doppler", chart: "mrr", segment: "total", day: "2026-09-10", value: 112.4 },
+  { project: "doppler", chart: "actives", segment: "total", day: "2026-09-10", value: 22 },
+  { project: "doppler", chart: "revenue", segment: "total", day: "2026-09-10", value: 19.57 },
+  { project: "doppler", chart: "revenue", segment: "app_store", day: "2026-09-10", value: 19.57 },
+  { project: "smscode", chart: "revenue", segment: "total", day: "2026-09-10", value: 40 },
+  { project: "smscode", chart: "revenue", segment: "app_store", day: "2026-09-10", value: 40 },
+  { project: "smscode", chart: "transactions", segment: "total", day: "2026-09-10", value: 8 },
+];
+
+test("RC Subscriptions shows RevenueCat figures per app with the store split", async () => {
+  const day = (iso: string) => iso.slice(0, 10);
+  const rc = { from: day(query.from), to: "2026-09-30", prevFrom: "2026-08-01", prevTo: "2026-08-31", projects: [rcStatus("doppler", new Date().toISOString()), rcStatus("smscode", new Date().toISOString())], days: rcDays };
+  const markup = await html("subscriptions", { rc });
+  assert.match(markup, /Subscriptions this period/);
+  assert.match(markup, /Doppler VPN/);
+  assert.match(markup, /SMS Code/);
+  assert.match(markup, /App Store/);
+  assert.match(markup, /Sync now/);
+  const sales = await html("sales", { rc });
+  assert.match(sales, /SMS Code: in-app sales \(RevenueCat\)/);
+  assert.match(sales, /Average purchase/);
+  assert.match(await html("traffic", { rc }), /Revenue per visitor/);
+});
+
+test("RC Subscriptions says RevenueCat is not connected when no keys are set", async () => {
+  const rc = { from: "2026-09-01", to: "2026-09-30", prevFrom: "2026-08-02", prevTo: "2026-08-31", projects: [{ ...rcStatus("doppler", null), configured: false }, { ...rcStatus("smscode", null), configured: false }], days: [] };
+  assert.match(await html("subscriptions", { rc }), /RevenueCat is not connected/);
+  assert.doesNotMatch(await html("sales", { rc }), /in-app sales/);
 });

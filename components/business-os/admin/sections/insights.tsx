@@ -1,105 +1,21 @@
 import { KpiCard } from "@/components/business-os/admin/parts";
 import { GenericTable } from "@/components/business-os/admin/tables";
 import { SeriesChart, type ChartRow } from "@/components/business-os/ui/charts";
-import { AudienceIcon, RepeatIcon } from "@/components/business-os/ui/icons";
+import { AudienceIcon } from "@/components/business-os/ui/icons";
 import { Markdown } from "@/components/business-os/ui/markdown";
-import { Card, CardHead, EmptyState, Notice, Section, StatusPill } from "@/components/business-os/ui/primitives";
+import { Card, CardHead, EmptyState, Notice, Section } from "@/components/business-os/ui/primitives";
 import { loadBosI18n } from "@/lib/business-os/dictionaries";
 import { bosT, type BosTranslate } from "@/lib/business-os/t";
-import { formatDateTime, formatShortDate, groupDigits, humanize } from "@/lib/business-os/workspace/format";
+import { formatMoney, formatShortDate, groupDigits, humanize, periodLabel } from "@/lib/business-os/workspace/format";
+import { workspaceHref, type WorkspaceQuery } from "@/lib/business-os/workspace/filters";
+import { mauFor } from "@/lib/business-os/workspace/derive";
+import { periodValue, rcCurrency } from "@/lib/business-os/rc/view";
+import { rcMoney, rcProjectName } from "@/components/business-os/admin/sections/rc-subscriptions";
 import type { WorkspaceData } from "@/lib/business-os/workspace/load";
-import { funnelDenominators, operationRows, readTrafficReports, subscriptionView, trafficPresentation, type TrafficReport } from "@/lib/business-os/workspace/present";
+import { funnelDenominators, readTrafficReports, trafficPresentation, type TrafficReport } from "@/lib/business-os/workspace/present";
 import { NOT_A_COUNT, dateKey, genericRows, numericKeys } from "@/lib/business-os/workspace/sources";
 
 const count = (value: string | null) => (value === null ? null : groupDigits(value));
-
-/* ---------- Subscriptions ---------- */
-
-export async function Subscriptions({ data }: { data: WorkspaceData }) {
-  const { dictionary } = await loadBosI18n();
-  const t: BosTranslate = (path, vars) => bosT(dictionary, path, vars);
-  if ("error" in data.snapshots) return <Notice>{t("sections.insights.subscriptionsUnavailable")}</Notice>;
-  const subscriptions = data.snapshots.rows.filter((row) => row.dataset === "subscriptions/summary");
-  const operations = data.snapshots.rows.filter((row) => row.dataset === "operations/daily");
-  return (
-    <div className="flex flex-col gap-8">
-      {subscriptions.length === 0 ? (
-        <Card>
-          <EmptyState icon={<RepeatIcon />} title={t("sections.insights.noSubscriptionsTitle")}>
-            {t("sections.insights.noSubscriptionsBody")}
-          </EmptyState>
-        </Card>
-      ) : null}
-      {subscriptions.map((row) => {
-        const view = subscriptionView(row.body);
-        return (
-          <Section
-            key={row.snapshotId}
-            title={humanize(row.projectSlug ?? "Project")}
-            description={t("sections.insights.sectionAsOf", { when: formatDateTime(row.dataAsOf, "unknown") })}
-            actions={<StatusPill status={row.status} t={t} />}
-          >
-            {view.state === "missing" ? <Notice>{t("sections.insights.metricsUnavailable")}</Notice> : null}
-            {view.state === "unsupported" ? (
-              <Notice>{t("sections.insights.notReported", { reason: humanize(view.reason).toLowerCase() })}</Notice>
-            ) : null}
-            {view.state === "ready" ? (
-              <div className="bos-kpis">
-                <KpiCard label={t("sections.insights.mrr")} metric={view.mrr} />
-                <KpiCard label={t("sections.insights.contracts")} value={count(view.contracts.value)} caption={view.contracts.reason ? humanize(view.contracts.reason) : undefined} />
-                <KpiCard label={t("sections.insights.customers")} value={count(view.customers.value)} caption={view.customers.reason ? humanize(view.customers.reason) : undefined} />
-                <KpiCard label={t("sections.insights.paidAccess")} value={count(view.paidAccess.value)} caption={view.paidAccess.reason ? humanize(view.paidAccess.reason) : undefined} />
-              </div>
-            ) : null}
-            {view.state !== "missing" ? view.warnings.map((warning) => <p key={warning} className="bos-caption">{warning}</p>) : null}
-          </Section>
-        );
-      })}
-
-      <Section title={t("sections.insights.operationsTitle")} description={t("sections.insights.operationsDesc")}>
-        {operations.length === 0 ? (
-          <Card>
-            <EmptyState title={t("sections.insights.noOperationsTitle")} />
-          </Card>
-        ) : null}
-        {operations.map((row) => {
-          const view = operationRows(row.body);
-          if (!view) return <Notice key={row.snapshotId}>{t("sections.insights.operationsUnreadable")}</Notice>;
-          const flowNames = [...new Set(view.flows.map((flow) => flow.name))];
-          const dates = [...new Set(view.flows.map((flow) => flow.date))].sort();
-          const chart: ChartRow[] = dates.map((date) => {
-            const point: ChartRow = { label: formatShortDate(date) };
-            for (const name of flowNames) {
-              const hit = view.flows.find((flow) => flow.date === date && flow.name === name);
-              point[name] = hit ? Number(hit.count) : null;
-            }
-            return point;
-          });
-          const stocks = view.stocks.map((stock) => ({ date: stock.date, name: humanize(stock.name), count: groupDigits(stock.count) }));
-          return (
-            <div key={row.snapshotId} className="bos-grid-2">
-              <Card>
-                <CardHead title={t("sections.insights.dailyFlows", { project: humanize(row.projectSlug ?? "project") })} actions={<StatusPill status={row.status} t={t} />} />
-                <div className="p-3 md:p-5">
-                  <SeriesChart kind="bar" unit="count" stacked data={chart} series={flowNames.map((name) => ({ key: name, label: humanize(name) }))} empty={t("sections.insights.noFlows")} />
-                </div>
-              </Card>
-              <Card className="overflow-hidden">
-                <CardHead title={t("sections.insights.stocks")} meta={t("sections.insights.stocksMeta")} />
-                <GenericTable label={t("sections.insights.stocks")} columns={["date", "name", "count"]} rows={stocks} />
-              </Card>
-              {view.warnings.map((warning) => (
-                <p key={warning} className="bos-caption">
-                  {warning}
-                </p>
-              ))}
-            </div>
-          );
-        })}
-      </Section>
-    </div>
-  );
-}
 
 /* ---------- Audience ---------- */
 
@@ -110,7 +26,7 @@ function headlineValue(report: TrafficReport): string | null {
   return numeric ? groupDigits(String(numeric[1])) : null;
 }
 
-export async function Audience({ data }: { data: WorkspaceData }) {
+export async function Audience({ query, data }: { query: WorkspaceQuery; data: WorkspaceData }) {
   const { dictionary } = await loadBosI18n();
   const t: BosTranslate = (path, vars) => bosT(dictionary, path, vars);
   if ("error" in data.snapshots) return <Notice>{t("sections.insights.audienceUnavailable")}</Notice>;
@@ -122,6 +38,7 @@ export async function Audience({ data }: { data: WorkspaceData }) {
   return (
     <div className="bos-audience flex flex-col gap-8">
       <Notice>{t("sections.insights.audienceNotice")}</Notice>
+      <RevenuePerVisitor query={query} data={data} t={t} />
       {reports.length === 0 ? (
         <Card>
           <EmptyState icon={<AudienceIcon />} title={t("sections.insights.noAnalyticsTitle")}>
@@ -193,5 +110,40 @@ export async function Audience({ data }: { data: WorkspaceData }) {
         </div>
       </Section>
     </div>
+  );
+}
+
+/* ---------- Revenue beside traffic ---------- */
+
+/** Per app: website visitors this period (GA4), app revenue (RevenueCat) and revenue per visitor. */
+function RevenuePerVisitor({ query, data, t }: { query: WorkspaceQuery; data: WorkspaceData; t: BosTranslate }) {
+  const rc = data.rc && !("error" in data.rc) ? data.rc : null;
+  if (!rc || !rc.projects.some((p) => p.configured)) return null;
+  const currency = rcCurrency(rc.projects);
+  const rows = rc.projects
+    .filter((p) => p.configured)
+    .map((p) => {
+      const visitors = mauFor(data, p.slug);
+      const revenue = periodValue(rc.days, "revenue", rc.from, rc.to, [p.slug]);
+      return { slug: p.slug, visitors, revenue, perVisitor: visitors && revenue !== null ? revenue / visitors : null };
+    });
+  return (
+    <Section title={t("sections.rc.audienceTitle")} description={t("sections.rc.audienceDesc", { period: periodLabel(query) })}>
+      <div className="bos-kpis">
+        {rows.map((row) => (
+          <KpiCard
+            key={row.slug}
+            label={rcProjectName(row.slug, t)}
+            value={row.perVisitor === null ? null : formatMoney(row.perVisitor.toFixed(3), currency, t)}
+            caption={t("sections.rc.audienceCaption", {
+              visitors: row.visitors === null ? "—" : groupDigits(String(row.visitors)),
+              revenue: rcMoney(row.revenue, currency, t) ?? "—",
+            })}
+            href={workspaceHref("/admin", query, { section: "subscriptions", project: row.slug, metric: null })}
+            t={t}
+          />
+        ))}
+      </div>
+    </Section>
   );
 }

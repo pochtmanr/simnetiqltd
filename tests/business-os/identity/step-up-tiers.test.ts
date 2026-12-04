@@ -35,6 +35,7 @@ const EVERYDAY = [
   "notes/save",
   "operations/events",
   "registry",
+  "providers/revenuecat/sync",
   "servers/tags",
   "tasks",
   "tasks/delete",

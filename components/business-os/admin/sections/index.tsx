@@ -3,7 +3,8 @@ import { Projects } from "@/components/business-os/admin/sections/projects";
 import { Ask } from "@/components/business-os/admin/sections/ask";
 import { Bank } from "@/components/business-os/admin/sections/bank";
 import { Calendar } from "@/components/business-os/admin/calendar/calendar";
-import { Audience, Subscriptions } from "@/components/business-os/admin/sections/insights";
+import { Audience } from "@/components/business-os/admin/sections/insights";
+import { RcSubscriptions } from "@/components/business-os/admin/sections/rc-subscriptions";
 import { Notes } from "@/components/business-os/admin/brain/notes";
 import { AgentActivityLog } from "@/components/business-os/admin/sections/agent-activity";
 import { Tasks } from "@/components/business-os/admin/sections/tasks";
@@ -43,7 +44,7 @@ export function AdminSection({
     case "expenses":
       return <Expenses query={query} data={data} canWrite={canWrite} />;
     case "subscriptions":
-      return <Subscriptions data={data} />;
+      return <RcSubscriptions query={query} data={data} canWrite={canWrite} />;
     case "accounts":
       return <CashAndPayouts query={query} data={data} />;
     case "bank":
@@ -51,7 +52,7 @@ export function AdminSection({
     case "reports":
       return <Statements query={query} data={data} />;
     case "traffic":
-      return <Audience data={data} />;
+      return <Audience query={query} data={data} />;
     case "integrations":
       return <Sources query={query} data={data} profile={profile} />;
     case "projects":

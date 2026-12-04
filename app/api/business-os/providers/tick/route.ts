@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { jsonError } from "@/lib/business-os/auth/http";
+import { syncRevenueCat } from "@/lib/business-os/providers/revenuecat-sync";
 import { syncRevolut } from "@/lib/business-os/providers/revolut-connect";
 import { jobAuthorized } from "@/lib/business-os/sync/store";
 
@@ -13,9 +14,10 @@ async function tick(request: NextRequest) {
   const secret = process.env.BUSINESS_OS_JOB_SECRET?.trim() || null;
   if (!secret) return jsonError("business_os_unconfigured", 503);
   if (!jobAuthorized(request.headers.get("authorization"), secret)) return jsonError("unauthenticated", 401);
-  const [revolut] = await Promise.allSettled([syncRevolut()]);
+  const [revolut, revenuecat] = await Promise.allSettled([syncRevolut(), syncRevenueCat()]);
   return NextResponse.json({
     revolut: revolut.status === "fulfilled" ? revolut.value : { outcome: "unavailable", rows: 0 },
+    revenuecat: revenuecat.status === "fulfilled" ? revenuecat.value : { outcome: "unavailable", rows: 0 },
   });
 }
 

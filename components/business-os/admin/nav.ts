@@ -51,7 +51,7 @@ export const NAV_GROUPS: NavGroup[] = [
     id: "apps",
     label: "Apps",
     items: [
-      { section: "subscriptions", label: "Subscriptions", description: "Recurring revenue and daily operations.", periodic: false },
+      { section: "subscriptions", label: "RC Subscriptions", description: "RevenueCat: subscriptions and in-app revenue across App Store and Google Play.", periodic: "period" },
       { section: "appstore", label: "App Store", description: "Units, proceeds and countries from App Store Connect.", periodic: false },
       { section: "traffic", label: "Audience", description: "Visitors and search, per provider.", periodic: false },
     ],
