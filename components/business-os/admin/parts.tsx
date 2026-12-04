@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { Sparkline } from "@/components/business-os/ui/charts";
-import { StatusPill } from "@/components/business-os/ui/primitives";
+import { StatusPill, statusLabel } from "@/components/business-os/ui/primitives";
 import type { BosTranslate } from "@/lib/business-os/t";
-import { chartNumber, formatMonth, formatMoney, humanize, isNegative } from "@/lib/business-os/workspace/format";
+import { chartNumber, formatMonth, formatMoney, humanize, isNegative, reasonText } from "@/lib/business-os/workspace/format";
 import type { WorkspaceData } from "@/lib/business-os/workspace/load";
 import type { MoneyMetric, ReportBucket } from "@/lib/business-os/workspace/present";
 
@@ -18,8 +18,9 @@ export function QualityPill({ metric, compact, t }: { metric: MoneyMetric | null
   if (!metric) return <StatusPill status="unavailable" compact={compact} t={t} />;
   if (metric.amount !== null && metric.quality === "actual" && (!metric.coverage || metric.coverage === "complete")) return null;
   const status = metric.amount === null ? "unavailable" : metric.quality === "actual" ? (metric.coverage ?? "partial") : metric.quality;
-  const known = status === "unavailable" ? (t ? t("format.unavailable") : "Unavailable") : humanize(status);
-  return <StatusPill status={status} compact={compact} t={t} title={metric.reason ? `${known} · ${humanize(metric.reason)}` : undefined} />;
+  const known = status === "unavailable" ? (t ? t("format.unavailable") : "Unavailable") : t ? statusLabel(status, t) : humanize(status);
+  const why = metric.reason ? (t ? reasonText(metric.reason, t) : humanize(metric.reason)) : null;
+  return <StatusPill status={status} compact={compact} t={t} title={why ? `${known} · ${why}` : undefined} />;
 }
 
 export function metricReason(metric: MoneyMetric | null, fallback?: string | null): string | null {
@@ -38,6 +39,7 @@ export function KpiCard({
   value,
   onClick,
   pressed,
+  tone,
   t,
 }: {
   label: string;
@@ -52,6 +54,8 @@ export function KpiCard({
   caption?: ReactNode;
   /** Overrides the metric for non-money figures. */
   value?: string | null;
+  /** Colours the figure when something needs a look. */
+  tone?: "warn" | "bad";
   t?: BosTranslate;
 }) {
   const shown = value !== undefined ? value : (metric?.amount ?? null);
@@ -81,17 +85,19 @@ export function KpiCard({
   );
   if (onClick) {
     return (
-      <button type="button" className="bos-card bos-kpi bos-kpi--toggle" aria-pressed={pressed} onClick={onClick}>
+      <button type="button" className="bos-card bos-kpi bos-kpi--toggle" data-tone={tone} aria-pressed={pressed} onClick={onClick}>
         {body}
       </button>
     );
   }
   return href ? (
-    <a href={href} className="bos-card bos-kpi">
+    <a href={href} className="bos-card bos-kpi" data-tone={tone}>
       {body}
     </a>
   ) : (
-    <div className="bos-card bos-kpi">{body}</div>
+    <div className="bos-card bos-kpi" data-tone={tone}>
+      {body}
+    </div>
   );
 }
 

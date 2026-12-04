@@ -41,6 +41,11 @@ export function useBosI18n(): BosI18nValue {
   return ctx;
 }
 
+/** Like useBosT, but null outside the provider, for shared primitives that also render without one. */
+export function useOptionalBosT(): BosTranslate | null {
+  return useContext(BosI18nContext)?.t ?? null;
+}
+
 export function useBosT(): BosTranslate {
   return useBosI18n().t;
 }

@@ -42,18 +42,24 @@ function formatters(locale: BosLocale) {
 }
 
 /** Thousands-separated decimal string without going through floats, so ledger strings stay exact. */
-export function groupDigits(amount: string): string {
+export function groupDigits(amount: string, separator = ","): string {
   const negative = amount.startsWith("-");
   const bare = negative ? amount.slice(1) : amount;
   const [whole = "0", fraction] = bare.split(".");
-  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, separator);
   return `${negative ? "−" : ""}${grouped}${fraction !== undefined ? `.${fraction}` : ""}`;
+}
+
+/** The reader's thousands separator: "," in English, a narrow space in Russian. */
+export function digitSeparator(t?: BosTranslate): string {
+  const separator = t ? t("format.thousandsSep") : ",";
+  return separator === "format.thousandsSep" ? "," : separator;
 }
 
 /** "£1,240.00", "−$3.00", "1,000.00 XYZ"; null amount reads unavailable, never zero. */
 export function formatMoney(amount: string | null, currency: string | null, t?: BosTranslate): string {
   if (amount === null) return t ? t("format.unavailable") : "Unavailable";
-  const grouped = groupDigits(amount);
+  const grouped = groupDigits(amount, digitSeparator(t));
   if (!currency) return grouped;
   const symbol = SYMBOLS[currency];
   if (!symbol) return `${grouped} ${currency}`;
@@ -77,6 +83,14 @@ export function compactMoney(value: number, currency: string | null): string {
   const sign = value < 0 ? "−" : "";
   const body = abs >= 1_000_000 ? `${(abs / 1_000_000).toFixed(1)}m` : abs >= 1_000 ? `${(abs / 1_000).toFixed(abs >= 10_000 ? 0 : 1)}k` : abs.toFixed(0);
   return `${sign}${symbol}${body}`;
+}
+
+/** A backend reason code ("missing_fx") as a short translated sentence; codes without a translation read humanized. */
+export function reasonText(code: string | null | undefined, t: BosTranslate): string | null {
+  if (!code) return null;
+  const path = `format.reason.${code}`;
+  const text = t(path);
+  return text === path ? humanize(code) : text;
 }
 
 export function humanize(value: string | null | undefined): string {

@@ -10,10 +10,10 @@ import { AudienceIcon, CashIcon, ChartIcon, ChevronDownIcon, ChevronRightIcon, P
 import { Sheet, useIsMobile } from "@/components/business-os/ui/overlay";
 import { Button, ButtonLink, Card, CardHead, Chip, EmptyState, Notice, StatusPill, type Tone } from "@/components/business-os/ui/primitives";
 import { inProjectScope, type ProjectScope } from "@/components/business-os/admin/sections/project-scope";
-import type { StackGroup } from "@/lib/business-os/projects/stack";
+import { stackText, type StackGroup } from "@/lib/business-os/projects/stack";
 import type { HealthResult } from "@/lib/business-os/projects/health";
 import type { BosTranslate } from "@/lib/business-os/t";
-import { formatMoney, groupDigits } from "@/lib/business-os/workspace/format";
+import { formatMoney, groupDigits, reasonText } from "@/lib/business-os/workspace/format";
 import type { MoneyMetric } from "@/lib/business-os/workspace/present";
 
 export type ProjectItem = {
@@ -297,7 +297,7 @@ function ProjectDetail({ item, t }: { item: ProjectItem; t: BosTranslate }) {
 
       {figures ? (
         <div className="bos-srv-detail__tiles">
-          <StatTile icon={<SalesIcon size={14} />} label={t("sections.projects.tile.sales")} value={money(figures.sales, t)} caption={figures.limit ?? t("sections.projects.tile.salesCaption")} />
+          <StatTile icon={<SalesIcon size={14} />} label={t("sections.projects.tile.sales")} value={money(figures.sales, t)} caption={reasonText(figures.limit, t) ?? t("sections.projects.tile.salesCaption")} />
           <StatTile icon={<CashIcon size={14} />} label={t("sections.projects.tile.net")} value={money(figures.net, t)} caption={t("sections.projects.tile.netCaption")} />
           <StatTile
             icon={<ChartIcon size={14} />}
@@ -337,7 +337,7 @@ function ProjectDetail({ item, t }: { item: ProjectItem; t: BosTranslate }) {
         {item.groups.map((group) => (
           <details key={group.title} className="bos-acc bos-card">
             <summary className="bos-acc__head">
-              <span className="bos-h3">{group.title}</span>
+              <span className="bos-h3">{stackText(group.title, t)}</span>
               <span className="bos-chip__count">{group.links.length}</span>
               <ChevronDownIcon size={16} className="bos-acc__chev" />
             </summary>
@@ -345,7 +345,7 @@ function ProjectDetail({ item, t }: { item: ProjectItem; t: BosTranslate }) {
               <ul className="bos-hub-links">
                 {group.links.map((link) => (
                   <li key={link.label}>
-                    <HubLink link={link} />
+                    <HubLink link={link} t={t} />
                   </li>
                 ))}
               </ul>

@@ -25,3 +25,12 @@ export type BosTranslate = (
   path: string,
   vars?: Record<string, string | number>
 ) => string;
+
+/**
+ * The singular key `base` or the plural key `${base}s` for a count: English uses the singular for 1,
+ * Russian for 1, 21, 31… (but not 11), which covers words that follow a preposition such as «у».
+ */
+export function pluralWord(count: number, base: string, locale: string, t: BosTranslate): string {
+  const one = locale === "ru" ? count % 10 === 1 && count % 100 !== 11 : count === 1;
+  return t(one ? base : `${base}s`);
+}

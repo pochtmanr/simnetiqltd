@@ -853,6 +853,9 @@ a.bos-kpi:hover { border-color: var(--color-border-strong); }
   overflow-wrap: anywhere;
 }
 .bos-kpi__value[data-unavailable] { color: var(--color-text-dim); font-size: 1.125rem; font-weight: 500; letter-spacing: 0; }
+.bos-kpi[data-tone="warn"] .bos-kpi__value { color: var(--bos-warn); }
+.bos-kpi[data-tone="bad"] { border-color: color-mix(in srgb, var(--bos-bad) 45%, var(--bos-card-border)); }
+.bos-kpi[data-tone="bad"] .bos-kpi__value { color: var(--bos-bad); }
 @media (min-width: 768px) { .bos-kpi__value { font-size: 1.875rem; line-height: 2.375rem; } }
 .bos-kpi__foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; min-height: 18px; }
 .bos-kpi__spark { width: 96px; height: 32px; flex-shrink: 0; color: var(--bos-series-1); }
@@ -1060,6 +1063,7 @@ button.bos-row:hover, a.bos-row:hover { background: var(--bos-hover); }
 
 .bos-sheet[data-kind="dialog"] { inset: 0; margin: auto; width: min(440px, calc(100% - 32px)); height: fit-content; }
 .bos-sheet[data-kind="dialog"][data-size="wide"] { width: min(1120px, calc(100% - 32px)); }
+.bos-sheet[data-kind="dialog"]:has(.bos-entry-form) { width: min(560px, calc(100% - 32px)); }
 .bos-sheet[data-kind="dialog"] .bos-sheet__panel { border-radius: var(--bos-radius-sheet); border-bottom: 1px solid var(--bos-card-border); }
 .bos-sheet[data-kind="dialog"] .bos-sheet__grab { display: none; }
 .bos-sheet[data-kind="dialog"][open] { animation: bos-fade var(--motion-fast) ease; }
@@ -1655,6 +1659,16 @@ button.bos-row:hover, a.bos-row:hover { background: var(--bos-hover); }
 .bos-note-card:not(:has(.bos-note-body[data-view="split"])) > * { width: 100%; max-width: 860px; margin-inline: auto; }
 .bos-note-card:not(:has(.bos-note-body[data-view="split"])) .bos-md { max-width: none; }
 .bos-notes__items { overflow-y: auto; min-height: 0; }
+/* Notes reuse the Files frame: folder tree on the left, the list across the page until a note opens beside it. */
+.bos-notes-page .bos-notes:not([data-split]) { grid-template-columns: minmax(0, 1fr); }
+.bos-notes-page .bos-notes:not([data-split]) .bos-notes__list { position: static; max-height: none; }
+/* With a note open the editor needs the room, so the tree waits for very wide screens. */
+@container main (max-width: 1599.98px) {
+  .bos-notes-page[data-open] { grid-template-columns: minmax(0, 1fr); }
+  .bos-notes-page[data-open] > .bos-files__tree { display: none; }
+}
+.bos-notes-tags { max-height: 64px; overflow-y: auto; }
+@media (max-width: 479px) { .bos-notes-folder-btn__text { display: none; } }
 .bos-note-item { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 8px 12px; border-radius: 8px; text-align: start; }
 .bos-note-item:hover { background: var(--bos-hover); }
 .bos-note-item[aria-current="true"] { background: color-mix(in srgb, var(--color-text) 8%, transparent); }
@@ -1764,16 +1778,6 @@ button.bos-row:hover, a.bos-row:hover { background: var(--bos-hover); }
 .bos-notes-start-item__hint { font-size: 0.75rem; line-height: 1rem; color: var(--color-text-dim); white-space: normal; }
 .bos-notes-menu .bos-menu-label { text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.6875rem; font-weight: 600; }
 
-.bos-notes-filters { border: 1px solid var(--bos-card-border); border-radius: 10px; background: var(--bos-card); }
-.bos-notes-filters__head { display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px; cursor: pointer; list-style: none; font-size: 0.8125rem; font-weight: 500; }
-.bos-notes-filters__head::-webkit-details-marker { display: none; }
-.bos-notes-filters__head:hover { background: var(--bos-hover); border-radius: 10px; }
-.bos-notes-filters__on { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--bos-accent); color: var(--bos-on-accent); font-size: 0.6875rem; font-weight: 600; }
-.bos-notes-filters__sum { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.bos-notes-filters[open] > .bos-notes-filters__head .bos-acc__chev { transform: none; }
-.bos-notes-filters__body { display: flex; flex-direction: column; gap: 10px; padding: 4px 10px 10px; }
-.bos-notes-filters__label { margin: 0 0 6px; font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--color-text-dim); }
-.bos-notes-filters .bos-chips { max-height: 160px; overflow-y: auto; }
 .bos-kpi-secondary { display: contents; }
 @media (max-width: 767px) { .bos-kpi-secondary { display: none; } }
 .bos-notes-chip { min-height: 26px; padding: 0 8px; background: none; cursor: pointer; font-size: 0.75rem; max-width: 100%; }
@@ -1786,13 +1790,6 @@ button.bos-row:hover, a.bos-row:hover { background: var(--bos-hover); }
 
 .bos-notes-row__head { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .bos-notes-row__head .bos-note-item__title { flex: 1; min-width: 0; }
-.bos-notes-folder { display: flex; align-items: center; gap: 6px; width: 100%; padding: 7px 10px; border-radius: 8px; text-align: start; font-size: 0.875rem; font-weight: 600; color: var(--color-text); }
-.bos-notes-folder:hover { background: var(--bos-hover); }
-.bos-notes-folder > svg:first-child { flex: none; color: var(--bos-muted); }
-.bos-notes-folder > svg { flex: none; }
-.bos-notes-folder__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bos-notes-folder__items { display: flex; flex-direction: column; gap: 1px; margin: 2px 0 4px; margin-inline-start: 16px; padding-inline-start: 6px; border-inline-start: 1px solid color-mix(in srgb, var(--color-border) 70%, transparent); }
-.bos-notes-folder__items .bos-note-item { padding: 6px 10px; }
 .bos-notes-row__links { flex: none; font-size: 0.6875rem; line-height: 1rem; padding: 0 6px; border-radius: 999px; background: var(--bos-hover); color: var(--color-text-dim); }
 .bos-notes-row__meta { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .bos-notes-row__snippet { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -1877,7 +1874,6 @@ button.bos-notes-start__card:hover { background: var(--bos-hover); border-color:
   .bos-notes-chip { min-height: 36px; padding: 0 12px; }
   .bos-notes-search__clear { width: 36px; height: 36px; }
   .bos-notes-new .bos-notes-new__more { width: 40px; }
-  .bos-notes-filters__head { min-height: 44px; }
   .bos-notes-more { padding: 10px 6px; }
   /* The colour dot stays small; its tap area grows around it. */
   .bos-btn.bos-folder-pick { position: relative; }
@@ -2405,6 +2401,8 @@ button.bos-notes-start__card:hover { background: var(--bos-hover); border-color:
 /* ---------- Accordions (project link groups) ---------- */
 
 .bos-accs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
+/* Project cards listed in HIDDEN_ON_PHONE (project-page.tsx) stay off phones. */
+@media (max-width: 767px) { .bos-acc[data-phone-hidden] { display: none; } }
 @container main (min-width: 1000px) { .bos-accs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .bos-acc { overflow: hidden; }
 .bos-acc__head { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 16px; cursor: pointer; list-style: none; }
@@ -2438,8 +2436,11 @@ button.bos-notes-start__card:hover { background: var(--bos-hover); border-color:
 .bos-ftile__icon { display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 6px; border-radius: 10px; background: color-mix(in srgb, var(--bos-accent) 14%, transparent); color: var(--bos-accent); }
 .bos-ftile__name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.875rem; font-weight: 600; }
 
-.bos-entry-pair { display: inline-flex; align-items: center; gap: 8px; }
-@media (max-width: 479px) { .bos-entry-pair__text { display: none; } }
+/* On phones the Dashboard's entry button shrinks to its "+". */
+@media (max-width: 479px) { .bos-entry-cta .bos-fly__labels { display: none; } }
+/* The entry dialog's Expense / Income switch spans the form. */
+.bos-sheet .bos-form > .bos-seg:first-child { align-self: stretch; }
+.bos-sheet .bos-form > .bos-seg:first-child > .bos-seg__item { flex: 1; justify-content: center; }
 
 /* Main button, done: a check instead of the plane (CtaButton). */
 .bos-fly[data-done] { background: var(--bos-ok); color: #0b1a12; }

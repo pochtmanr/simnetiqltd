@@ -720,7 +720,7 @@ test("files says when it cannot load instead of showing an empty folder", async 
   assert.match(await html("documents", { documents: { rows: [] } }), /No files yet/);
 });
 
-test("notes lists titles with counts and waits for a pick", async () => {
+test("notes browses like Files: folder tree, tiles and every note", async () => {
   const markup = await html("notes", {
     notes: {
       rows: [
@@ -730,11 +730,12 @@ test("notes lists titles with counts and waits for a pick", async () => {
       links: [{ from: "n1", toKey: "pricing" }],
     },
   });
-  // Folders start collapsed; the note title appears once the folder is open, but the folder chip and top-level note still render.
-  assert.match(markup, /Plans/);
+  // "All notes" lists every note, newest first, under a folder tree and tiles for the subfolders.
+  assert.match(markup, /aria-label="Note folders"/);
+  assert.match(markup, /class="bos-ftile"/);
+  assert.match(markup, /Roadmap/);
   assert.match(markup, /Pricing/);
   assert.match(markup, /2 notes · 1 link/);
-  assert.match(markup, /Pick a note/);
   assert.match(markup, />Graph</);
   assert.match(markup, />Vault</);
 });

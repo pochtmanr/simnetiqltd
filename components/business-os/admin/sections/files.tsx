@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, t
 import { useRouter } from "next/navigation";
 import { CompanyInfoCard } from "@/components/business-os/admin/sections/company-card";
 import { DrivePanel } from "@/components/business-os/admin/sections/drive";
+import { Crumbs, FolderTiles, FolderTree, NewFolderSheet, Snippet, allFolders, folderCounts, parentOf } from "@/components/business-os/admin/sections/folder-ui";
 import { FilesOverview, inScope, scopeLabel, type FileScope } from "@/components/business-os/admin/sections/files-overview";
 import { explainUpload, uploadDocument } from "@/components/business-os/admin/upload";
 import { useBosT } from "@/components/business-os/i18n-provider";
@@ -25,40 +26,8 @@ type SearchHit = { id: string; snippet: string | null };
 
 const PARALLEL_UPLOADS = 3;
 
-function parentOf(folder: string): string {
-  const cut = folder.lastIndexOf("/");
-  return cut < 0 ? "" : folder.slice(0, cut);
-}
-
-function leafOf(folder: string): string {
-  return folder.slice(folder.lastIndexOf("/") + 1);
-}
-
-/** Every folder that holds a file, plus all of their ancestors, plus folders made this session. */
-function allFolders(rows: DocumentRow[], extra: string[]): string[] {
-  const set = new Set<string>();
-  for (const folder of [...rows.map((row) => row.folder), ...extra]) {
-    let current = folder;
-    while (current) {
-      set.add(current);
-      current = parentOf(current);
-    }
-  }
-  return [...set].sort((a, b) => a.localeCompare(b));
-}
-
 function FileGlyph({ mime }: { mime: string | null }) {
   return kindOf(mime) === "image" ? <ImageIcon size={16} /> : <DocumentIcon size={16} />;
-}
-
-/** Renders a search snippet, highlighting the terms the database wrapped in << >>. */
-function Snippet({ text }: { text: string }) {
-  const parts = text.split(/(<<.*?>>)/g);
-  return (
-    <span className="bos-caption bos-snippet">
-      {parts.map((part, index) => (part.startsWith("<<") && part.endsWith(">>") ? <mark key={index}>{part.slice(2, -2)}</mark> : <span key={index}>{part}</span>))}
-    </span>
-  );
 }
 
 function StorageUsageBar({ usedBytes, quotaBytes, fileCount, t }: { usedBytes: number; quotaBytes: number; fileCount: number | null; t: BosTranslate }) {
@@ -141,19 +110,17 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
   }, [rows]);
 
   const folders = useMemo(() => allFolders(rows, madeFolders), [rows, madeFolders]);
-  const [counts, sizes] = useMemo(() => {
-    const count = new Map<string, number>();
+  const counts = useMemo(() => folderCounts(rows), [rows]);
+  const sizes = useMemo(() => {
     const size = new Map<string, number>();
     for (const row of rows) {
       let current = row.folder;
-      count.set("", (count.get("") ?? 0) + 1);
       while (current) {
-        count.set(current, (count.get(current) ?? 0) + 1);
         size.set(current, (size.get(current) ?? 0) + (row.byteSize ?? 0));
         current = parentOf(current);
       }
     }
-    return [count, size];
+    return size;
   }, [rows]);
   const children = folders.filter((item) => parentOf(item) === folder);
   const byId = useMemo(() => new Map(rows.map((row) => [row.id, row])), [rows]);
@@ -274,7 +241,6 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
     },
   ];
 
-  const crumbs = folder ? folder.split("/") : [];
   const usedBytes = usage?.usedBytes ?? rows.reduce((sum, row) => sum + (row.byteSize ?? 0), 0);
   const quotaBytes = usage?.quotaBytes ?? STORAGE_QUOTA_BYTES;
 
@@ -308,45 +274,25 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
       ) : null}
 
       <div className="bos-files">
-        <nav className="bos-files__tree" aria-label={t("sections.files.foldersAria")}>
-          <button
-            type="button"
-            className="bos-folder"
-            aria-current={panel === "files" && folder === "" && !across ? "true" : undefined}
-            onClick={() => {
-              setPanel("files");
-              setScope(null);
-              setFolder("");
-            }}
-          >
-            <FolderIcon size={16} />
-            <span className="bos-folder__name">{t("sections.files.allFiles")}</span>
-            <span className="bos-folder__count">{counts.get("") ?? 0}</span>
-          </button>
-          {folders.map((item) => (
-            <button
-              key={item}
-              type="button"
-              className="bos-folder"
-              style={{ paddingInlineStart: `${10 + 14 * item.split("/").length}px` }}
-              aria-current={panel === "files" && folder === item && !across ? "true" : undefined}
-              onClick={() => {
-                setPanel("files");
-                setQuery("");
-                setScope(null);
-                setFolder(item);
-              }}
-            >
-              <FolderIcon size={16} />
-              <span className="bos-folder__name">{leafOf(item)}</span>
-              <span className="bos-folder__count">{counts.get(item) ?? 0}</span>
-            </button>
-          ))}
+        <FolderTree
+          folders={folders}
+          current={folder}
+          active={panel === "files" && !across}
+          rootLabel={t("sections.files.allFiles")}
+          ariaLabel={t("sections.files.foldersAria")}
+          counts={counts}
+          onPick={(item) => {
+            setPanel("files");
+            if (item) setQuery("");
+            setScope(null);
+            setFolder(item);
+          }}
+        >
           <button type="button" className="bos-folder bos-folder--sep" aria-current={panel === "connectors" ? "true" : undefined} onClick={() => setPanel("connectors")}>
             <FolderIcon size={16} />
             <span className="bos-folder__name">{t("sections.files.connectors")}</span>
           </button>
-        </nav>
+        </FolderTree>
 
         {panel === "connectors" ? (
           <div className="flex min-w-0 flex-col gap-4">
@@ -424,22 +370,7 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
             ) : null}
 
             {!across ? (
-              <div className="bos-crumbs" aria-label={t("sections.files.currentFolderAria")}>
-                <button type="button" aria-current={folder === "" ? "true" : undefined} onClick={() => setFolder("")}>
-                  {t("sections.files.allFiles")}
-                </button>
-                {crumbs.map((part, index) => {
-                  const path = crumbs.slice(0, index + 1).join("/");
-                  return (
-                    <span key={path} className="inline-flex items-center gap-1">
-                      <span className="bos-caption">/</span>
-                      <button type="button" aria-current={path === folder ? "true" : undefined} onClick={() => setFolder(path)}>
-                        {part}
-                      </button>
-                    </span>
-                  );
-                })}
-              </div>
+              <Crumbs folder={folder} rootLabel={t("sections.files.allFiles")} ariaLabel={t("sections.files.currentFolderAria")} onPick={setFolder} />
             ) : null}
 
             {queue.length > 0 ? (
@@ -472,27 +403,13 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
               </Card>
             ) : null}
 
-            {!across && children.length > 0 ? (
-              <section className="flex flex-col gap-2" aria-label={t("sections.files.foldersTitle")}>
-                <p className="bos-label">{t("sections.files.foldersTitle")}</p>
-                <ul className="bos-ftiles">
-                  {children.map((item) => (
-                    <li key={item}>
-                      <button type="button" className="bos-ftile" onClick={() => setFolder(item)}>
-                        <span className="bos-ftile__icon" aria-hidden>
-                          <FolderIcon size={26} />
-                        </span>
-                        <span className="bos-ftile__name" title={leafOf(item)}>
-                          {leafOf(item)}
-                        </span>
-                        <span className="bos-caption">
-                          {t(counts.get(item) === 1 ? "sections.files.folderMetaOne" : "sections.files.folderMeta", { n: counts.get(item) ?? 0, size: formatBytes(sizes.get(item) ?? 0) })}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </section>
+            {!across ? (
+              <FolderTiles
+                folders={children}
+                title={t("sections.files.foldersTitle")}
+                meta={(item) => t(counts.get(item) === 1 ? "sections.files.folderMetaOne" : "sections.files.folderMeta", { n: counts.get(item) ?? 0, size: formatBytes(sizes.get(item) ?? 0) })}
+                onPick={setFolder}
+              />
             ) : null}
 
             {!across && children.length > 0 && visible.length > 0 ? <p className="bos-label">{folder === "" ? t("sections.files.recentTitle") : t("sections.files.filesTitle")}</p> : null}
@@ -554,6 +471,7 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
         <NewFolderSheet
           open={newFolderOpen}
           parent={folder}
+          persistHint={t("sections.files.folderPersistHint")}
           onClose={() => setNewFolderOpen(false)}
           onCreate={(path) => {
             setMadeFolders((list) => [...list, path]);
@@ -575,41 +493,6 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
         />
       </div>
     </div>
-  );
-}
-
-function NewFolderSheet({ open, parent, onClose, onCreate }: { open: boolean; parent: string; onClose: () => void; onCreate: (path: string) => void }) {
-  const t = useBosT();
-  const [name, setName] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const path = normalizeFolder(parent ? `${parent}/${name}` : name);
-    if (!path || !name.trim()) {
-      setError(t("sections.files.upload.errors.folder_invalid"));
-      return;
-    }
-    setName("");
-    setError(null);
-    onCreate(path);
-  }
-  return (
-    <Sheet open={open} onClose={onClose} title={t("sections.files.newFolderTitle")} kind="dialog">
-      <form className="bos-form" onSubmit={submit}>
-        <Field
-          label={t("sections.files.folderNameLabel")}
-          htmlFor="folder-name"
-          hint={parent ? t("sections.files.folderInsideHint", { parent }) : t("sections.files.folderTopHint")}
-          error={error}
-        >
-          <Input id="folder-name" value={name} onChange={(event) => setName(event.target.value)} autoFocus maxLength={60} />
-        </Field>
-        <p className="bos-caption">{t("sections.files.folderPersistHint")}</p>
-        <Button type="submit" variant="primary" block>
-          {t("sections.files.create")}
-        </Button>
-      </form>
-    </Sheet>
   );
 }
 

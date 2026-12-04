@@ -2,7 +2,7 @@ import { ProjectsBoard, type ProjectItem } from "@/components/business-os/admin/
 import { ProjectIcon } from "@/components/business-os/ui/icons";
 import { Card, EmptyState } from "@/components/business-os/ui/primitives";
 import { loadBosI18n } from "@/lib/business-os/dictionaries";
-import { PROJECT_STACKS } from "@/lib/business-os/projects/stack";
+import { PROJECT_STACKS, stackText } from "@/lib/business-os/projects/stack";
 import { bosT, type BosTranslate } from "@/lib/business-os/t";
 import { headlineMetrics, mauFor, primaryReport, projectFigures, sourceStateFor } from "@/lib/business-os/workspace/derive";
 import { workspaceHref, type WorkspaceQuery } from "@/lib/business-os/workspace/filters";
@@ -33,7 +33,7 @@ export async function Projects({ query, data }: { query: WorkspaceQuery; data: W
     return {
       slug,
       name: stack?.name ?? row?.name ?? slug,
-      tagline: stack?.tagline ?? null,
+      tagline: stack ? stackText(stack.tagline, t) : null,
       state: row?.state ?? null,
       reporting: row ? row.reportingEnabled : null,
       exclusion: exclusion ? humanize(exclusion.reason) : null,

@@ -2,7 +2,31 @@
  * Where each product lives: sites, admin panels, backend, hosting, servers and stores.
  * Static on purpose — edit this file to change a link. Never add VPN node IPs or
  * hostnames here; doppler-infra treats the fleet topology as sensitive.
+ *
+ * Text here is English. To translate a string, add it to messages/business-os/*.json under
+ * `projectStack.text.<stackTextKey(text)>`; anything without an entry (brand names) shows as written.
  */
+
+import type { BosTranslate } from "@/lib/business-os/t";
+
+/** The dictionary key for a piece of stack text: lowercase words joined by "_", at most 60 characters. */
+export function stackTextKey(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 60);
+}
+
+/** Stack text in the reader's language, or as written when it has no translation. */
+export function stackText(text: string, t: BosTranslate): string;
+export function stackText(text: string | undefined, t: BosTranslate): string | undefined;
+export function stackText(text: string | undefined, t: BosTranslate): string | undefined {
+  if (!text) return text;
+  const path = `projectStack.text.${stackTextKey(text)}`;
+  const translated = t(path);
+  return translated === path ? text : translated;
+}
 
 export type StackLink = {
   label: string;

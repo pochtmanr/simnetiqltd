@@ -4,6 +4,7 @@ import { ProjectLiveDot } from "@/components/business-os/admin/project-status";
 import { isClosed, TaskMeta } from "@/components/business-os/admin/sections/task-meta";
 import { CompanyStrip } from "@/components/business-os/admin/sections/company-strip";
 import { AttentionCard, HeadlineKpis } from "@/components/business-os/admin/sections/overview";
+import { OpsKpis } from "@/components/business-os/admin/sections/ops-kpis";
 import { loadBosI18n } from "@/lib/business-os/dictionaries";
 import { bosT, type BosTranslate } from "@/lib/business-os/t";
 import { ChevronRightIcon, TimelineIcon } from "@/components/business-os/ui/icons";
@@ -40,9 +41,12 @@ export async function Today({ query, data }: { query: WorkspaceQuery; data: Work
         <div className="bos-dash__slot" data-slot="company">
           <CompanyStrip query={query} checklist={data.checklist} t={t} />
         </div>
-        <div className="bos-dash__slot" data-slot="kpis">
+        <div className="bos-dash__slot flex flex-col gap-6" data-slot="kpis">
           <Section title={periodLabel(query)} description={t("sections.today.headlineDesc")}>
             <HeadlineKpis query={query} data={data} users t={t} />
+          </Section>
+          <Section title={t("sections.today.ops.title")} description={t("sections.today.ops.desc")}>
+            <OpsKpis query={query} data={data} t={t} />
           </Section>
         </div>
         <div className="bos-dash__slot" data-slot="hubs">

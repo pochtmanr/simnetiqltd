@@ -1,10 +1,13 @@
 import { ExternalIcon } from "@/components/business-os/ui/icons";
-import { brandIcon, type StackLink } from "@/lib/business-os/projects/stack";
+import { brandIcon, stackText, type StackLink } from "@/lib/business-os/projects/stack";
+import type { BosTranslate } from "@/lib/business-os/t";
 
 /** One console or site link with its brand mark and note, shared by the project page and the Projects list. */
-export function HubLink({ link }: { link: StackLink }) {
+export function HubLink({ link, t }: { link: StackLink; t: BosTranslate }) {
   const icon = brandIcon(link);
-  const tooltip = link.note ? `${link.label} — ${link.note}` : link.label;
+  const label = stackText(link.label, t);
+  const note = stackText(link.note, t);
+  const tooltip = note ? `${label} — ${note}` : label;
   const body = (
     <>
       <span className="bos-hub-link__title">
@@ -12,10 +15,10 @@ export function HubLink({ link }: { link: StackLink }) {
           // eslint-disable-next-line @next/next/no-img-element -- tiny static brand mark; next/image adds nothing here.
           <img src={icon.src} alt="" width={16} height={16} className={`bos-hub-provider-logo${icon.dark ? " bos-hub-brand--dark" : ""}`} />
         ) : null}
-        <span className="bos-hub-link__label">{link.label}</span>
+        <span className="bos-hub-link__label">{label}</span>
         {link.href ? <ExternalIcon size={12} /> : null}
       </span>
-      {link.note ? <span className="bos-caption truncate">{link.note}</span> : null}
+      {note ? <span className="bos-caption truncate">{note}</span> : null}
     </>
   );
   return link.href ? (

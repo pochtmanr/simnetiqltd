@@ -13,6 +13,7 @@ import {
 } from "react";
 import { CheckCircleIcon, CloseIcon, XCircleIcon } from "@/components/business-os/ui/icons";
 import { Button, cx } from "@/components/business-os/ui/primitives";
+import { useOptionalBosT } from "@/components/business-os/i18n-provider";
 
 /* ---------- Media ---------- */
 
@@ -60,6 +61,7 @@ export function Sheet({
   footer?: ReactNode;
   children: ReactNode;
 }) {
+  const t = useOptionalBosT();
   const ref = useRef<HTMLDialogElement>(null);
   const pressedOnScrim = useRef(false);
   const titleId = useId();
@@ -106,7 +108,7 @@ export function Sheet({
                 <h2 id={titleId} className="bos-sheet__title">
                   {title}
                 </h2>
-                <Button variant="ghost" iconOnly aria-label="Close" onClick={onClose}>
+                <Button variant="ghost" iconOnly aria-label={t ? t("common.close") : "Close"} onClick={onClose}>
                   <CloseIcon />
                 </Button>
               </header>

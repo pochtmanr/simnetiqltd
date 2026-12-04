@@ -136,7 +136,7 @@ function NewEntryChooser({ onPick }: { onPick: (kind: "expense" | "manual_income
 export function EntrySheet({ kind, onClose, projects, categories, project }: { kind: "expense" | "manual_income" | null; onClose: () => void; projects: Projects; categories: Categories; project: string | null }) {
   const t = useBosT();
   return (
-    <Sheet open={kind !== null} onClose={onClose} title={kind === "manual_income" ? t("chrome.newIncome") : t("chrome.newExpense")}>
+    <Sheet open={kind !== null} onClose={onClose} title={t("chrome.newEntryFull")} kind="dialog">
       {kind ? <ExpenseForm key={kind} projects={projects} categories={categories} defaultKind={kind} defaultProject={project} /> : null}
     </Sheet>
   );
@@ -156,23 +156,17 @@ export function NewEntryButton({
   /** Skip the chooser and open this form directly. */
   kind?: "expense" | "manual_income";
   label?: string;
-  /** The Dashboard's buttons: Add expense (main, with the hover win) and Add income, each opening its form directly. */
+  /** The Dashboard's single "+" with the hover win, opening the entry dialog on Expense. */
   fly?: boolean;
 }) {
   const t = useBosT();
   const entryLabel = label === undefined ? t("chrome.newEntry") : label;
   const [open, setOpen] = useState<"expense" | "manual_income" | null>(null);
   if (fly && !kind) {
-    // One tap straight to the form: Expense is the main button, Income sits beside it.
+    // One "+" for every entry: the dialog opens on Expense and switches to Income at the top.
     return (
       <>
-        <span className="bos-entry-pair">
-          <CtaButton label={t("chrome.addExpense")} hoverLabel={t("chrome.logWin")} onClick={() => setOpen("expense")} />
-          <Button onClick={() => setOpen("manual_income")} aria-label={t("chrome.addIncome")}>
-            <PlusIcon size={16} />
-            <span className="bos-entry-pair__text">{t("chrome.addIncome")}</span>
-          </Button>
-        </span>
+        <CtaButton className="bos-entry-cta" icon={<PlusIcon size={16} />} label={t("chrome.newEntryFull")} hoverLabel={t("chrome.logWin")} aria-label={t("chrome.newEntryFull")} onClick={() => setOpen("expense")} />
         <EntrySheet kind={open} onClose={() => setOpen(null)} projects={projects} categories={categories} project={project} />
       </>
     );
@@ -244,7 +238,7 @@ export function MobileTabBar({
 
   return (
     <>
-      <nav className="bos-tabbar" aria-label="Primary">
+      <nav className="bos-tabbar" aria-label={t("chrome.primaryNav")}>
         <a className="bos-tab" href={navHref("/admin", query, NAV_GROUPS[0].items[0])} aria-current={group === "today" ? "page" : undefined}>
           <HomeIcon size={22} />
           {t("nav.items.home.label")}

@@ -58,7 +58,7 @@ export async function AdminWorkspace({
             attentionCount={attentionCount}
             sourcesAlert={sourcesAlert}
             serversAlert={data.serversAlert ?? false}
-            account={{ name: humanize(profile.organizationSlug) || "Account", role: humanize(profile.role) }}
+            account={{ name: humanize(profile.organizationSlug) || t("chrome.account"), role: t(`auth.roles.${profile.role}`) }}
           />
 
           <div className="bos-main">

@@ -139,8 +139,6 @@
     "hideGroup": "Hide group",
     "viewOnly": "View only",
     "newEntrySheet": "New entry",
-    "newIncome": "New income",
-    "newExpense": "New expense",
     "incomeCaption": "Money received outside a store",
     "expenseCaption": "A cost paid or owed",
     "clearFilters": "Clear",
@@ -190,8 +188,9 @@
       "team": "Team",
       "teamHint": "See who has access"
     },
-    "addExpense": "Add expense",
-    "addIncome": "Add income"
+    "newEntryFull": "New entry",
+    "account": "Account",
+    "primaryNav": "Main navigation"
   },
   "auth": {
     "signIn": "Sign in",
@@ -436,7 +435,7 @@
       "unverified": "Unverified cash balance",
       "notAdditive": "not additive",
       "balanceOf": "1 of {n} balances",
-      "noSnapshot": "No balance snapshot in this window."
+      "noSnapshot": "No balance snapshot for this period yet"
     },
     "metrics": {
       "gross_customer_sales": "Sales",
@@ -471,7 +470,23 @@
     },
     "trend": {
       "multiCurrency": "Several currencies without a GBP conversion. Pick a currency in Filters."
-    }
+    },
+    "reason": {
+      "no_data": "Nothing imported for this period yet",
+      "missing_fx": "Needs exchange rates to convert to GBP",
+      "several_currencies": "Sales in several currencies and no GBP rates yet",
+      "missing_fee_components": "Store and processor fees not imported yet",
+      "missing_direct_costs": "Direct costs not recorded yet",
+      "missing_sales_tax": "Sales tax not imported yet",
+      "no_sale_evidence": "No sales recorded in this period",
+      "no_rows_for_basis": "No rows for this basis in the period",
+      "missing_balance_evidence": "No balance snapshot yet",
+      "pending_valuation": "Waiting for valuation",
+      "pending_payout": "Waiting for the payout",
+      "pending_amount": "Amount still pending",
+      "amount_unreadable": "The amount could not be read"
+    },
+    "thousandsSep": ","
   },
   "common": {
     "save": "Save",
@@ -655,9 +670,6 @@
       "relinkedMany": "Updated links in {n} notes",
       "missingTitle": "This note is not available",
       "missingBody": "It may have been deleted.",
-      "pickTitle": "Pick a note",
-      "pickBodyWrite": "Choose a note on the left, or create one. Type [[ ]] around a title to link notes.",
-      "pickBodyRead": "Choose a note on the left.",
       "searchLabel": "Search notes",
       "searchPlaceholder": "Search notes",
       "searchShortcutTitle": "Press / to search",
@@ -682,7 +694,6 @@
       "showFewer": "Show fewer",
       "showAllTags": "Show all {n}",
       "showingActive": "Showing notes {label}",
-      "filterInFolder": "in {name}",
       "filterTagged": "tagged #{tag}",
       "filterMatching": "matching “{q}”",
       "clear": "Clear",
@@ -720,9 +731,20 @@
           "unlinked": "with no links"
         }
       },
-      "filters": "Filters",
       "newNoteFull": "New note",
-      "openGraph": "Open the graph"
+      "allNotes": "All notes",
+      "foldersAria": "Note folders",
+      "currentFolderAria": "Current folder",
+      "newFolder": "New folder",
+      "folderPersistHint": "A folder is kept once a note is saved in it. New notes go into the open folder.",
+      "emptyFolderTitle": "No notes in this folder",
+      "emptyFolderBody": "Start one here, or open a subfolder above.",
+      "colour": {
+        "groupAria": "Colour for {folder}",
+        "automatic": "Automatic",
+        "title": "{folder} colour",
+        "changeAria": "Change the colour of {folder}"
+      }
     },
     "files": {
       "unavailable": "Files are unavailable right now.",
@@ -1426,7 +1448,7 @@
       "data": "Data",
       "live": "Live",
       "servers": "Servers",
-      "serverProviders": "{count} across {providers} {providerWord}",
+      "serverProviders": "Servers: {count}, across {providers} {providerWord}",
       "provider": "provider",
       "providers": "providers",
       "providerNotRecorded": "Provider not recorded",
@@ -1461,7 +1483,30 @@
       "checklistMissing": "{missing} required still missing. Open the checklist.",
       "checklistComplete": "Every required document is on file.",
       "checklistOpen": "Open the checklist.",
-      "companyStripShort": "No. {number}"
+      "companyStripShort": "No. {number}",
+      "ops": {
+        "title": "Operations",
+        "desc": "Live, right now: servers, cloud spend, sites and tasks.",
+        "servers": "Servers",
+        "liveOf": "{live}/{total} live",
+        "allLive": "Everything is running",
+        "needsLook": "{n} need a look",
+        "incidents": "Open incidents: {n}",
+        "serversUnavailable": "Server status is unavailable",
+        "spend": "Cloud spend this month",
+        "forecast": "Forecast {amount}",
+        "lastMonth": "last month {amount}",
+        "noCosts": "No cost data yet",
+        "sites": "Sites up",
+        "upOf": "{up}/{total}",
+        "sitesAllUp": "Every project site answers",
+        "sitesDown": "Down: {list}",
+        "tasks": "Open tasks",
+        "overdue": "Overdue: {n}",
+        "noneOverdue": "Nothing overdue",
+        "tasksUnavailable": "Tasks are unavailable"
+      },
+      "serversOf": "{name} servers"
     },
     "insights": {
       "subscriptionsUnavailable": "Subscription snapshots are unavailable.",
@@ -2454,5 +2499,58 @@
     "labelChecking": "Checking",
     "labelLive": "Live",
     "labelDown": "Down"
+  },
+  "projectStack": {
+    "text": {
+      "websites": "Websites",
+      "admin": "Admin",
+      "backend": "Backend",
+      "hosting": "Hosting",
+      "providers": "Providers",
+      "stores_billing": "Stores & billing",
+      "analytics": "Analytics",
+      "api": "API",
+      "telegram_mini_app": "Telegram mini app",
+      "doppler_admin": "Doppler admin",
+      "sms_admin": "SMS admin",
+      "sql_editor": "SQL editor",
+      "edge_functions": "Edge Functions",
+      "consumer_vpn_on_ios_macos_android_windows_and_the_web": "Consumer VPN on iOS, macOS, Android, Windows and the web.",
+      "ios_app_for_one_time_codes_on_virtual_numbers_paid_in_coins": "iOS app for one-time codes on virtual numbers, paid in coins.",
+      "physics_taught_visually_interactive_animations_a_concept_dic": "Physics taught visually: interactive animations, a concept dictionary and physicist profiles.",
+      "multi_passport_visa_intelligence_and_document_packages": "Multi-passport visa intelligence and document packages.",
+      "doppler_admin_ga4_and_search_console": "Doppler admin · GA4 and Search Console",
+      "pm2_on_core_apps_azure": "pm2 on core-apps (Azure)",
+      "ticket_alerts_service_monitor_blog": "Ticket alerts, service monitor, blog",
+      "self_hosted_on_core_db_studio_via_ssh_l_8000": "Self-hosted on core-db; Studio via ssh -L 8000",
+      "self_hosted_on_core_db_studio_via_ssh_l_8100": "Self-hosted on core-db; Studio via ssh -L 8100",
+      "self_hosted_on_core_db_gateway_8300_studio_via_ssh": "Self-hosted on core-db (gateway 8300); Studio via ssh",
+      "core_apps_web_admin_mini_app_bots_and_core_db": "core-apps (web, admin, mini app, bots) and core-db",
+      "pm2_physics_web_on_core_apps_3200": "pm2 physics-web on core-apps :3200",
+      "merchant_checkout": "Merchant checkout",
+      "users_purchases_delivery_support": "Users, purchases, delivery, support",
+      "in_a_separate_vercel_team_pick_it_in_the_team_switcher": "In a separate Vercel team; pick it in the team switcher",
+      "number_supplier_usd_balance": "Number supplier, USD balance",
+      "support_emails": "Support emails",
+      "supabase_physics_stack": "Supabase · physics stack",
+      "supabase_visapassage_stack": "Supabase · visapassage stack",
+      "vpn_nodes_bare_xray_core": "VPN nodes, bare xray-core",
+      "one_hosting_account_the_poland_bare_metal_box_and_the_nether": "One hosting account: the Poland bare-metal box and the Netherlands VPS",
+      "sweden": "Sweden",
+      "japan": "Japan",
+      "canada": "Canada",
+      "united_arab_emirates": "United Arab Emirates",
+      "poland_2": "Poland 2",
+      "united_states": "United States",
+      "hong_kong": "Hong Kong",
+      "poland": "Poland",
+      "netherlands": "Netherlands",
+      "los_angeles": "Los Angeles",
+      "st_petersburg": "St Petersburg",
+      "n8n_admin_bots_marzban": "n8n, admin, bots, Marzban",
+      "vpn_node_supabase_relay": "VPN node, Supabase relay",
+      "vpn_node_poland_dead_man_check": "VPN node, Poland dead-man check",
+      "vpn_node_sni_canary": "VPN node, SNI canary"
+    }
   }
 }

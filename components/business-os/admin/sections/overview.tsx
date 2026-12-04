@@ -7,9 +7,9 @@ import { loadBosI18n } from "@/lib/business-os/dictionaries";
 import { bosT, type BosTranslate } from "@/lib/business-os/t";
 import { attentionFor, headlineMetrics, mauTotal, primaryReport, sourceStateFor, verifiedFor } from "@/lib/business-os/workspace/derive";
 import { workspaceHref, type WorkspaceQuery } from "@/lib/business-os/workspace/filters";
-import { formatMoney, groupDigits, humanize, metricLabel } from "@/lib/business-os/workspace/format";
+import { digitSeparator, formatMoney, groupDigits, humanize, metricLabel, reasonText } from "@/lib/business-os/workspace/format";
 import type { WorkspaceData } from "@/lib/business-os/workspace/load";
-import { cashCaption } from "@/lib/business-os/workspace/present";
+import { cashCaption, type MoneyMetric } from "@/lib/business-os/workspace/present";
 const BASE = "/admin" as const;
 
 export async function Overview({ query, data }: { query: WorkspaceQuery; data: WorkspaceData }) {
@@ -97,6 +97,8 @@ export function HeadlineKpis({
   const balance = balances.find((item) => item.snapshotKind === "cash") ?? balances[0] ?? null;
   const link = (section: string, metric: WorkspaceQuery["metric"] = null) => workspaceHref(BASE, query, { section, metric });
   const delta = (metric: string) => (query.grain === "month" ? deltaOf(trend.points, metric) : null);
+  // An empty card says why it is empty: no FX rates, several currencies, missing fees, or nothing imported yet.
+  const why = (metric: MoneyMetric | null | undefined) => (headline.limit ? reasonText(headline.limit, t) : !metric || metric.amount === null ? reasonText(metric?.reason ?? "no_data", t) : null) ?? undefined;
 
   return (
     <Section>
@@ -115,7 +117,7 @@ export function HeadlineKpis({
             href={link("sales", "gross_customer_sales")}
             spark={series(trend.points, "gross_customer_sales")}
             delta={delta("gross_customer_sales")}
-            caption={headline.limit ?? undefined}
+            caption={why(headline.metrics?.gross_customer_sales)}
             t={t}
           />
           <KpiCard
@@ -125,7 +127,7 @@ export function HeadlineKpis({
             href={link("sales", "net_proceeds")}
             spark={series(trend.points, "net_proceeds")}
             delta={delta("net_proceeds")}
-            caption={headline.limit ?? undefined}
+            caption={why(headline.metrics?.net_proceeds)}
             t={t}
           />
           <KpiCard
@@ -135,7 +137,7 @@ export function HeadlineKpis({
             href={link("reports")}
             spark={series(trend.points, "operating_profit")}
             delta={delta("operating_profit")}
-            caption={headline.limit ?? undefined}
+            caption={why(headline.metrics?.operating_profit)}
             t={t}
           />
           <KpiCard
@@ -154,7 +156,7 @@ export function HeadlineKpis({
             <KpiCard
               label={t("sections.overview.kpiUsers")}
               icon={<AudienceIcon />}
-              value={users.value === null ? "—" : groupDigits(String(users.value))}
+              value={users.value === null ? "—" : groupDigits(String(users.value), digitSeparator(t))}
               href={link("traffic")}
               caption={users.value === null ? t("sections.overview.noAnalytics") : t("sections.overview.usersCaption", { count: users.counted })}
             />

@@ -6,17 +6,22 @@ import { AudienceIcon, ChevronDownIcon, ChevronLeftIcon, ServerIcon } from "@/co
 import { ProfitIcon, SalesIcon } from "@/components/business-os/admin/sections/glyphs";
 import { ButtonLink, Card, Notice, StatusPill } from "@/components/business-os/ui/primitives";
 import { loadBosI18n } from "@/lib/business-os/dictionaries";
-import { PROJECT_STACKS, type ServerProvider, type StackGroup } from "@/lib/business-os/projects/stack";
-import { bosT, type BosTranslate } from "@/lib/business-os/t";
+import { PROJECT_STACKS, stackText, type ServerProvider, type StackGroup } from "@/lib/business-os/projects/stack";
+import { bosT, pluralWord, type BosTranslate } from "@/lib/business-os/t";
 import { mauFor, projectFigures, sourceStateFor } from "@/lib/business-os/workspace/derive";
 import { workspaceHref, type WorkspaceQuery } from "@/lib/business-os/workspace/filters";
-import { groupDigits, periodLabel } from "@/lib/business-os/workspace/format";
+import { digitSeparator, groupDigits, periodLabel, reasonText } from "@/lib/business-os/workspace/format";
 import type { WorkspaceData } from "@/lib/business-os/workspace/load";
 import type { ReactNode } from "react";
 
 const BASE = "/admin" as const;
 const INFRA_GROUPS = new Set<StackGroup["title"]>(["Hosting", "Backend"]);
 const FINANCE_GROUP: StackGroup["title"] = "Stores & billing";
+/**
+ * Cards hidden on phones, by group title. Edit this list to show or hide a card on mobile;
+ * "servers" is the servers card. Tablets and desktops always show every card.
+ */
+const HIDDEN_ON_PHONE = new Set<string>(["Websites", "Admin", "Backend", "Hosting"]);
 
 /**
  * One product's page, in the order you work it: is it up and is its data flowing, how is it doing,
@@ -41,7 +46,7 @@ export async function ProjectPage({ query, data }: { query: WorkspaceQuery; data
   const other = stack.groups.filter((group) => group.title !== FINANCE_GROUP && !INFRA_GROUPS.has(group.title));
   const serverCount = stack.servers?.reduce((sum, host) => sum + host.servers.length, 0) ?? 0;
   const folds: { key: string; title: string; count: number; body: ReactNode }[] = [
-    ...finance.map((group) => ({ key: group.title, title: group.title, count: group.links.length, body: <Links group={group} /> })),
+    ...finance.map((group) => ({ key: group.title, title: stackText(group.title, t), count: group.links.length, body: <Links group={group} t={t} /> })),
     ...(stack.servers
       ? [
           {
@@ -54,7 +59,7 @@ export async function ProjectPage({ query, data }: { query: WorkspaceQuery; data
                   {t("sections.today.serverProviders", {
                     count: String(serverCount),
                     providers: String(stack.servers.length),
-                    providerWord: stack.servers.length === 1 ? t("sections.today.provider") : t("sections.today.providers"),
+                    providerWord: pluralWord(stack.servers.length, "sections.today.provider", locale, t),
                   })}
                 </p>
                 <div className="bos-hub-group">
@@ -71,8 +76,8 @@ export async function ProjectPage({ query, data }: { query: WorkspaceQuery; data
           },
         ]
       : []),
-    ...infra.map((group) => ({ key: group.title, title: group.title, count: group.links.length, body: <Links group={group} /> })),
-    ...other.map((group) => ({ key: group.title, title: group.title, count: group.links.length, body: <Links group={group} /> })),
+    ...infra.map((group) => ({ key: group.title, title: stackText(group.title, t), count: group.links.length, body: <Links group={group} t={t} /> })),
+    ...other.map((group) => ({ key: group.title, title: stackText(group.title, t), count: group.links.length, body: <Links group={group} t={t} /> })),
   ];
 
   return (
@@ -120,12 +125,12 @@ export async function ProjectPage({ query, data }: { query: WorkspaceQuery; data
 
       {figures ? (
         <div className="bos-kpis bos-proj-kpis">
-          <KpiCard label={t("sections.overview.kpiSales")} icon={<SalesIcon />} metric={figures.sales} caption={figures.limit ?? period} href={href("sales", stack.slug)} t={t} />
+          <KpiCard label={t("sections.overview.kpiSales")} icon={<SalesIcon />} metric={figures.sales} caption={reasonText(figures.limit, t) ?? period} href={href("sales", stack.slug)} t={t} />
           <KpiCard label={t("sections.overview.kpiProfit")} icon={<ProfitIcon />} metric={figures.profit} caption={period} href={href("reports", stack.slug)} t={t} />
           <KpiCard
             label={t("sections.overview.kpiUsers")}
             icon={<AudienceIcon />}
-            value={mau === null ? "—" : groupDigits(String(mau))}
+            value={mau === null ? "—" : groupDigits(String(mau), digitSeparator(t))}
             href={href("traffic", stack.slug)}
             caption={mau === null ? t("sections.overview.noAnalytics") : t("sections.today.mauTitle")}
             t={t}
@@ -137,7 +142,7 @@ export async function ProjectPage({ query, data }: { query: WorkspaceQuery; data
 
       <div className="bos-accs">
         {folds.map((fold, index) => (
-          <details key={fold.key} className="bos-acc bos-card" open={index === 0}>
+          <details key={fold.key} className="bos-acc bos-card" open={index === 0} data-phone-hidden={HIDDEN_ON_PHONE.has(fold.key) ? "" : undefined}>
             <summary className="bos-acc__head">
               <span className="bos-h3">{fold.title}</span>
               <span className="bos-chip__count">{fold.count}</span>
@@ -151,13 +156,13 @@ export async function ProjectPage({ query, data }: { query: WorkspaceQuery; data
   );
 }
 
-function Links({ group }: { group: StackGroup }) {
+function Links({ group, t }: { group: StackGroup; t: BosTranslate }) {
   return (
     <div className="bos-hub-group">
       <ul className="bos-hub-links">
         {group.links.map((link) => (
           <li key={link.label}>
-            <HubLink link={link} />
+            <HubLink link={link} t={t} />
           </li>
         ))}
       </ul>
@@ -188,16 +193,16 @@ function ServerHost({ host, t }: { host: ServerProvider; t: BosTranslate }) {
         <span className="bos-caption">· {host.servers.length}</span>
       </p>
       {host.note ? (
-        <p className="bos-caption truncate" title={host.note}>
-          {host.note}
+        <p className="bos-caption truncate" title={stackText(host.note, t)}>
+          {stackText(host.note, t)}
         </p>
       ) : null}
-      <ul className="bos-hub-servers" aria-label={`${name} servers`}>
+      <ul className="bos-hub-servers" aria-label={t("sections.today.serversOf", { name })}>
         {host.servers.map((server) => (
-          <li key={server.place} className="bos-hub-server" title={server.role}>
+          <li key={server.place} className="bos-hub-server" title={stackText(server.role, t)}>
             <span aria-hidden>{server.flag}</span>
-            <span className="whitespace-nowrap">{server.place}</span>
-            {server.role ? <span className="bos-caption">· {server.role}</span> : null}
+            <span className="whitespace-nowrap">{stackText(server.place, t)}</span>
+            {server.role ? <span className="bos-caption">· {stackText(server.role, t)}</span> : null}
           </li>
         ))}
       </ul>

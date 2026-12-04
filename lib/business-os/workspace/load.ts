@@ -2,7 +2,7 @@ import type { CompanyChecklist } from "@/lib/business-os/company/load";
 import type { AskData } from "@/lib/business-os/ask/load";
 import type { AgentActivity, TaskList } from "@/lib/business-os/tasks/load";
 import type { SyncMonitorData } from "@/lib/business-os/sync/load";
-import type { ServersData } from "@/lib/business-os/servers/load";
+import type { ServersData, ServersSummary } from "@/lib/business-os/servers/load";
 import "server-only";
 import { cookies } from "next/headers";
 import { ACCESS_COOKIE } from "@/lib/business-os/auth/cookies";
@@ -104,6 +104,8 @@ export type WorkspaceData = {
   /** What the agent did over MCP, newest first. Absent when not requested. */
   agentActivity?: AgentActivity;
   servers?: ServersData;
+  /** Fleet counts and spend for the Dashboard cards. */
+  serversSummary?: ServersSummary;
   serversAlert?: boolean;
   /** Dataset states, runs and health detail for the Sources tab. Absent when not requested. */
   sync?: SyncMonitorData;

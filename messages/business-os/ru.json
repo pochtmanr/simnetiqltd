@@ -139,8 +139,6 @@
     "hideGroup": "Скрыть группу",
     "viewOnly": "Только просмотр",
     "newEntrySheet": "Новая запись",
-    "newIncome": "Новый доход",
-    "newExpense": "Новый расход",
     "incomeCaption": "Деньги вне магазина",
     "expenseCaption": "Оплаченный или ожидаемый расход",
     "clearFilters": "Сбросить",
@@ -190,8 +188,9 @@
       "team": "Команда",
       "teamHint": "Кто имеет доступ"
     },
-    "addExpense": "Расход",
-    "addIncome": "Доход"
+    "newEntryFull": "Новая запись",
+    "account": "Аккаунт",
+    "primaryNav": "Основная навигация"
   },
   "auth": {
     "signIn": "Войти",
@@ -436,7 +435,7 @@
       "unverified": "Неподтверждённый остаток",
       "notAdditive": "не суммируется",
       "balanceOf": "1 из {n} остатков",
-      "noSnapshot": "Нет снимка остатка за этот период."
+      "noSnapshot": "За этот период ещё нет снимка остатка"
     },
     "metrics": {
       "gross_customer_sales": "Продажи",
@@ -471,7 +470,23 @@
     },
     "trend": {
       "multiCurrency": "Несколько валют без конвертации в GBP. Выберите валюту в фильтрах."
-    }
+    },
+    "reason": {
+      "no_data": "За этот период ещё ничего не загружено",
+      "missing_fx": "Нужны курсы валют для пересчёта в GBP",
+      "several_currencies": "Продажи в нескольких валютах, курсов GBP пока нет",
+      "missing_fee_components": "Комиссии магазинов и платёжных систем ещё не загружены",
+      "missing_direct_costs": "Прямые расходы ещё не внесены",
+      "missing_sales_tax": "Налог с продаж ещё не загружен",
+      "no_sale_evidence": "За этот период нет продаж",
+      "no_rows_for_basis": "За период нет данных на этой основе",
+      "missing_balance_evidence": "Снимка остатка пока нет",
+      "pending_valuation": "Ожидает оценки",
+      "pending_payout": "Ожидает выплаты",
+      "pending_amount": "Сумма ещё не известна",
+      "amount_unreadable": "Не удалось прочитать сумму"
+    },
+    "thousandsSep": " "
   },
   "common": {
     "save": "Сохранить",
@@ -655,9 +670,6 @@
       "relinkedMany": "Обновлены ссылки в {n} заметках",
       "missingTitle": "Эта заметка недоступна",
       "missingBody": "Возможно, она была удалена.",
-      "pickTitle": "Выберите заметку",
-      "pickBodyWrite": "Выберите заметку слева или создайте новую. Оберните название в [[ ]], чтобы связать заметки.",
-      "pickBodyRead": "Выберите заметку слева.",
       "searchLabel": "Поиск заметок",
       "searchPlaceholder": "Поиск заметок",
       "searchShortcutTitle": "Нажмите / для поиска",
@@ -682,7 +694,6 @@
       "showFewer": "Показать меньше",
       "showAllTags": "Показать все {n}",
       "showingActive": "Показаны заметки {label}",
-      "filterInFolder": "в {name}",
       "filterTagged": "с тегом #{tag}",
       "filterMatching": "по запросу «{q}»",
       "clear": "Сбросить",
@@ -720,9 +731,20 @@
           "unlinked": "без связей"
         }
       },
-      "filters": "Фильтры",
       "newNoteFull": "Новая заметка",
-      "openGraph": "Открыть граф"
+      "allNotes": "Все заметки",
+      "foldersAria": "Папки заметок",
+      "currentFolderAria": "Текущая папка",
+      "newFolder": "Новая папка",
+      "folderPersistHint": "Папка сохранится, когда в ней появится заметка. Новые заметки создаются в открытой папке.",
+      "emptyFolderTitle": "В этой папке нет заметок",
+      "emptyFolderBody": "Создайте заметку здесь или откройте вложенную папку выше.",
+      "colour": {
+        "groupAria": "Цвет папки {folder}",
+        "automatic": "Автоматически",
+        "title": "Цвет: {folder}",
+        "changeAria": "Изменить цвет папки {folder}"
+      }
     },
     "files": {
       "unavailable": "Файлы сейчас недоступны.",
@@ -1426,8 +1448,8 @@
       "data": "Данные",
       "live": "Онлайн",
       "servers": "Серверы",
-      "serverProviders": "{count} у {providers} {providerWord}",
-      "provider": "провайдер",
+      "serverProviders": "Серверов: {count}, у {providers} {providerWord}",
+      "provider": "провайдера",
       "providers": "провайдеров",
       "providerNotRecorded": "Провайдер не указан",
       "openSources": "Открыть «Источники»",
@@ -1461,7 +1483,30 @@
       "checklistMissing": "Не хватает {missing} обязательных. Откройте чеклист.",
       "checklistComplete": "Все обязательные документы на месте.",
       "checklistOpen": "Открыть чеклист.",
-      "companyStripShort": "№ {number}"
+      "companyStripShort": "№ {number}",
+      "ops": {
+        "title": "Операции",
+        "desc": "Прямо сейчас: серверы, облачные расходы, сайты и задачи.",
+        "servers": "Серверы",
+        "liveOf": "{live}/{total} в сети",
+        "allLive": "Всё работает",
+        "needsLook": "Требуют внимания: {n}",
+        "incidents": "Открытые инциденты: {n}",
+        "serversUnavailable": "Статус серверов недоступен",
+        "spend": "Облако в этом месяце",
+        "forecast": "Прогноз {amount}",
+        "lastMonth": "прошлый месяц {amount}",
+        "noCosts": "Данных о расходах пока нет",
+        "sites": "Сайты работают",
+        "upOf": "{up}/{total}",
+        "sitesAllUp": "Все сайты проектов отвечают",
+        "sitesDown": "Не отвечают: {list}",
+        "tasks": "Открытые задачи",
+        "overdue": "Просрочено: {n}",
+        "noneOverdue": "Просроченных нет",
+        "tasksUnavailable": "Задачи недоступны"
+      },
+      "serversOf": "Серверы {name}"
     },
     "insights": {
       "subscriptionsUnavailable": "Снимки подписок недоступны.",
@@ -2454,5 +2499,58 @@
     "labelChecking": "Проверка",
     "labelLive": "Работает",
     "labelDown": "Не отвечает"
+  },
+  "projectStack": {
+    "text": {
+      "websites": "Сайты",
+      "admin": "Админка",
+      "backend": "Бэкенд",
+      "hosting": "Хостинг",
+      "providers": "Поставщики",
+      "stores_billing": "Магазины и оплата",
+      "analytics": "Аналитика",
+      "api": "API",
+      "telegram_mini_app": "Мини-приложение в Telegram",
+      "doppler_admin": "Админка Doppler",
+      "sms_admin": "Админка SMS",
+      "sql_editor": "SQL-редактор",
+      "edge_functions": "Edge-функции",
+      "consumer_vpn_on_ios_macos_android_windows_and_the_web": "Потребительский VPN для iOS, macOS, Android, Windows и веба.",
+      "ios_app_for_one_time_codes_on_virtual_numbers_paid_in_coins": "iOS-приложение для одноразовых кодов на виртуальные номера, оплата монетами.",
+      "physics_taught_visually_interactive_animations_a_concept_dic": "Наглядная физика: интерактивные анимации, словарь понятий и биографии физиков.",
+      "multi_passport_visa_intelligence_and_document_packages": "Визовая аналитика для нескольких паспортов и пакеты документов.",
+      "doppler_admin_ga4_and_search_console": "Админка Doppler · GA4 и Search Console",
+      "pm2_on_core_apps_azure": "pm2 на core-apps (Azure)",
+      "ticket_alerts_service_monitor_blog": "Оповещения о тикетах, мониторинг сервисов, блог",
+      "self_hosted_on_core_db_studio_via_ssh_l_8000": "Своя установка на core-db; Studio через ssh -L 8000",
+      "self_hosted_on_core_db_studio_via_ssh_l_8100": "Своя установка на core-db; Studio через ssh -L 8100",
+      "self_hosted_on_core_db_gateway_8300_studio_via_ssh": "Своя установка на core-db (шлюз 8300); Studio через ssh",
+      "core_apps_web_admin_mini_app_bots_and_core_db": "core-apps (сайт, админка, мини-приложение, боты) и core-db",
+      "pm2_physics_web_on_core_apps_3200": "pm2 physics-web на core-apps :3200",
+      "merchant_checkout": "Оплата для мерчантов",
+      "users_purchases_delivery_support": "Пользователи, покупки, доставка, поддержка",
+      "in_a_separate_vercel_team_pick_it_in_the_team_switcher": "В отдельной команде Vercel; выберите её в переключателе команд",
+      "number_supplier_usd_balance": "Поставщик номеров, баланс в USD",
+      "support_emails": "Письма поддержки",
+      "supabase_physics_stack": "Supabase · стек physics",
+      "supabase_visapassage_stack": "Supabase · стек visapassage",
+      "vpn_nodes_bare_xray_core": "VPN-узлы, чистый xray-core",
+      "one_hosting_account_the_poland_bare_metal_box_and_the_nether": "Один аккаунт хостинга: выделенный сервер в Польше и VPS в Нидерландах",
+      "sweden": "Швеция",
+      "japan": "Япония",
+      "canada": "Канада",
+      "united_arab_emirates": "ОАЭ",
+      "poland_2": "Польша 2",
+      "united_states": "США",
+      "hong_kong": "Гонконг",
+      "poland": "Польша",
+      "netherlands": "Нидерланды",
+      "los_angeles": "Лос-Анджелес",
+      "st_petersburg": "Санкт-Петербург",
+      "n8n_admin_bots_marzban": "n8n, админка, боты, Marzban",
+      "vpn_node_supabase_relay": "VPN-узел, ретранслятор Supabase",
+      "vpn_node_poland_dead_man_check": "VPN-узел, контроль доступности Польши",
+      "vpn_node_sni_canary": "VPN-узел, SNI-канарейка"
+    }
   }
 }

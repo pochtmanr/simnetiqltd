@@ -148,3 +148,40 @@ export async function loadServersAlert(): Promise<boolean> {
   const result = await db.from("server_incidents").select("id", { count: "exact", head: true }).is("resolved_at", null);
   return !result.error && (result.count ?? 0) > 0;
 }
+
+export type ServersSummary =
+  | { total: number; live: number; warning: number; down: number; openIncidents: number; critical: number; currency: string | null; monthToDate: number | null; forecast: number | null; lastMonth: number | null }
+  | { error: string };
+
+/** Fleet counts for the Dashboard. Servers meant to be off are left out; "missing" counts as down. */
+export function summarizeServers(rows: { status: string; expectedOff: boolean }[]): { total: number; live: number; warning: number; down: number } {
+  const watched = rows.filter((row) => !(row.expectedOff && row.status === "off"));
+  return {
+    total: watched.length,
+    live: watched.filter((row) => row.status === "live").length,
+    warning: watched.filter((row) => row.status === "warning").length,
+    down: watched.filter((row) => row.status === "down" || row.status === "missing").length,
+  };
+}
+
+/** The Dashboard's server cards: fleet status, open incidents and this month's cloud spend, without the 24-hour samples. */
+export async function loadServersSummary(): Promise<ServersSummary> {
+  const db = await userDb();
+  if (!db) return { error: "unauthenticated" };
+  const [servers, incidents, watch] = await Promise.all([
+    db.from("servers").select("status, expected_off"),
+    db.from("server_incidents").select("severity").is("resolved_at", null).limit(200),
+    db.from("server_watch").select("currency, month_to_date, forecast, last_month").maybeSingle(),
+  ]);
+  if (servers.error || incidents.error || watch.error) return { error: "unavailable" };
+  const open = incidents.data ?? [];
+  return {
+    ...summarizeServers((servers.data ?? []).map((row) => ({ status: String(row.status), expectedOff: row.expected_off === true }))),
+    openIncidents: open.length,
+    critical: open.filter((row) => row.severity === "critical").length,
+    currency: str(watch.data?.currency),
+    monthToDate: num(watch.data?.month_to_date),
+    forecast: num(watch.data?.forecast),
+    lastMonth: num(watch.data?.last_month),
+  };
+}

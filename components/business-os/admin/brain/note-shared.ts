@@ -80,36 +80,3 @@ export function parseFolderColors(raw: string | null): FolderColors {
     return {};
   }
 }
-
-/** A folder in the note list: its notes, its subfolders and how many notes sit anywhere inside. */
-export type FolderNode<T> = { name: string; path: string; count: number; notes: T[]; folders: FolderNode<T>[] };
-
-/** Groups notes into their folder paths ("Doppler VPN/Apps"); notes keep the given order, folders sort by name. */
-export function buildFolderTree<T extends { folder: string }>(notes: T[]): FolderNode<T> {
-  const root: FolderNode<T> = { name: "", path: "", count: 0, notes: [], folders: [] };
-  const byPath = new Map<string, FolderNode<T>>([["", root]]);
-  for (const note of notes) {
-    let node = root;
-    root.count += 1;
-    for (const path of folderAncestors(note.folder)) {
-      let child = byPath.get(path);
-      if (!child) {
-        child = { name: path.slice(path.lastIndexOf("/") + 1), path, count: 0, notes: [], folders: [] };
-        byPath.set(path, child);
-        node.folders.push(child);
-      }
-      child.count += 1;
-      node = child;
-    }
-    node.notes.push(note);
-  }
-  for (const node of byPath.values()) node.folders.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
-  return root;
-}
-
-/** Each folder path from the top down: "A/B" → ["A", "A/B"]. Empty for top-level notes. */
-export function folderAncestors(folder: string): string[] {
-  if (!folder) return [];
-  const parts = folder.split("/");
-  return parts.map((_, index) => parts.slice(0, index + 1).join("/"));
-}

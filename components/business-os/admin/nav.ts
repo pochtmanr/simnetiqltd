@@ -1,6 +1,6 @@
 /** Admin information architecture. Section ids are the URL `section` values and stay stable. */
 
-import { PROJECT_STACKS } from "@/lib/business-os/projects/stack";
+import { PROJECT_STACKS, stackText } from "@/lib/business-os/projects/stack";
 import type { BosTranslate } from "@/lib/business-os/t";
 import { workspaceHref, type WorkspaceQuery } from "@/lib/business-os/workspace/filters";
 
@@ -129,7 +129,7 @@ export function navItemLabel(item: NavItem, t: BosTranslate): string {
 }
 
 export function navItemDescription(item: NavItem, t: BosTranslate): string {
-  if (item.project) return item.description;
+  if (item.project) return stackText(item.description, t);
   return t(`nav.items.${item.section}.description`);
 }
 

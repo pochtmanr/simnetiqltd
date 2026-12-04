@@ -103,12 +103,12 @@ export function attentionFor(data: WorkspaceData): string[] {
   });
 }
 
-/** Headline metrics for one bucket: GBP when converted, else the only native currency. */
+/** Headline metrics for one bucket: GBP when converted, else the only native currency. `limit` is a reason code for `reasonText`. */
 export function headlineMetrics(bucket: ReportBucket | null | undefined): { metrics: Record<string, MoneyMetric | null> | null; limit: string | null } {
   if (!bucket) return { metrics: null, limit: null };
   if (bucket.gbp.metrics) return { metrics: bucket.gbp.metrics, limit: null };
   if (bucket.native.length === 1) return { metrics: bucket.native[0]?.metrics ?? null, limit: null };
-  if (bucket.native.length > 1) return { metrics: null, limit: "Several native currencies" };
+  if (bucket.native.length > 1) return { metrics: null, limit: "several_currencies" };
   return { metrics: null, limit: bucket.gbp.reason };
 }
 

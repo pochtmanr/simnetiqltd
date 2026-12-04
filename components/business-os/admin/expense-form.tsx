@@ -128,7 +128,7 @@ export function ExpenseForm({
   if (categories === null) return <Notice tone="warn">{t("forms.expense.categoriesUnavailable")}</Notice>;
 
   return (
-    <form onSubmit={submit} className="bos-form" noValidate={false}>
+    <form onSubmit={submit} className="bos-form bos-entry-form" noValidate={false}>
       <div className="bos-seg self-start" role="radiogroup" aria-label={t("forms.expense.kindAria")}>
         {(
           [

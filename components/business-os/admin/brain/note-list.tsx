@@ -4,10 +4,10 @@ import { useEffect, useId, useMemo, useState, useSyncExternalStore, type ReactNo
 import { businessGet } from "@/components/business-os/business-post";
 import { useBosLocale, useBosT } from "@/components/business-os/i18n-provider";
 import type { BosTranslate } from "@/lib/business-os/t";
-import { AudienceIcon, CalendarIcon, ChartIcon, CheckCircleIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, FilterIcon, FolderIcon, NoteIcon, PlusIcon, ProjectIcon, SearchIcon, SortIcon, UserIcon } from "@/components/business-os/ui/icons";
+import { AudienceIcon, CalendarIcon, ChartIcon, CheckCircleIcon, ChevronDownIcon, CloseIcon, FolderIcon, NoteIcon, PlusIcon, ProjectIcon, SearchIcon, SortIcon, UserIcon } from "@/components/business-os/ui/icons";
 import { useFolderColors } from "@/components/business-os/admin/brain/folder-colors";
 import { noteScopes, type NoteScope } from "@/components/business-os/admin/brain/notes-overview";
-import { buildFolderTree, folderAncestors, folderColor, type FolderColors, type FolderNode } from "@/components/business-os/admin/brain/note-shared";
+import { folderColor, type FolderColors } from "@/components/business-os/admin/brain/note-shared";
 import { Popover, useSheetClose } from "@/components/business-os/ui/overlay";
 import { Button, Card, EmptyState } from "@/components/business-os/ui/primitives";
 import { DAILY_FOLDER, NOTE_TEMPLATES, dailyBody, dayStamp } from "@/lib/business-os/brain/templates";
@@ -183,115 +183,34 @@ function NoteRow({ note, showFolder, selected, onSelect, hits, backlinks, picked
   );
 }
 
-/** One folder level of the list: closed folders first, then the notes in it. */
-function FolderTree({ node, open, onToggle, ...row }: RowProps & { node: FolderNode<NoteMeta>; open: Set<string>; onToggle: (path: string) => void }) {
-  return (
-    <>
-      {node.folders.map((child) => {
-        const expanded = open.has(child.path);
-        return (
-          <li key={child.path}>
-            <button type="button" className="bos-notes-folder" aria-expanded={expanded} onClick={() => onToggle(child.path)}>
-              {expanded ? <ChevronDownIcon size={14} /> : <ChevronRightIcon size={14} />}
-              <FolderIcon size={16} style={{ color: folderColor(child.path, row.pickedColors) }} />
-              <span className="bos-notes-folder__name">{child.name}</span>
-              <span className="bos-notes-chip__count">{child.count}</span>
-            </button>
-            {expanded ? (
-              <ul className="bos-notes-folder__items">
-                <FolderTree node={child} open={open} onToggle={onToggle} {...row} />
-              </ul>
-            ) : null}
-          </li>
-        );
-      })}
-      {node.notes.map((note) => (
-        <NoteRow key={note.id} note={note} showFolder={false} {...row} />
-      ))}
-    </>
-  );
-}
-
-/** Left panel: search, filters, view switch, vault menu and the list of notes. */
-export function NoteList({
+/** The bar over the notes: search, then + Folder and New; under it the view switch, sort and vault menu. */
+export function NoteToolbar({
   notes,
-  links,
-  selected,
   canWrite,
   view,
   onView,
-  onSelect,
   onCreate,
+  onSelect,
+  onNewFolder,
   filter,
   onFilter,
-  scope,
-  onScope,
   vault,
 }: {
   notes: NoteMeta[];
-  links: NoteLink[];
-  selected: string | null;
   canWrite: boolean;
   view: "note" | "graph";
   onView: (view: "note" | "graph") => void;
-  onSelect: (id: string) => void;
   onCreate: (note?: NewNote) => void;
-  /** Search text; lifted so the editor can filter by a tag. */
+  onSelect: (id: string) => void;
+  onNewFolder: () => void;
   filter: string;
   onFilter: (filter: string) => void;
-  /** A list picked from the overview cards: notes edited this week, or notes with no links. */
-  scope: NoteScope | null;
-  onScope: (scope: NoteScope | null) => void;
-  /** The vault import/export menu, rendered in the toolbar for writers. */
   vault: ReactNode;
 }) {
   const t = useBosT();
   const locale = useBosLocale();
-  const [pickedColors] = useFolderColors();
   const searchId = useId();
   const sort = useSyncExternalStore(subscribeSort, readSort, () => "recent" as Sort);
-  const [folder, setFolder] = useState<string | null>(null);
-  const [allTags, setAllTags] = useState(false);
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const [textHits, setTextHits] = useState<{ q: string; hits: Hit[] } | null>(null);
-  // Folders start closed; the folder of the open note is opened so it stays in view.
-  const folderOf = (id: string | null) => notes.find((note) => note.id === id)?.folder ?? "";
-  const [openFolders, setOpenFolders] = useState(() => new Set(folderAncestors(folderOf(selected))));
-  const [shownFor, setShownFor] = useState(selected);
-  if (selected !== shownFor) {
-    setShownFor(selected);
-    const missing = folderAncestors(folderOf(selected)).filter((path) => !openFolders.has(path));
-    if (missing.length > 0) setOpenFolders(new Set([...openFolders, ...missing]));
-  }
-  function toggleFolder(path: string) {
-    setOpenFolders((current) => {
-      const next = new Set(current);
-      if (next.has(path)) next.delete(path);
-      else next.add(path);
-      return next;
-    });
-  }
-
-  const query = filter.trim().toLowerCase();
-  const tagFilter = /^#\S+$/.test(query) ? query.slice(1) : null;
-  const textQuery = tagFilter === null && query.length >= 3 ? query : "";
-  // Hits from an older query are ignored rather than cleared.
-  const hits = textHits && textHits.q === textQuery ? textHits.hits : null;
-
-  useEffect(() => {
-    if (!textQuery) return;
-    const controller = new AbortController();
-    const timer = window.setTimeout(async () => {
-      const response = await businessGet(`/api/business-os/notes/search?q=${encodeURIComponent(textQuery)}`, { signal: controller.signal }).catch(() => null);
-      if (!response?.ok) return;
-      const payload = (await response.json().catch(() => ({}))) as { result?: Hit[] };
-      if (Array.isArray(payload.result)) setTextHits({ q: textQuery, hits: payload.result });
-    }, 250);
-    return () => {
-      controller.abort();
-      window.clearTimeout(timer);
-    };
-  }, [textQuery]);
 
   // "/" jumps to search unless the person is already typing somewhere.
   useEffect(() => {
@@ -305,54 +224,6 @@ export function NoteList({
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [searchId]);
-
-  const folders = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const note of notes) counts.set(note.folder, (counts.get(note.folder) ?? 0) + 1);
-    return [...counts].sort(([a], [b]) => (a === "" ? -1 : b === "" ? 1 : a.localeCompare(b)));
-  }, [notes]);
-
-  const tags = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const note of notes) for (const tag of new Set(note.tags.map((item) => item.toLowerCase()))) counts.set(tag, (counts.get(tag) ?? 0) + 1);
-    return [...counts].sort(([a, x], [b, y]) => y - x || a.localeCompare(b));
-  }, [notes]);
-
-  const backlinks = useMemo(() => {
-    const from = new Map<string, Set<string>>();
-    for (const link of links) {
-      const set = from.get(link.toKey) ?? new Set<string>();
-      set.add(link.from);
-      from.set(link.toKey, set);
-    }
-    return from;
-  }, [links]);
-
-  const scoped = useMemo(() => (scope ? noteScopes(notes, links)[scope] : null), [scope, notes, links]);
-
-  const visible = useMemo(() => {
-    let list = folder === null ? notes : notes.filter((note) => note.folder === folder);
-    if (scoped) list = list.filter((note) => scoped.has(note.id));
-    if (tagFilter !== null) {
-      list = list.filter((note) => note.tags.some((tag) => tag.toLowerCase() === tagFilter));
-    } else if (query) {
-      const ids = new Set((hits ?? []).map((hit) => hit.id));
-      list = list.filter((note) => ids.has(note.id) || note.key.includes(query) || note.tags.some((tag) => tag.toLowerCase().includes(query)));
-    }
-    if (sort === "title") list = [...list].sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: "base" }));
-    return list;
-  }, [notes, folder, scoped, tagFilter, query, hits, sort]);
-
-  const filtered = folder !== null || query !== "" || scope !== null;
-  const tree = useMemo(() => buildFolderTree(visible), [visible]);
-  const rowProps: RowProps = { selected, onSelect, hits, backlinks, pickedColors, t };
-  const folderName = (name: string) => name || t("sections.notes.topLevel");
-
-  function clear() {
-    setFolder(null);
-    onFilter("");
-    onScope(null);
-  }
 
   const dailyExists = notes.some((note) => note.key === noteKey(dayStamp(new Date())));
 
@@ -370,18 +241,8 @@ export function NoteList({
     onCreate({ title: template.title(day), folder: template.folder, body: template.body(day) });
   }
 
-  const activeLabel = [
-    scope !== null ? t(`sections.notes.overview.scope.${scope}`) : null,
-    folder !== null ? t("sections.notes.filterInFolder", { name: folderName(folder) }) : null,
-    tagFilter !== null ? t("sections.notes.filterTagged", { tag: tagFilter }) : query ? t("sections.notes.filterMatching", { q: filter.trim() }) : null,
-  ]
-    .filter(Boolean)
-    .join(", ");
-
-  const shownTags = allTags ? tags : tags.slice(0, TOP_TAGS);
-
   return (
-    <aside className="bos-notes__list" aria-label={t("sections.notes.listAria")}>
+    <div className="flex flex-col gap-2">
       <div className="bos-notes-bar">
         <div className="bos-notes-search">
           <SearchIcon size={16} />
@@ -404,10 +265,15 @@ export function NoteList({
             }}
           />
           {filter ? (
-            <button type="button" className="bos-notes-search__clear" aria-label={t("sections.notes.clearSearch")} onClick={() => {
-              onFilter("");
-              document.getElementById(searchId)?.focus();
-            }}>
+            <button
+              type="button"
+              className="bos-notes-search__clear"
+              aria-label={t("sections.notes.clearSearch")}
+              onClick={() => {
+                onFilter("");
+                document.getElementById(searchId)?.focus();
+              }}
+            >
               <CloseIcon size={14} />
             </button>
           ) : (
@@ -417,15 +283,21 @@ export function NoteList({
           )}
         </div>
         {canWrite ? (
-          <div className="bos-notes-new">
-            <button type="button" className="bos-notes-new__main" title={t("sections.notes.newBlankTitle")} onClick={() => onCreate()}>
+          <>
+            <Button onClick={onNewFolder} aria-label={t("sections.notes.newFolder")} className="bos-notes-folder-btn">
               <PlusIcon size={16} />
-              {t("sections.notes.newNote")}
-            </button>
-            <Popover label={<ChevronDownIcon size={14} />} title={t("sections.notes.startNoteTitle")} ariaLabel={t("sections.notes.startNoteAria")} variant="primary" iconOnly align="end" buttonClassName="bos-notes-new__more">
-              <NewNoteOptions daily={dailyExists} onBlank={() => onCreate()} onDaily={openDaily} onTemplate={createFromTemplate} t={t} locale={locale} />
-            </Popover>
-          </div>
+              <span className="bos-notes-folder-btn__text">{t("sections.files.folderBtn")}</span>
+            </Button>
+            <div className="bos-notes-new">
+              <button type="button" className="bos-notes-new__main" title={t("sections.notes.newBlankTitle")} onClick={() => onCreate()}>
+                <PlusIcon size={16} />
+                {t("sections.notes.newNote")}
+              </button>
+              <Popover label={<ChevronDownIcon size={14} />} title={t("sections.notes.startNoteTitle")} ariaLabel={t("sections.notes.startNoteAria")} variant="primary" iconOnly align="end" buttonClassName="bos-notes-new__more">
+                <NewNoteOptions daily={dailyExists} onBlank={() => onCreate()} onDaily={openDaily} onTemplate={createFromTemplate} t={t} locale={locale} />
+              </Popover>
+            </div>
+          </>
         ) : null}
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -457,51 +329,141 @@ export function NoteList({
         ) : null}
         {canWrite ? vault : null}
       </div>
+    </div>
+  );
+}
 
-      {notes.length > 0 && (folders.length > 1 || tags.length > 0) ? (
-        <details className="bos-notes-filters" open={filtersOpen} onToggle={(event) => setFiltersOpen(event.currentTarget.open)}>
-          <summary className="bos-notes-filters__head">
-            <FilterIcon size={14} />
-            <span>{t("sections.notes.filters")}</span>
-            {folder !== null || tagFilter !== null ? <span className="bos-notes-filters__on">{[folder, tagFilter].filter((value) => value !== null).length}</span> : null}
-            <span className="bos-caption bos-notes-filters__sum">
-              {[folders.length > 1 ? `${t("sections.notes.folders")} ${folders.length}` : null, tags.length > 0 ? `${t("sections.notes.tags")} ${tags.length}` : null].filter(Boolean).join(" · ")}
-            </span>
-            <ChevronDownIcon size={14} className="bos-acc__chev" />
-          </summary>
-          <div className="bos-notes-filters__body">
-            {folders.length > 1 ? (
-              <div className="bos-notes-filters__group">
-                <p className="bos-notes-filters__label">{t("sections.notes.folders")}</p>
-                <div className="bos-chips">
-                  {folders.map(([name, count]) => (
-                    <button key={name || "_top"} type="button" className="bos-chip bos-notes-chip" aria-pressed={folder === name} onClick={() => setFolder(folder === name ? null : name)}>
-                      <span className="bos-folder-dot" style={{ background: folderColor(name, pickedColors) }} aria-hidden="true" />
-                      {folderName(name)} <span className="bos-notes-chip__count">{count}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ) : null}
-            {tags.length > 0 ? (
-              <div className="bos-notes-filters__group">
-                <p className="bos-notes-filters__label">{t("sections.notes.tags")}</p>
-                <div className="bos-chips">
-                  {shownTags.map(([tag, count]) => (
-                    <button key={tag} type="button" className="bos-chip bos-notes-chip" aria-pressed={tagFilter === tag} onClick={() => onFilter(tagFilter === tag ? "" : `#${tag}`)}>
-                      #{tag} <span className="bos-notes-chip__count">{count}</span>
-                    </button>
-                  ))}
-                  {tags.length > TOP_TAGS ? (
-                    <button type="button" className="bos-notes-more" aria-expanded={allTags} onClick={() => setAllTags((value) => !value)}>
-                      {allTags ? t("sections.notes.showFewer") : t("sections.notes.showAllTags", { n: tags.length })}
-                    </button>
-                  ) : null}
-                </div>
-              </div>
-            ) : null}
-          </div>
-        </details>
+/**
+ * The list of notes. "All notes" lists every note, newest first, like Files' root; a folder lists only what sits
+ * directly in it. A search, tag or overview scope looks across every folder.
+ */
+export function NoteList({
+  notes,
+  links,
+  selected,
+  canWrite,
+  folder,
+  onSelect,
+  onCreate,
+  filter,
+  onFilter,
+  scope,
+  onScope,
+}: {
+  notes: NoteMeta[];
+  links: NoteLink[];
+  selected: string | null;
+  canWrite: boolean;
+  /** The open folder; "" is every note. */
+  folder: string;
+  onSelect: (id: string) => void;
+  onCreate: (note?: NewNote) => void;
+  /** Search text; lifted so the editor can filter by a tag. */
+  filter: string;
+  onFilter: (filter: string) => void;
+  /** A list picked from the overview cards: notes edited this week, or notes with no links. */
+  scope: NoteScope | null;
+  onScope: (scope: NoteScope | null) => void;
+}) {
+  const t = useBosT();
+  const [pickedColors] = useFolderColors();
+  const sort = useSyncExternalStore(subscribeSort, readSort, () => "recent" as Sort);
+  const [allTags, setAllTags] = useState(false);
+  const [textHits, setTextHits] = useState<{ q: string; hits: Hit[] } | null>(null);
+
+  const query = filter.trim().toLowerCase();
+  const tagFilter = /^#\S+$/.test(query) ? query.slice(1) : null;
+  const textQuery = tagFilter === null && query.length >= 3 ? query : "";
+  // Hits from an older query are ignored rather than cleared.
+  const hits = textHits && textHits.q === textQuery ? textHits.hits : null;
+
+  useEffect(() => {
+    if (!textQuery) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      const response = await businessGet(`/api/business-os/notes/search?q=${encodeURIComponent(textQuery)}`, { signal: controller.signal }).catch(() => null);
+      if (!response?.ok) return;
+      const payload = (await response.json().catch(() => ({}))) as { result?: Hit[] };
+      if (Array.isArray(payload.result)) setTextHits({ q: textQuery, hits: payload.result });
+    }, 250);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [textQuery]);
+
+  const tags = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const note of notes) for (const tag of new Set(note.tags.map((item) => item.toLowerCase()))) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+    return [...counts].sort(([a, x], [b, y]) => y - x || a.localeCompare(b));
+  }, [notes]);
+
+  const backlinks = useMemo(() => {
+    const from = new Map<string, Set<string>>();
+    for (const link of links) {
+      const set = from.get(link.toKey) ?? new Set<string>();
+      set.add(link.from);
+      from.set(link.toKey, set);
+    }
+    return from;
+  }, [links]);
+
+  const scoped = useMemo(() => (scope ? noteScopes(notes, links)[scope] : null), [scope, notes, links]);
+  const filtered = query !== "" || scope !== null;
+
+  const visible = useMemo(() => {
+    let list = filtered || folder === "" ? notes : notes.filter((note) => note.folder === folder);
+    if (scoped) list = list.filter((note) => scoped.has(note.id));
+    if (tagFilter !== null) {
+      list = list.filter((note) => note.tags.some((tag) => tag.toLowerCase() === tagFilter));
+    } else if (query) {
+      const ids = new Set((hits ?? []).map((hit) => hit.id));
+      list = list.filter((note) => ids.has(note.id) || note.key.includes(query) || note.tags.some((tag) => tag.toLowerCase().includes(query)));
+    }
+    if (sort === "title") list = [...list].sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: "base" }));
+    return list;
+  }, [notes, folder, filtered, scoped, tagFilter, query, hits, sort]);
+
+  const rowProps: RowProps = { selected, onSelect, hits, backlinks, pickedColors, t };
+  // Lists drawn from more than one folder show where each note lives.
+  const mixed = filtered || folder === "";
+
+  function clear() {
+    onFilter("");
+    onScope(null);
+  }
+
+  function openDaily() {
+    const day = dayStamp(new Date());
+    const existing = notes.find((note) => note.key === noteKey(day));
+    if (existing) onSelect(existing.id);
+    else onCreate({ title: day, folder: DAILY_FOLDER, body: dailyBody(day) });
+  }
+
+  const activeLabel = [
+    scope !== null ? t(`sections.notes.overview.scope.${scope}`) : null,
+    tagFilter !== null ? t("sections.notes.filterTagged", { tag: tagFilter }) : query ? t("sections.notes.filterMatching", { q: filter.trim() }) : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
+
+  const shownTags = allTags ? tags : tags.slice(0, TOP_TAGS);
+
+  return (
+    <aside className="bos-notes__list" aria-label={t("sections.notes.listAria")}>
+      {tags.length > 0 ? (
+        <div className="bos-chips bos-notes-tags" aria-label={t("sections.notes.tags")}>
+          {shownTags.map(([tag, count]) => (
+            <button key={tag} type="button" className="bos-chip bos-notes-chip" aria-pressed={tagFilter === tag} onClick={() => onFilter(tagFilter === tag ? "" : `#${tag}`)}>
+              #{tag} <span className="bos-notes-chip__count">{count}</span>
+            </button>
+          ))}
+          {tags.length > TOP_TAGS ? (
+            <button type="button" className="bos-notes-more" aria-expanded={allTags} onClick={() => setAllTags((value) => !value)}>
+              {allTags ? t("sections.notes.showFewer") : t("sections.notes.showAllTags", { n: tags.length })}
+            </button>
+          ) : null}
+        </div>
       ) : null}
 
       {filtered ? (
@@ -543,7 +505,7 @@ export function NoteList({
             <EmptyState icon={<NoteIcon />} title={t("sections.notes.emptyTitle")}>
               {t("sections.notes.emptyBody")}
             </EmptyState>
-          ) : visible.length === 0 ? (
+          ) : visible.length === 0 && filtered ? (
             <EmptyState
               icon={<SearchIcon />}
               title={t("sections.notes.noMatchTitle")}
@@ -555,17 +517,32 @@ export function NoteList({
             >
               {t("sections.notes.nothingMatches", { label: activeLabel })}
             </EmptyState>
+          ) : visible.length === 0 ? (
+            <EmptyState
+              icon={<FolderIcon />}
+              title={t("sections.notes.emptyFolderTitle")}
+              action={
+                canWrite ? (
+                  <Button size="sm" variant="primary" onClick={() => onCreate()}>
+                    <PlusIcon size={14} />
+                    {t("sections.notes.newNoteFull")}
+                  </Button>
+                ) : undefined
+              }
+            >
+              {canWrite ? t("sections.notes.emptyFolderBody") : null}
+            </EmptyState>
           ) : (
             <ul className="flex flex-col p-1">
-              {filtered
-                ? visible.map((note) => <NoteRow key={note.id} note={note} showFolder {...rowProps} />)
-                : <FolderTree node={tree} open={openFolders} onToggle={toggleFolder} {...rowProps} />}
+              {visible.map((note) => (
+                <NoteRow key={note.id} note={note} showFolder={mixed} {...rowProps} />
+              ))}
             </ul>
           )}
         </Card>
       )}
       <p className="bos-caption">
-        {`${noteCountLabel(notes.length, t)} · ${linkCountLabel(links.length, t)}${filtered ? t("sections.notes.showingCount", { n: visible.length }) : ""}`}
+        {`${noteCountLabel(notes.length, t)} · ${linkCountLabel(links.length, t)}${filtered || folder ? t("sections.notes.showingCount", { n: visible.length }) : ""}`}
       </p>
     </aside>
   );

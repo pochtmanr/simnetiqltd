@@ -2,6 +2,7 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 import { FOLDER_PALETTE, folderColor, parseFolderColors, topFolder, type FolderColors } from "@/components/business-os/admin/brain/note-shared";
+import { useBosT } from "@/components/business-os/i18n-provider";
 import { CheckIcon } from "@/components/business-os/ui/icons";
 import { Popover, useSheetClose } from "@/components/business-os/ui/overlay";
 
@@ -55,10 +56,11 @@ export function useFolderColors(): [FolderColors, (folder: string, color: string
 
 function Swatches({ folder, picked, onPick }: { folder: string; picked: FolderColors; onPick: (folder: string, color: string | null) => void }) {
   const close = useSheetClose();
+  const t = useBosT();
   const current = picked[topFolder(folder)] ?? null;
   return (
     <div className="bos-swatches">
-      <div className="bos-swatches__grid" role="radiogroup" aria-label={`Colour for ${topFolder(folder)}`}>
+      <div className="bos-swatches__grid" role="radiogroup" aria-label={t("sections.notes.colour.groupAria", { folder: topFolder(folder) })}>
         {FOLDER_PALETTE.map((color) => (
           <button
             key={color}
@@ -86,7 +88,7 @@ function Swatches({ folder, picked, onPick }: { folder: string; picked: FolderCo
           close();
         }}
       >
-        Automatic
+        {t("sections.notes.colour.automatic")}
       </button>
     </div>
   );
@@ -94,11 +96,12 @@ function Swatches({ folder, picked, onPick }: { folder: string; picked: FolderCo
 
 /** A folder's colour dot that opens a palette. Top-level notes have no folder, so they get a plain grey dot. */
 export function FolderColorPicker({ folder, picked, onPick, disabled }: { folder: string; picked: FolderColors; onPick: (folder: string, color: string | null) => void; disabled?: boolean }) {
+  const t = useBosT();
   const top = topFolder(folder);
   const dot = <span className="bos-folder-dot" style={{ background: folderColor(folder, picked) }} aria-hidden="true" />;
   if (!top || disabled) return dot;
   return (
-    <Popover title={`${top} colour`} ariaLabel={`Change the colour of ${top}`} variant="ghost" size="sm" iconOnly buttonClassName="bos-folder-pick" label={dot}>
+    <Popover title={t("sections.notes.colour.title", { folder: top })} ariaLabel={t("sections.notes.colour.changeAria", { folder: top })} variant="ghost" size="sm" iconOnly buttonClassName="bos-folder-pick" label={dot}>
       <Swatches folder={folder} picked={picked} onPick={onPick} />
     </Popover>
   );
