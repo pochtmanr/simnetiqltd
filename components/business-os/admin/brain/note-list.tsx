@@ -4,7 +4,7 @@ import { useEffect, useId, useMemo, useState, useSyncExternalStore, type ReactNo
 import { businessGet } from "@/components/business-os/business-post";
 import { useBosLocale, useBosT } from "@/components/business-os/i18n-provider";
 import type { BosTranslate } from "@/lib/business-os/t";
-import { AudienceIcon, CalendarIcon, ChartIcon, CheckCircleIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, FolderIcon, NoteIcon, PlusIcon, ProjectIcon, SearchIcon, SortIcon, UserIcon } from "@/components/business-os/ui/icons";
+import { AudienceIcon, CalendarIcon, ChartIcon, CheckCircleIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, FilterIcon, FolderIcon, NoteIcon, PlusIcon, ProjectIcon, SearchIcon, SortIcon, UserIcon } from "@/components/business-os/ui/icons";
 import { useFolderColors } from "@/components/business-os/admin/brain/folder-colors";
 import { noteScopes, type NoteScope } from "@/components/business-os/admin/brain/notes-overview";
 import { buildFolderTree, folderAncestors, folderColor, type FolderColors, type FolderNode } from "@/components/business-os/admin/brain/note-shared";
@@ -252,7 +252,7 @@ export function NoteList({
   const sort = useSyncExternalStore(subscribeSort, readSort, () => "recent" as Sort);
   const [folder, setFolder] = useState<string | null>(null);
   const [allTags, setAllTags] = useState(false);
-  const [open, setOpen] = useState({ folders: false, tags: false });
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [textHits, setTextHits] = useState<{ q: string; hits: Hit[] } | null>(null);
   // Folders start closed; the folder of the open note is opened so it stays in view.
   const folderOf = (id: string | null) => notes.find((note) => note.id === id)?.folder ?? "";
@@ -459,38 +459,49 @@ export function NoteList({
       </div>
 
       {notes.length > 0 && (folders.length > 1 || tags.length > 0) ? (
-        <div className="bos-notes-filters">
-          {folders.length > 1 ? (
-            <details open={open.folders} onToggle={(event) => { const isOpen = event.currentTarget.open; setOpen((value) => ({ ...value, folders: isOpen })); }}>
-              <summary>{t("sections.notes.folders")}</summary>
-              <div className="bos-chips">
-                {folders.map(([name, count]) => (
-                  <button key={name || "_top"} type="button" className="bos-chip bos-notes-chip" aria-pressed={folder === name} onClick={() => setFolder(folder === name ? null : name)}>
-                    <span className="bos-folder-dot" style={{ background: folderColor(name, pickedColors) }} aria-hidden="true" />
-                    {folderName(name)} <span className="bos-notes-chip__count">{count}</span>
-                  </button>
-                ))}
+        <details className="bos-notes-filters" open={filtersOpen} onToggle={(event) => setFiltersOpen(event.currentTarget.open)}>
+          <summary className="bos-notes-filters__head">
+            <FilterIcon size={14} />
+            <span>{t("sections.notes.filters")}</span>
+            {folder !== null || tagFilter !== null ? <span className="bos-notes-filters__on">{[folder, tagFilter].filter((value) => value !== null).length}</span> : null}
+            <span className="bos-caption bos-notes-filters__sum">
+              {[folders.length > 1 ? `${t("sections.notes.folders")} ${folders.length}` : null, tags.length > 0 ? `${t("sections.notes.tags")} ${tags.length}` : null].filter(Boolean).join(" · ")}
+            </span>
+            <ChevronDownIcon size={14} className="bos-acc__chev" />
+          </summary>
+          <div className="bos-notes-filters__body">
+            {folders.length > 1 ? (
+              <div className="bos-notes-filters__group">
+                <p className="bos-notes-filters__label">{t("sections.notes.folders")}</p>
+                <div className="bos-chips">
+                  {folders.map(([name, count]) => (
+                    <button key={name || "_top"} type="button" className="bos-chip bos-notes-chip" aria-pressed={folder === name} onClick={() => setFolder(folder === name ? null : name)}>
+                      <span className="bos-folder-dot" style={{ background: folderColor(name, pickedColors) }} aria-hidden="true" />
+                      {folderName(name)} <span className="bos-notes-chip__count">{count}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
-            </details>
-          ) : null}
-          {tags.length > 0 ? (
-            <details open={open.tags} onToggle={(event) => { const isOpen = event.currentTarget.open; setOpen((value) => ({ ...value, tags: isOpen })); }}>
-              <summary>{t("sections.notes.tags")}</summary>
-              <div className="bos-chips">
-                {shownTags.map(([tag, count]) => (
-                  <button key={tag} type="button" className="bos-chip bos-notes-chip" aria-pressed={tagFilter === tag} onClick={() => onFilter(tagFilter === tag ? "" : `#${tag}`)}>
-                    #{tag} <span className="bos-notes-chip__count">{count}</span>
-                  </button>
-                ))}
-                {tags.length > TOP_TAGS ? (
-                  <button type="button" className="bos-notes-more" aria-expanded={allTags} onClick={() => setAllTags((value) => !value)}>
-                    {allTags ? t("sections.notes.showFewer") : t("sections.notes.showAllTags", { n: tags.length })}
-                  </button>
-                ) : null}
+            ) : null}
+            {tags.length > 0 ? (
+              <div className="bos-notes-filters__group">
+                <p className="bos-notes-filters__label">{t("sections.notes.tags")}</p>
+                <div className="bos-chips">
+                  {shownTags.map(([tag, count]) => (
+                    <button key={tag} type="button" className="bos-chip bos-notes-chip" aria-pressed={tagFilter === tag} onClick={() => onFilter(tagFilter === tag ? "" : `#${tag}`)}>
+                      #{tag} <span className="bos-notes-chip__count">{count}</span>
+                    </button>
+                  ))}
+                  {tags.length > TOP_TAGS ? (
+                    <button type="button" className="bos-notes-more" aria-expanded={allTags} onClick={() => setAllTags((value) => !value)}>
+                      {allTags ? t("sections.notes.showFewer") : t("sections.notes.showAllTags", { n: tags.length })}
+                    </button>
+                  ) : null}
+                </div>
               </div>
-            </details>
-          ) : null}
-        </div>
+            ) : null}
+          </div>
+        </details>
       ) : null}
 
       {filtered ? (

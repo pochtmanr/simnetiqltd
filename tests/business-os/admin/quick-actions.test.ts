@@ -25,7 +25,17 @@ test("the palette offers actions, then projects, then every tab and settings", (
   assert.ok(items.some((item) => item.entry === "expense"));
   assert.ok(items.some((item) => item.id === "settings"));
   const tabs = NAV_GROUPS.flatMap((group) => group.items).length;
-  assert.equal(items.filter((item) => item.group !== "actions").length, tabs + 1);
+  // Every tab, Account, and the Team and Change password shortcuts into Account.
+  assert.equal(items.filter((item) => item.group !== "actions").length, tabs + 3);
+});
+
+test("only the owner is offered an invite; everyone can reach Team and Change password", () => {
+  assert.ok(!commandItems(query, true, t).some((item) => item.id === "invite"));
+  const owner = commandItems(query, true, t, true);
+  assert.ok(owner.find((item) => item.id === "invite")?.href?.endsWith("#team"));
+  const reader = commandItems(query, false, t);
+  assert.ok(reader.find((item) => item.id === "change-password")?.href?.endsWith("#security"));
+  assert.ok(reader.some((item) => item.id === "team"));
 });
 
 test("people who can only read get no actions", () => {

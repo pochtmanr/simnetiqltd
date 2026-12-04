@@ -22,7 +22,7 @@ type Projects = { slug: string; name: string }[];
 type Categories = { code: string; name: string }[] | null;
 type Row = CommandItem | { id: "ask"; group: "ask"; label: string; hint: string; href: string };
 
-export function CommandPalette({ query, projects, categories, canWrite }: { query: WorkspaceQuery; projects: Projects; categories: Categories; canWrite: boolean }) {
+export function CommandPalette({ query, projects, categories, canWrite, isOwner = false }: { query: WorkspaceQuery; projects: Projects; categories: Categories; canWrite: boolean; isOwner?: boolean }) {
   const t = useBosT();
   const dialog = useRef<HTMLDialogElement>(null);
   const list = useRef<HTMLUListElement>(null);
@@ -32,7 +32,7 @@ export function CommandPalette({ query, projects, categories, canWrite }: { quer
   const [active, setActive] = useState(0);
   const [entry, setEntry] = useState<"expense" | "manual_income" | null>(null);
 
-  const items = useMemo(() => commandItems(query, canWrite, t), [query, canWrite, t]);
+  const items = useMemo(() => commandItems(query, canWrite, t, isOwner), [query, canWrite, t, isOwner]);
   const rows = useMemo<Row[]>(() => {
     const found = filterCommands(items, text);
     const grouped: Row[] = GROUPS.flatMap((group) => found.filter((item) => item.group === group));

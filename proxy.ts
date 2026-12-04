@@ -34,7 +34,7 @@ function isKnownPath(path: string): boolean {
   return KNOWN_PATHS.has(path.replace(/\/+$/, ""));
 }
 
-const PRIVATE_PREFIXES = ["/admin", "/tg", "/login"];
+const PRIVATE_PREFIXES = ["/admin", "/tg", "/login", "/join", "/reset-password"];
 
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;

@@ -22,6 +22,12 @@ export const RATE_LIMITS = {
   ask: 40,
   /** Each upload is two calls; a folder of files arrives in one burst. */
   files: 300,
+  /** Invites, removals and owner-made reset links. */
+  team: 30,
+  password: 10,
+  /** Each one may send an email. */
+  password_forgot: 5,
+  invite_accept: 10,
   refresh: 30,
   logout: 30,
 } as const;

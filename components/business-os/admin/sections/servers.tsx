@@ -181,15 +181,6 @@ export function Servers({ data, canWrite }: { data: ServersData | undefined; can
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="bos-srv-head">
-        <span className="bos-live" data-tone={stale ? "bad" : "ok"}>
-          <span className="bos-live__dot" aria-hidden />
-          {t("sections.servers.lastCheck", { when: relativeTime(watch?.lastRunAt, now, t) })}
-        </span>
-        <span>{t("sections.servers.everyFive")}</span>
-        {watch?.costsAt ? <span>{t("sections.servers.kpi.costUpdated", { when: relativeTime(watch.costsAt, now, t) })}</span> : null}
-      </div>
-
       {stale ? <Notice tone="warn">{t("sections.servers.stale", { when: relativeTime(watch?.lastOkAt, now, t) })}</Notice> : null}
 
       <div className="bos-kpis">
@@ -198,7 +189,17 @@ export function Servers({ data, canWrite }: { data: ServersData | undefined; can
           icon={<ServerIcon />}
           value={`${live}/${counted.length}`}
           delta={down ? { text: t("sections.servers.health.down", { n: down }), tone: "bad" } : null}
-          caption={off ? t("sections.servers.health.off", { n: off }) : undefined}
+          caption={
+            // Monitoring status lives with the servers it describes, not on a line of its own.
+            <>
+              {off ? <span className="bos-srv-sync">{t("sections.servers.health.off", { n: off })}</span> : null}
+              <span className="bos-srv-sync bos-live" data-tone={stale ? "bad" : "ok"}>
+                <span className="bos-live__dot" aria-hidden />
+                {t("sections.servers.lastCheck", { when: relativeTime(watch?.lastRunAt, now, t) })} · {t("sections.servers.everyFive")}
+              </span>
+              {watch?.costsAt ? <span className="bos-srv-sync">{t("sections.servers.kpi.costUpdated", { when: relativeTime(watch.costsAt, now, t) })}</span> : null}
+            </>
+          }
           t={t}
         />
         <KpiCard

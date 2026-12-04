@@ -91,6 +91,7 @@ export async function loadIdentity(): Promise<IdentityLoad> {
 
   const profile = profileFromMembership({
     userId,
+    email: userResult.data.user.email ?? null,
     organizationId: membership.organization_id,
     organizationSlug,
     role: membership.role,

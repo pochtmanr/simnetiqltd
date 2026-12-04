@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
 import { AppSettings } from "@/components/business-os/admin/chrome";
 import { IdentityActions } from "@/components/business-os/identity-actions";
-import { AppIcon, LockIcon, RegistryIcon, ServerIcon, UserIcon } from "@/components/business-os/ui/icons";
+import { PasswordCard } from "@/components/business-os/admin/sections/account/password-card";
+import { TeamCard } from "@/components/business-os/admin/sections/account/team-card";
+import { AppIcon, ChevronDownIcon, InfoIcon, LockIcon, RegistryIcon, ServerIcon, SettingsIcon } from "@/components/business-os/ui/icons";
 import { Card, CardHead, EmptyState, Section, StatusPill } from "@/components/business-os/ui/primitives";
 import type { IdentityProfile } from "@/lib/business-os/auth/authorize";
 import { loadBosI18n } from "@/lib/business-os/dictionaries";
@@ -43,9 +45,8 @@ export async function Settings({
   const { dictionary } = await loadBosI18n();
   const t: BosTranslate = (path, vars) => bosT(dictionary, path, vars);
 
-  const name = humanize(profile.organizationSlug) || t("sections.settings.account");
-  const rows: [ReactNode, string, ReactNode][] = [
-    [<UserIcon key="i" size={16} />, t("sections.settings.role"), humanize(profile.role)],
+  const who = profile.email || humanize(profile.organizationSlug) || t("sections.settings.account");
+  const signInRows: [ReactNode, string, ReactNode][] = [
     [
       <LockIcon key="i" size={16} />,
       t("sections.settings.signInStrength"),
@@ -64,50 +65,82 @@ export async function Settings({
         <StatusPill status="unconfigured" label={t("sections.settings.pillNotLinked")} t={t} />
       ),
     ],
+  ];
+  const detailRows: [ReactNode, string, ReactNode][] = [
+    [<RegistryIcon key="i" size={16} />, t("sections.settings.account"), humanize(profile.organizationSlug)],
     [<ServerIcon key="i" size={16} />, t("sections.settings.sessionBroker"), brokerEnabled ? t("sections.settings.brokerEnabled") : t("sections.settings.brokerOff")],
   ];
 
   return (
-    <div className="bos-settings">
+    <div className="bos-account">
       <Card className="bos-profile">
         <span className="bos-avatar bos-avatar--lg" aria-hidden>
-          {name.charAt(0).toUpperCase()}
+          {who.charAt(0).toUpperCase()}
         </span>
         <span className="bos-profile__who">
-          <span className="bos-profile__name">{name}</span>
-          <span className="bos-caption">
-            {humanize(profile.role)} · {t("chrome.brand")}
-          </span>
+          <span className="bos-caption">{t("sections.settings.signedInAs")}</span>
+          <span className="bos-profile__name">{who}</span>
+        </span>
+        <span className="bos-team__role" data-role={profile.role}>
+          {t(`auth.roles.${profile.role}`)}
         </span>
       </Card>
-      <Section title={t("sections.settings.account")}>
-        <Card>
-          <ul className="bos-setting-list">
-            {rows.map(([icon, label, value]) => (
-              <li key={label} className="bos-setting-row">
-                <span className="bos-setting-row__icon" aria-hidden>
-                  {icon}
-                </span>
-                <span className="bos-setting-row__label">{label}</span>
-                <span className="bos-setting-row__value">{value}</span>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      </Section>
-      <Section title={t("sections.settings.security")}>
-        <Card tone={profile.assurance === "aal2" ? "ok" : "warn"}>
-          <CardHead title={t("sections.settings.securityTitle")} meta={t("sections.settings.securityMeta")} />
-          <div className="p-4 md:p-5">
-            <IdentityActions role={profile.role} assurance={profile.assurance} surface="admin" telegramConfigured={telegramConfigured} focus="session" stepUpUntil={profile.stepUpUntil} />
+
+      <div className="bos-account__cols">
+        <Section id="security" title={t("sections.settings.security")}>
+          <div className="bos-account__stack">
+            <PasswordCard />
+            <Card>
+              <CardHead title={t("sections.settings.signInTitle")} />
+              <SettingRows rows={signInRows} />
+              <div className="bos-account__trust">
+                <p className="bos-caption">{t("sections.settings.securityMeta")}</p>
+                <IdentityActions role={profile.role} assurance={profile.assurance} surface="admin" telegramConfigured={telegramConfigured} focus="session" stepUpUntil={profile.stepUpUntil} />
+              </div>
+            </Card>
           </div>
-        </Card>
-      </Section>
-      <Section title={t("sections.settings.settings")}>
-        <Card pad>
-          <AppSettings />
-        </Card>
-      </Section>
+        </Section>
+        <Section id="team" title={t("sections.settings.team.title")}>
+          <TeamCard currentUserId={profile.userId} isOwner={profile.role === "owner"} />
+        </Section>
+      </div>
+
+      <div className="bos-accs">
+        <details className="bos-acc bos-card">
+          <summary className="bos-acc__head">
+            <SettingsIcon size={16} />
+            <span className="bos-h3">{t("sections.settings.preferences")}</span>
+            <ChevronDownIcon size={16} className="bos-acc__chev" />
+          </summary>
+          <div className="p-4 md:p-5">
+            <AppSettings />
+          </div>
+        </details>
+        <details className="bos-acc bos-card">
+          <summary className="bos-acc__head">
+            <InfoIcon size={16} />
+            <span className="bos-h3">{t("sections.settings.details")}</span>
+            <ChevronDownIcon size={16} className="bos-acc__chev" />
+          </summary>
+          <SettingRows rows={detailRows} />
+        </details>
+      </div>
     </div>
+  );
+}
+
+function SettingRows({ rows }: { rows: [ReactNode, string, ReactNode][] }) {
+  return (
+    <ul className="bos-setting-list">
+      {rows.map(([icon, label, value]) => (
+        <li key={label} className="bos-setting-row">
+          <span className="bos-setting-row__icon" aria-hidden>
+            {icon}
+          </span>
+          <span className="bos-setting-row__label">{label}</span>
+          <span className="bos-setting-row__value">{value}</span>
+        </li>
+      ))}
+    </ul>
   );
 }

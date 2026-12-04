@@ -7,6 +7,7 @@ import { consumeRateLimit, RATE_LIMITS, RATE_WINDOW_MS, type RateBucket } from "
 import { financeRpcStatus } from "@/lib/business-os/finance/rpc-status";
 import { operationsRpcStatus } from "@/lib/business-os/operations/rpc-status";
 import { BusinessOsUnconfiguredError } from "@/lib/business-os/env";
+import { SITE_URL } from "@/lib/site";
 
 export function jsonError(code: string, status: number) {
   return NextResponse.json({ error: code }, { status });
@@ -15,6 +16,11 @@ export function jsonError(code: string, status: number) {
 export function isSecureRequest(request: NextRequest): boolean {
   if (process.env.NODE_ENV === "production") return true;
   return request.nextUrl.protocol === "https:" || request.headers.get("x-forwarded-proto") === "https";
+}
+
+/** Origin for links people copy or receive by email. Behind the proxy the request origin is internal. */
+export function publicOrigin(request: NextRequest): string {
+  return process.env.NODE_ENV === "production" ? SITE_URL : request.nextUrl.origin;
 }
 
 export function clientIp(request: NextRequest): string {
@@ -58,6 +64,8 @@ export function mapRpcError(error: { message?: string } | null): NextResponse | 
   if (message.includes("membership_inactive")) return jsonError("membership_revoked", 403);
   if (message.includes("step_up_request_invalid")) return jsonError("request_invalid", 410);
   if (message.includes("challenge_invalid")) return jsonError("challenge_invalid", 403);
+  if (message.includes("invite_invalid")) return jsonError("invite_invalid", 410);
+  if (message.includes("invite_role_invalid") || message.includes("invite_expiry_invalid")) return jsonError("invalid_body", 400);
   if (message.includes("last_owner") || message.includes("owner_exists")) return jsonError("conflict", 409);
   if (
     message.includes("secret_reference_invalid") ||

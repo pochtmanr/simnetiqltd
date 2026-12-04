@@ -590,9 +590,9 @@ test("an unknown project says so", async () => {
   );
 });
 
-test("account page holds account, security and app settings", async () => {
+test("account page holds security, team and folded preferences", async () => {
   const markup = await workspaceHtml("admin", "settings");
-  assert.match(markup, />Account<[\s\S]*>Security<[\s\S]*>Settings</);
+  assert.match(markup, />Security<[\s\S]*>Change password<[\s\S]*>Team<[\s\S]*>Preferences</);
   assert.match(markup, />Match device</);
   assert.match(markup, />Log out</);
 });

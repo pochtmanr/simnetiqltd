@@ -54,7 +54,10 @@ export function NotesOverview({
   return (
     <div className="bos-overview">
       <div className="bos-kpis bos-overview__kpis">
-        <KpiCard label={t("sections.notes.overview.notes")} icon={<NoteIcon />} value={String(notes.length)} caption={t("sections.notes.overview.folders", { n: folders })} t={t} />
+        {/* Totals repeat the count under the list, so phones keep only the cards that filter. */}
+        <div className="bos-kpi-secondary">
+          <KpiCard label={t("sections.notes.overview.notes")} icon={<NoteIcon />} value={String(notes.length)} caption={t("sections.notes.overview.folders", { n: folders })} t={t} />
+        </div>
         <KpiCard
           label={t("sections.notes.overview.recent")}
           icon={<ClockIcon />}
@@ -64,14 +67,16 @@ export function NotesOverview({
           pressed={scope === "recent"}
           t={t}
         />
-        <KpiCard
-          label={t("sections.notes.overview.links")}
-          icon={<SourcesIcon />}
-          value={String(links.length)}
-          delta={unresolved ? { text: t("sections.notes.overview.unresolved", { n: unresolved }), tone: "muted" } : null}
-          caption={t("sections.notes.overview.linksCaption")}
-          t={t}
-        />
+        <div className="bos-kpi-secondary">
+          <KpiCard
+            label={t("sections.notes.overview.links")}
+            icon={<SourcesIcon />}
+            value={String(links.length)}
+            delta={unresolved ? { text: t("sections.notes.overview.unresolved", { n: unresolved }), tone: "muted" } : null}
+            caption={t("sections.notes.overview.linksCaption")}
+            t={t}
+          />
+        </div>
         <KpiCard
           label={t("sections.notes.overview.unlinked")}
           icon={<TriangleIcon />}

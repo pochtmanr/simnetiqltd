@@ -134,7 +134,8 @@ function ProjectList({ query, data, t }: { query: WorkspaceQuery; data: Workspac
                   <span className="bos-row__title">{stack.name}</span>
                   <span className="bos-project-row__status">
                     {stack.health ? <ProjectLiveDot urls={stack.health} /> : null}
-                    {source ? <StatusPill tone={source.tone} label={source.label} compact t={t} /> : <span className="bos-caption">{t("sections.projects.notTracked")}</span>}
+                    {/* On phones the sync pill crowds the monthly-users figure; the project page still shows it. */}
+                    {source ? <span className="bos-project-row__sync"><StatusPill tone={source.tone} label={source.label} compact t={t} /></span> : <span className="bos-caption">{t("sections.projects.notTracked")}</span>}
                   </span>
                 </span>
                 {tracked ? <Mau value={mauFor(data, stack.slug)} t={t} /> : null}

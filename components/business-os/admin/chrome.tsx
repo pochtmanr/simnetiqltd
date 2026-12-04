@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { ExpenseForm } from "@/components/business-os/admin/expense-form";
 import { NAV_GROUPS, SETTINGS_ITEM, isCurrent, navGroupLabel, navGroupOf, navHref, navItemCopy, navKey, type NavGroup } from "@/components/business-os/admin/nav";
 import { ItemIcon } from "@/components/business-os/admin/sidebar";
+import { CtaButton } from "@/components/business-os/ui/cta";
 import { useBosT } from "@/components/business-os/i18n-provider";
 import { BosLocaleSwitcher } from "@/components/business-os/locale-switcher";
 import { businessPost } from "@/components/business-os/business-post";
@@ -20,7 +21,7 @@ import {
   ProjectIcon,
   SunIcon,
 } from "@/components/business-os/admin/nav-icons";
-import { MonitorIcon, SendIcon } from "@/components/business-os/ui/icons";
+import { MonitorIcon } from "@/components/business-os/ui/icons";
 import { MenuLink, Popover, Sheet, useSheetClose } from "@/components/business-os/ui/overlay";
 import { Button } from "@/components/business-os/ui/primitives";
 import { useTheme, type ThemeChoice } from "@/components/theme-provider";
@@ -155,36 +156,23 @@ export function NewEntryButton({
   /** Skip the chooser and open this form directly. */
   kind?: "expense" | "manual_income";
   label?: string;
-  /** The Dashboard's main button: on hover the label turns into a win and a paper plane takes off. */
+  /** The Dashboard's buttons: Add expense (main, with the hover win) and Add income, each opening its form directly. */
   fly?: boolean;
 }) {
   const t = useBosT();
   const entryLabel = label === undefined ? t("chrome.newEntry") : label;
   const [open, setOpen] = useState<"expense" | "manual_income" | null>(null);
   if (fly && !kind) {
+    // One tap straight to the form: Expense is the main button, Income sits beside it.
     return (
       <>
-        <Popover
-          title={t("chrome.newEntry")}
-          align="end"
-          variant="primary"
-          buttonClassName="bos-fly"
-          label={
-            <>
-              <span className="bos-fly__icon" aria-hidden>
-                <SendIcon size={16} />
-              </span>
-              <span className="bos-fly__labels">
-                <span className="bos-fly__label">{entryLabel}</span>
-                <span className="bos-fly__label bos-fly__label--win" aria-hidden>
-                  {t("chrome.logWin")}
-                </span>
-              </span>
-            </>
-          }
-        >
-          <NewEntryChooser onPick={(next) => setOpen(next)} />
-        </Popover>
+        <span className="bos-entry-pair">
+          <CtaButton label={t("chrome.addExpense")} hoverLabel={t("chrome.logWin")} onClick={() => setOpen("expense")} />
+          <Button onClick={() => setOpen("manual_income")} aria-label={t("chrome.addIncome")}>
+            <PlusIcon size={16} />
+            <span className="bos-entry-pair__text">{t("chrome.addIncome")}</span>
+          </Button>
+        </span>
         <EntrySheet kind={open} onClose={() => setOpen(null)} projects={projects} categories={categories} project={project} />
       </>
     );

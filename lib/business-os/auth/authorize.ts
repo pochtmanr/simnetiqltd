@@ -37,6 +37,7 @@ export type IdentityProject = {
 
 export type IdentityProfile = {
   userId: string;
+  email: string;
   organizationId: string;
   organizationSlug: string;
   role: Role;
@@ -50,6 +51,7 @@ export type IdentityProfile = {
 
 export function profileFromMembership(input: {
   userId: string;
+  email?: string | null;
   organizationId: string;
   organizationSlug: string;
   role: string;
@@ -64,6 +66,7 @@ export function profileFromMembership(input: {
   if (!isRole(input.role)) return null;
   return {
     userId: input.userId,
+    email: input.email ?? "",
     organizationId: input.organizationId,
     organizationSlug: input.organizationSlug,
     role: input.role,

@@ -10,7 +10,7 @@ import { explainNoteError } from "@/components/business-os/admin/brain/note-shar
 import { useBosT } from "@/components/business-os/i18n-provider";
 import { VaultMenu } from "@/components/business-os/admin/brain/vault";
 import { businessPost } from "@/components/business-os/business-post";
-import { NoteIcon } from "@/components/business-os/ui/icons";
+import { NoteIcon, PlusIcon, SourcesIcon } from "@/components/business-os/ui/icons";
 import { useIsMobile, useToast } from "@/components/business-os/ui/overlay";
 import { Button, Card, EmptyState, Notice } from "@/components/business-os/ui/primitives";
 import { uniqueTitle } from "@/lib/business-os/brain/templates";
@@ -199,7 +199,26 @@ export function Notes({ rows, links: initialLinks, error, canWrite }: { rows: No
               </Card>
             ) : (
               <Card>
-                <EmptyState icon={<NoteIcon />} title={t("sections.notes.pickTitle")}>
+                <EmptyState
+                  icon={<NoteIcon />}
+                  title={t("sections.notes.pickTitle")}
+                  action={
+                    <div className="flex flex-wrap justify-center gap-2">
+                      {canWrite ? (
+                        <Button variant="primary" onClick={() => void create()}>
+                          <PlusIcon size={16} />
+                          {t("sections.notes.newNoteFull")}
+                        </Button>
+                      ) : null}
+                      {notes.length > 1 ? (
+                        <Button onClick={() => setView("graph")}>
+                          <SourcesIcon size={16} />
+                          {t("sections.notes.openGraph")}
+                        </Button>
+                      ) : null}
+                    </div>
+                  }
+                >
                   {canWrite ? t("sections.notes.pickBodyWrite") : t("sections.notes.pickBodyRead")}
                 </EmptyState>
               </Card>

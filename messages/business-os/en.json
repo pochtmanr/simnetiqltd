@@ -159,7 +159,7 @@
     "chipStatus": "Status: {name}",
     "chipDrill": "Drill: {name}",
     "serverNeedsAttentionAria": "A server needs attention",
-    "logWin": "Log a win",
+    "logWin": "Log it",
     "palette": {
       "title": "Quick actions",
       "search": "Search…",
@@ -182,8 +182,16 @@
         "projects": "Projects",
         "goto": "Go to",
         "ask": "Ask"
-      }
-    }
+      },
+      "invite": "Invite someone",
+      "inviteHint": "Create an invite link in Account",
+      "changePassword": "Change password",
+      "changePasswordHint": "Open Account and change it",
+      "team": "Team",
+      "teamHint": "See who has access"
+    },
+    "addExpense": "Add expense",
+    "addIncome": "Add income"
   },
   "auth": {
     "signIn": "Sign in",
@@ -211,7 +219,13 @@
       "unconfigured": "Business OS is not configured.",
       "loginFailed": "Login failed.",
       "challengeFailed": "The authenticator challenge failed.",
-      "codeRejected": "That code was not accepted."
+      "codeRejected": "That code was not accepted.",
+      "passwordTooShort": "Use at least 10 characters.",
+      "passwordTooLong": "Use at most 128 characters.",
+      "passwordMismatch": "The passwords don't match.",
+      "existingAccount": "That email already has an account. Enter its current password to join.",
+      "inviteInvalid": "This invite link has expired, was used or was cancelled.",
+      "emailInvalid": "Enter a valid email address."
     },
     "ownerSignIn": "Owner sign-in",
     "privateAccess": "Private owner access for Simnetiq Business OS.",
@@ -254,6 +268,50 @@
       "goneDetail": "Start the action again in your browser to get a new one.",
       "failedTitle": "That did not work",
       "failedDetail": "Open this from the button in the bot's message and try again."
+    },
+    "signInTitle": "Sign in",
+    "signInLead": "Business OS for the Simnetiq team.",
+    "signInHover": "Let's go",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "capsLock": "Caps Lock is on",
+    "forgotPassword": "Forgot password?",
+    "forgotTitle": "Reset your password",
+    "forgotLead": "Enter the email you sign in with. If it has access, we'll email you a link to set a new password.",
+    "sendLink": "Send link",
+    "sendLinkHover": "Send it",
+    "forgotSent": "If that address has access, a reset link is on its way. Check your inbox and spam folder.",
+    "backToSignIn": "Back to sign in",
+    "codeLead": "Enter the 6-digit code from your authenticator app.",
+    "useAnotherAccount": "Use another account",
+    "newPassword": "New password",
+    "confirmPassword": "Repeat new password",
+    "passwordHint": "At least 10 characters.",
+    "reset": {
+      "title": "Set a new password",
+      "lead": "Choose a new password for Business OS.",
+      "save": "Save password",
+      "saveHover": "Lock it in",
+      "done": "Password changed. Sign in with the new one.",
+      "invalid": "This reset link has expired or was already used. Ask for a new one.",
+      "missing": "This page needs the link from your email or from the owner."
+    },
+    "join": {
+      "title": "You're invited",
+      "lead": "{org} invited you to Business OS as {role}.",
+      "expires": "This link works once, until {date}.",
+      "existingHint": "Already have an account? Use its email and current password.",
+      "submit": "Join",
+      "submitHover": "Join the team",
+      "invalidTitle": "This invite can't be used",
+      "invalidBody": "It has expired, was already used or was cancelled. Ask the person who sent it for a new link."
+    },
+    "roles": {
+      "owner": "Owner",
+      "admin": "Admin",
+      "read_only": "Read-only",
+      "adminHint": "Can see and change everything except the team.",
+      "readOnlyHint": "Can see everything, can't change anything."
     }
   },
   "tg": {
@@ -661,7 +719,10 @@
           "recent": "edited this week",
           "unlinked": "with no links"
         }
-      }
+      },
+      "filters": "Filters",
+      "newNoteFull": "New note",
+      "openGraph": "Open the graph"
     },
     "files": {
       "unavailable": "Files are unavailable right now.",
@@ -1284,6 +1345,53 @@
           "title": "App Store is coming next",
           "body": "Daily units, proceeds and countries from App Store Connect sales and finance reports."
         }
+      },
+      "signedInAs": "Signed in as",
+      "passwordTitle": "Password",
+      "passwordMeta": "Change the password you sign in with.",
+      "currentPassword": "Current password",
+      "changePassword": "Change password",
+      "changePasswordHover": "Lock it in",
+      "passwordChanged": "Password changed.",
+      "wrongCurrent": "The current password is wrong.",
+      "signInTitle": "Sign-in",
+      "preferences": "Preferences",
+      "details": "Technical details",
+      "team": {
+        "title": "Team",
+        "meta": "Everyone who can open Business OS.",
+        "you": "You",
+        "joined": "Joined {date}",
+        "lastSeen": "Last sign-in {date}",
+        "neverSignedIn": "Never signed in",
+        "invite": "Invite with link",
+        "inviteTitle": "Invite someone",
+        "inviteLead": "Create a link and send it however you like. It works once and expires in 7 days. No email is sent.",
+        "role": "Access",
+        "create": "Create link",
+        "createHover": "Make it",
+        "copyLink": "Copy link",
+        "linkReady": "Link ready. Copy it now: for safety it isn't shown again.",
+        "another": "Create another",
+        "pending": "Pending invites",
+        "pendingRow": "{role} invite",
+        "expires": "Expires {date}",
+        "cancelInvite": "Cancel",
+        "cancelInviteAria": "Cancel this invite",
+        "resetLink": "Password reset link",
+        "resetLinkTitle": "Reset link for {email}",
+        "resetLinkLead": "Send this to them. It works once and expires within an hour.",
+        "remove": "Remove access",
+        "removeTitle": "Remove {email}?",
+        "removeLead": "They lose access straight away. You can invite them again later.",
+        "reason": "Reason",
+        "reasonPlaceholder": "e.g. Contract ended",
+        "ownerOnly": "Only the owner can invite or remove people.",
+        "loading": "Loading the team…",
+        "loadFailed": "Could not load the team.",
+        "failed": "That didn't work. Try again.",
+        "actions": "Actions for {email}",
+        "confirmLabel": "Change team access"
       }
     },
     "agent": {
@@ -1473,8 +1581,8 @@
         "uaenorth": "UAE",
         "israelcentral": "Israel"
       },
-      "lastCheck": "Last check {when}",
-      "everyFive": "checked every 5 minutes",
+      "lastCheck": "Checked {when}",
+      "everyFive": "every 5 min",
       "filterLabel": "Filter by role",
       "groups": {
         "VPN": "VPN nodes",

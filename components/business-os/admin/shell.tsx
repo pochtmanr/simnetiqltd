@@ -100,7 +100,7 @@ export async function AdminWorkspace({
             </main>
           </div>
 
-          <CommandPalette query={query} projects={data.projects} categories={categories} canWrite={canWrite} />
+          <CommandPalette query={query} projects={data.projects} categories={categories} canWrite={canWrite} isOwner={profile.role === "owner"} />
           <MobileTabBar query={query} projects={data.projects} categories={categories} canWrite={canWrite} sourcesAlert={sourcesAlert || (data.serversAlert ?? false)} />
         </StepUpProvider>
       </ToastProvider>

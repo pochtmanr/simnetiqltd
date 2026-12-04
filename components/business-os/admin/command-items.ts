@@ -20,7 +20,7 @@ export type CommandItem = {
 
 const BASE = "/admin" as const;
 
-export function commandItems(query: WorkspaceQuery, canWrite: boolean, t: BosTranslate): CommandItem[] {
+export function commandItems(query: WorkspaceQuery, canWrite: boolean, t: BosTranslate, isOwner = false): CommandItem[] {
   const go = (section: string) => workspaceHref(BASE, query, { section, metric: null, ...(query.section === "project" ? { project: null } : {}) });
   const actions: CommandItem[] = canWrite
     ? [
@@ -31,6 +31,10 @@ export function commandItems(query: WorkspaceQuery, canWrite: boolean, t: BosTra
         { id: "upload", group: "actions", section: "documents", label: t("chrome.palette.upload"), hint: t("chrome.palette.uploadHint"), keywords: "file document", href: go("documents") },
       ]
     : [];
+  const account = (anchor: string) => `${navHref(BASE, query, SETTINGS_ITEM)}#${anchor}`;
+  if (isOwner) {
+    actions.push({ id: "invite", group: "actions", section: "settings", label: t("chrome.palette.invite"), hint: t("chrome.palette.inviteHint"), keywords: "team member admin link access", href: account("team") });
+  }
   const projects: CommandItem[] = [];
   const goto: CommandItem[] = [];
   for (const group of NAV_GROUPS) {
@@ -43,6 +47,10 @@ export function commandItems(query: WorkspaceQuery, canWrite: boolean, t: BosTra
   }
   const settings = navItemCopy(SETTINGS_ITEM, t);
   goto.push({ id: "settings", group: "goto", section: "settings", label: settings.label, hint: settings.description, keywords: "", href: navHref(BASE, query, SETTINGS_ITEM) });
+  goto.push(
+    { id: "team", group: "goto", section: "settings", label: t("chrome.palette.team"), hint: t("chrome.palette.teamHint"), keywords: "members admins people access", href: account("team") },
+    { id: "change-password", group: "goto", section: "settings", label: t("chrome.palette.changePassword"), hint: t("chrome.palette.changePasswordHint"), keywords: "security reset", href: account("security") },
+  );
   return [...actions, ...projects, ...goto];
 }
 
