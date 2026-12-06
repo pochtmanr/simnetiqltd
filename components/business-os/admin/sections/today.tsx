@@ -3,7 +3,6 @@ import { hasProjectLogo, ProjectLogo } from "@/components/project-logo";
 import { sectionIcon } from "@/components/business-os/admin/nav-icons";
 import { ProjectLiveDot } from "@/components/business-os/admin/project-status";
 import { isClosed, TaskMeta } from "@/components/business-os/admin/sections/task-meta";
-import { CompanyStrip } from "@/components/business-os/admin/sections/company-strip";
 import { AttentionCard, HeadlineKpis } from "@/components/business-os/admin/sections/overview";
 import { OpsKpis } from "@/components/business-os/admin/sections/ops-kpis";
 import { loadBosI18n } from "@/lib/business-os/dictionaries";
@@ -37,14 +36,11 @@ export async function Today({ query, data }: { query: WorkspaceQuery; data: Work
   return (
     // Two columns on wide screens. On narrow ones the wrappers dissolve and CSS `order` restores the single-column reading order.
     <div className="bos-dash">
-      {/* Reference first but folded on phones, then how the month is going, then the products. The rail is what needs you. */}
+      {/* How the month is going, then the products. The rail is what needs you. Company details live in the Company panel. */}
       <div className="bos-dash__main">
-        <div className="bos-dash__slot" data-slot="company">
-          <CompanyStrip query={query} checklist={data.checklist} t={t} />
-        </div>
         <div className="bos-dash__slot flex flex-col gap-6" data-slot="kpis">
           <Section title={periodLabel(query)} description={t("sections.today.headlineDesc")}>
-            <HeadlineKpis query={query} data={data} users t={t} />
+            <HeadlineKpis query={query} data={data} users salesOnly t={t} />
           </Section>
           <Section title={t("sections.today.ops.title")} description={t("sections.today.ops.desc")}>
             <OpsKpis query={query} data={data} t={t} />
@@ -136,7 +132,7 @@ function ProjectList({ query, data, t }: { query: WorkspaceQuery; data: Workspac
               <a className="bos-row bos-project-row" href={workspaceHref(BASE, query, { section: "project", project: stack.slug, metric: null })}>
                 {/* Logos differ in width; one fixed slot keeps the names in a column. */}
                 <span className="bos-project-row__logo" aria-hidden>
-                  {hasProjectLogo(stack.slug) ? <ProjectLogo project={stack.slug} alt="" size={26} /> : null}
+                  {hasProjectLogo(stack.slug) ? <ProjectLogo project={stack.slug} alt="" size={20} /> : <span className="bos-project-row__initial">{stack.name.slice(0, 1)}</span>}
                 </span>
                 <span className="bos-row__main">
                   <span className="bos-row__title">{stack.name}</span>

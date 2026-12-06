@@ -34,7 +34,8 @@ export default async function AdminPage({
       loadWorkspace(identity.profile, query, { trend: query.section === "overview", upcoming: query.section === "home", documents: query.section === "documents", notes: query.section === "notes" }),
       query.section === "bank" ? loadBank(query) : Promise.resolve(undefined),
       query.section === "timeline" ? loadCalendar(query, parseCalendarParams(params)) : Promise.resolve(undefined),
-      query.section === "home" || query.section === "records" ? loadCompanyChecklist({ recent: query.section === "records" }) : Promise.resolve(undefined),
+      // Every tab: the Company panel opens from the page head anywhere.
+      loadCompanyChecklist({ recent: query.section === "records" }),
       query.section === "agent" ? loadAgentActivity() : Promise.resolve(undefined),
       query.section === "servers" ? loadServers() : Promise.resolve(undefined),
       loadServersAlert(),

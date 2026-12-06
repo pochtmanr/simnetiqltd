@@ -1,0 +1,15 @@
+<svg width="109" height="107" viewBox="0 0 109 107" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <style>
+    .mark { stroke: #1A1A1A; }
+    .accent { stroke: #3F5F8F; }
+    @media (prefers-color-scheme: dark) {
+      .mark { stroke: #EBEBEB; }
+      .accent { stroke: #7C9CCB; }
+    }
+  </style>
+  <line class="mark" x1="53" y1="5.65685" x2="5.65685" y2="53" stroke-width="10" stroke-linecap="round"/>
+  <line class="accent" x1="92" y1="43.6569" x2="44.6569" y2="91" stroke-width="10" stroke-linecap="round"/>
+  <line class="mark" x1="105" y1="55.6569" x2="57.6569" y2="103" stroke-width="10" stroke-linecap="round"/>
+  <line class="mark" x1="66" y1="18.6569" x2="5.65685" y2="79" stroke-width="10" stroke-linecap="round"/>
+  <line class="mark" x1="79" y1="30.6569" x2="8.65685" y2="101" stroke-width="10" stroke-linecap="round"/>
+</svg>

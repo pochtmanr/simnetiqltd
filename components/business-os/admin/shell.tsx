@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { MobileTabBar, NewEntryButton, ProjectSwitcher } from "@/components/business-os/admin/chrome";
 import { CommandPalette, PaletteTrigger } from "@/components/business-os/admin/command-palette";
+import { COMPANY_PANEL_COOKIE, CompanyPanel, CompanyPanelButton, CompanyPanelProvider } from "@/components/business-os/admin/company-panel";
 import { navItem, navItemCopy } from "@/components/business-os/admin/nav";
 import { loadBosI18n } from "@/lib/business-os/dictionaries";
 import { bosT, type BosTranslate } from "@/lib/business-os/t";
@@ -42,66 +43,75 @@ export async function AdminWorkspace({
   const sourcesAlert = sourcesNeedAttention(data);
   const attentionCount = attentionFor(data).length;
   let sidebarPrefs = parseSidebarPrefs(undefined);
+  let companyDocked = false;
   try {
-    sidebarPrefs = parseSidebarPrefs((await cookies()).get(SIDEBAR_COOKIE)?.value);
+    const jar = await cookies();
+    sidebarPrefs = parseSidebarPrefs(jar.get(SIDEBAR_COOKIE)?.value);
+    companyDocked = jar.get(COMPANY_PANEL_COOKIE)?.value === "1";
   } catch {
     /* static tests and other non-request renders */
   }
+
+  const companyLink = (section: string) => workspaceHref(BASE, query, { section, metric: null, ...(query.section === "project" ? { project: null } : {}) });
 
   return (
     <div className="bos admin-shell bos-app">
       <ToastProvider>
         <StepUpProvider>
-          <AdminSidebar
-            query={query}
-            initialPrefs={sidebarPrefs}
-            attentionCount={attentionCount}
-            sourcesAlert={sourcesAlert}
-            serversAlert={data.serversAlert ?? false}
-            account={{ name: humanize(profile.organizationSlug) || t("chrome.account"), role: t(`auth.roles.${profile.role}`) }}
-          />
+          <CompanyPanelProvider initialDocked={companyDocked}>
+            <AdminSidebar
+              query={query}
+              initialPrefs={sidebarPrefs}
+              attentionCount={attentionCount}
+              sourcesAlert={sourcesAlert}
+              serversAlert={data.serversAlert ?? false}
+              account={{ name: humanize(profile.organizationSlug) || t("chrome.account"), role: t(`auth.roles.${profile.role}`) }}
+            />
 
-          <div className="bos-main">
-            <main className="bos-content" data-section={query.section}>
-              <div className="bos-page-head">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h1 className="bos-title">{copy.label}</h1>
-                    {canWrite ? null : (
-                      <span className="bos-pill" data-tone="muted" data-outline="">
-                        {t("chrome.viewOnly")}
-                      </span>
-                    )}
+            <div className="bos-main">
+              <main className="bos-content" data-section={query.section}>
+                <div className="bos-page-head">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h1 className="bos-title">{copy.label}</h1>
+                      {canWrite ? null : (
+                        <span className="bos-pill" data-tone="muted" data-outline="">
+                          {t("chrome.viewOnly")}
+                        </span>
+                      )}
+                    </div>
+                    <p className="bos-caption bos-page-head__intro mt-1">{copy.description}</p>
                   </div>
-                  <p className="bos-caption bos-page-head__intro mt-1">{copy.description}</p>
-                </div>
-                <div className="bos-page-head__tools">
-                  {query.section === "home" && canWrite ? <NewEntryButton projects={data.projects} categories={categories} project={query.project} fly /> : null}
-                  <span className="bos-page-head__search">
-                    <PaletteTrigger compact />
-                  </span>
-                </div>
-                {item.periodic === "period" ? (
-                  <div className="bos-page-head__row">
-                    <PeriodControl base={BASE} query={query} />
+                  <div className="bos-page-head__tools">
+                    {query.section === "home" && canWrite ? <NewEntryButton projects={data.projects} categories={categories} project={query.project} fly /> : null}
+                    <CompanyPanelButton />
+                    <span className="bos-page-head__search">
+                      <PaletteTrigger compact />
+                    </span>
                   </div>
-                ) : item.periodic ? (
-                  <FilterRow query={query} data={data} scopeOnly={item.periodic === "scope"} t={t} />
-                ) : null}
-              </div>
-              <AdminSection
-                query={query}
-                data={data}
-                profile={profile}
-                canWrite={canWrite}
-                brokerEnabled={brokerEnabled}
-                telegramConfigured={telegramConfigured}
-              />
-            </main>
-          </div>
+                  {item.periodic === "period" ? (
+                    <div className="bos-page-head__row">
+                      <PeriodControl base={BASE} query={query} />
+                    </div>
+                  ) : item.periodic ? (
+                    <FilterRow query={query} data={data} scopeOnly={item.periodic === "scope"} t={t} />
+                  ) : null}
+                </div>
+                <AdminSection
+                  query={query}
+                  data={data}
+                  profile={profile}
+                  canWrite={canWrite}
+                  brokerEnabled={brokerEnabled}
+                  telegramConfigured={telegramConfigured}
+                />
+              </main>
+            </div>
 
-          <CommandPalette query={query} projects={data.projects} categories={categories} canWrite={canWrite} isOwner={profile.role === "owner"} />
-          <MobileTabBar query={query} projects={data.projects} categories={categories} canWrite={canWrite} sourcesAlert={sourcesAlert || (data.serversAlert ?? false)} />
+            <CompanyPanel checklist={data.checklist} links={{ records: companyLink("records"), documents: companyLink("documents") }} />
+            <CommandPalette query={query} projects={data.projects} categories={categories} canWrite={canWrite} isOwner={profile.role === "owner"} />
+            <MobileTabBar query={query} projects={data.projects} categories={categories} canWrite={canWrite} sourcesAlert={sourcesAlert || (data.serversAlert ?? false)} />
+          </CompanyPanelProvider>
         </StepUpProvider>
       </ToastProvider>
     </div>

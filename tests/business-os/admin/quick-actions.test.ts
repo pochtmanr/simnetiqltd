@@ -25,8 +25,9 @@ test("the palette offers actions, then projects, then every tab and settings", (
   assert.ok(items.some((item) => item.entry === "expense"));
   assert.ok(items.some((item) => item.id === "settings"));
   const tabs = NAV_GROUPS.flatMap((group) => group.items).length;
-  // Every tab, Account, and the Team and Change password shortcuts into Account.
-  assert.equal(items.filter((item) => item.group !== "actions").length, tabs + 3);
+  // Every tab, Account, the Company panel, and the Team and Change password shortcuts into Account.
+  assert.equal(items.filter((item) => item.group !== "actions").length, tabs + 4);
+  assert.ok(items.some((item) => item.panel === "company"));
 });
 
 test("only the owner is offered an invite; everyone can reach Team and Change password", () => {

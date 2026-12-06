@@ -1,4 +1,4 @@
-import { KpiCard } from "@/components/business-os/admin/parts";
+import { KpiCard, percentDelta } from "@/components/business-os/admin/parts";
 import { RcSyncButton } from "@/components/business-os/admin/sections/rc-sync-button";
 import { SeriesChart, type ChartRow } from "@/components/business-os/ui/charts";
 import { ChevronDownIcon, ExternalIcon, RepeatIcon } from "@/components/business-os/ui/icons";
@@ -20,7 +20,7 @@ export const rcCount = (value: number | null) => (value === null ? null : groupD
 export function rcDeltaBadge(current: number | null, previous: number | null, t: BosTranslate) {
   const change = rcDelta(current, previous);
   if (change === null) return null;
-  return { text: t("sections.rc.vsPrevious", { change: `${change > 0 ? "+" : ""}${change}%` }), tone: change > 0 ? ("ok" as const) : change < 0 ? ("bad" as const) : ("muted" as const) };
+  return percentDelta(change, t("sections.rc.vsPrevious", { change: `${change > 0 ? "+" : ""}${change}%` }), change > 0);
 }
 
 export const rcProjectName = (slug: string, t: BosTranslate) => ((RC_PROJECTS as readonly string[]).includes(slug) ? t(`sections.rc.project.${slug}`) : slug);

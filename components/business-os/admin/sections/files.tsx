@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { CompanyInfoCard } from "@/components/business-os/admin/sections/company-card";
 import { DrivePanel } from "@/components/business-os/admin/sections/drive";
 import { Crumbs, FolderTiles, FolderTree, NewFolderSheet, Snippet, allFolders, folderCounts, parentOf } from "@/components/business-os/admin/sections/folder-ui";
 import { FilesOverview, inScope, scopeLabel, type FileScope } from "@/components/business-os/admin/sections/files-overview";
@@ -246,25 +245,20 @@ export function Files({ rows, error, projects, canWrite, limit }: { rows: Docume
 
   if (error) {
     return (
-      <div className="bos-files-layout flex flex-col gap-4">
-        <CompanyInfoCard />
+      <div className="flex flex-col gap-4">
         <Notice tone="bad">{t("sections.files.unavailable")}</Notice>
       </div>
     );
   }
 
   return (
-    <div className="bos-files-layout flex flex-col gap-4">
-      {/* First on phones, folded until tapped; on wide screens CSS moves it to the side column. */}
-      <CompanyInfoCard />
+    <div className="flex flex-col gap-4">
       {rows.length > 0 ? (
         <FilesOverview
           rows={rows}
           projects={projects}
-          folderCount={folders.length}
           usedBytes={usedBytes}
           quotaBytes={quotaBytes}
-          fileCount={usage?.fileCount ?? null}
           scope={scope}
           onScope={(next) => {
             setScope(next);

@@ -400,6 +400,7 @@
   },
   "format": {
     "unavailable": "Недоступно",
+    "vsPeriod": "{change} относительно {label}",
     "justNow": "только что",
     "minAgo": "{n} мин назад",
     "hoursAgo": "{n} ч назад",
@@ -716,15 +717,10 @@
       "emptyBody": "Пока ничего не написано.",
       "noMatchTitle": "Нет подходящих заметок",
       "overview": {
-        "notes": "Заметки",
-        "folders": "Папок: {n}",
-        "recent": "Изменены за неделю",
-        "lastEdit": "Последняя правка {when}",
-        "links": "Ссылки",
-        "linksCaption": "[[Ссылки]] между заметками",
-        "unresolved": "ведут на ненаписанные заметки: {n}",
-        "unlinked": "Заметки без связей",
-        "unlinkedCaption": "Нет ссылок ни туда, ни оттуда. Нажмите, чтобы показать.",
+        "toolbar": "Фильтры заметок",
+        "filterRecent": "За неделю",
+        "filterUnlinked": "Без связей",
+        "unlinkedHint": "Нет ссылок ни туда, ни оттуда",
         "recentlyEdited": "Недавно изменённые",
         "scope": {
           "recent": "изменённые за неделю",
@@ -885,15 +881,8 @@
         }
       },
       "overview": {
-        "files": "Файлы",
-        "folders": "Папок: {n}",
-        "of": "из {quota}",
-        "nearlyFull": "Почти заполнено",
-        "recent": "Добавлены за неделю",
-        "recentCaption": "Нажмите, чтобы показать",
+        "free": "свободно {free}",
         "incomplete": "Незавершённые загрузки",
-        "needsLook": "Загрузите заново или удалите",
-        "allStored": "Все сохранены",
         "byProject": "По проектам",
         "showing": "Показаны {label} · {n}",
         "noneInScope": "Здесь нет файлов",
@@ -1470,7 +1459,6 @@
       },
       "overdue": "Просрочено",
       "dueToday": "Сегодня",
-      "companyStripMeta": "Реквизиты компании для форм и что подать дальше.",
       "companyDocuments": "Документы компании",
       "companyNumber": "Номер компании",
       "legalName": "Юридическое название",
@@ -1873,7 +1861,7 @@
       "audienceDesc": "Посетители сайта (Google Analytics) рядом с выручкой приложения (RevenueCat), {period}.",
       "audienceCaption": "{visitors} посетителей · {revenue} выручки",
       "appsTitle": "Приложения",
-      "appsDesc": "Подписки и покупки в приложениях из RevenueCat.",
+      "appsDesc": "Подписки и покупки в приложениях из RevenueCat. Изменение — к прошлому периоду.",
       "appRevenue": "Выручка приложений"
     }
   },
@@ -2494,6 +2482,20 @@
         "11": "Ноябрь",
         "12": "Декабрь"
       }
+    },
+    "panel": {
+      "title": "Компания",
+      "button": "Компания",
+      "requisites": "Реквизиты",
+      "copyAll": "Скопировать все реквизиты",
+      "copied": "Скопировано",
+      "copyFailed": "Не удалось скопировать",
+      "director": "Директор",
+      "documents": "Документы",
+      "deadlines": "Ближайшие сроки",
+      "address": "Адрес по полям",
+      "site": "Сайт",
+      "editProfile": "Изменить профиль"
     },
     "infoCard": {
       "title": "Данные компании",

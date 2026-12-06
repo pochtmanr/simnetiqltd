@@ -842,8 +842,42 @@ button.bos-chip:hover .bos-chip__x { opacity: 1; }
 }
 a.bos-kpi:hover { border-color: var(--color-border-strong); }
 @media (min-width: 768px) { .bos-kpi { padding: 18px; } }
-.bos-kpi__top { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; min-height: 22px; }
-.bos-kpi__top .bos-label { min-width: 0; }
+/* Icon and title always share the first row; a long title wraps to at most two lines beside the icon instead of dropping under it. */
+.bos-kpi__top { display: flex; align-items: center; gap: 6px; min-height: 22px; }
+.bos-kpi__top > .bos-kpi__icon { flex-shrink: 0; }
+.bos-kpi__top .bos-label {
+  flex: 1;
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  line-height: 1.25;
+}
+.bos-kpi__value-row { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; min-width: 0; }
+.bos-kpi__value-row .bos-kpi__value { min-width: 0; }
+/* Change against the previous period: arrow and percent only, the comparison sits in the tooltip. */
+.bos-trend {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--color-text-dim);
+  background: color-mix(in srgb, var(--color-text-dim) 12%, transparent);
+}
+.bos-trend > [aria-hidden] { font-size: 0.5625rem; }
+.bos-trend[data-tone="ok"] { color: var(--bos-ok); background: color-mix(in srgb, var(--bos-ok) 14%, transparent); }
+.bos-trend[data-tone="bad"] { color: var(--bos-bad); background: color-mix(in srgb, var(--bos-bad) 14%, transparent); }
+@media (max-width: 767px) {
+  /* Two-line room for the title so figures line up across a row of cards. */
+  .bos-kpis .bos-kpi__top { min-height: 2.5em; align-items: flex-start; }
+  .bos-kpis .bos-kpi__top > .bos-kpi__icon { margin-top: 1px; }
+}
 .bos-kpi__top .bos-pill { margin-left: auto; }
 .bos-kpi__value {
   font-size: 1.5rem;
@@ -1258,10 +1292,6 @@ button.bos-row:hover, a.bos-row:hover { background: var(--bos-hover); }
 
 /* ---------- Company strip and checklist ---------- */
 
-.bos-company-strip { display: grid; gap: 16px; padding: 16px; }
-@media (min-width: 768px) { .bos-company-strip { padding: 16px 20px 20px; } }
-@container main (min-width: 680px) and (max-width: 999.98px) { .bos-company-strip { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; } }
-@container main (min-width: 1250px) { .bos-company-strip { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; } }
 
 /* ---------- Dashboard ---------- */
 
@@ -1271,7 +1301,6 @@ button.bos-row:hover, a.bos-row:hover { background: var(--bos-hover); }
 .bos-dash__slot { min-width: 0; }
 .bos-dash__slot:empty { display: none; }
 /* Company facts stay on top (folded on phones), then what needs you, the month's figures, tasks, products, calendar. */
-.bos-dash__slot[data-slot="company"] { order: 1; }
 .bos-dash__slot[data-slot="attention"] { order: 2; }
 .bos-dash__slot[data-slot="kpis"] { order: 3; }
 .bos-dash__slot[data-slot="steps"] { order: 4; }
@@ -1312,7 +1341,20 @@ button.bos-row:hover, a.bos-row:hover { background: var(--bos-hover); }
 /* The icon already marks the card's role, so the tone dot would say it twice. */
 .bos-card[data-tone] > .bos-card__head .bos-h3:has(.bos-icon-title)::before { content: none; }
 .bos-project-row { min-height: 64px; }
-.bos-project-row__logo { display: grid; place-items: center; width: 44px; height: 28px; flex-shrink: 0; }
+.bos-project-row__logo {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  padding: 5px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--bos-card);
+  overflow: hidden;
+}
+.bos-project-row__initial { font-size: 0.9375rem; font-weight: 600; color: var(--color-text-dim); }
+.bos-project-row__logo :is(img, svg) { max-width: 100%; height: auto; object-fit: contain; }
 .bos-project-row__status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .bos-project-row__stat { display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; font-size: 0.9375rem; font-weight: 600; }
 .bos-project-row__stat .bos-caption { font-weight: 400; white-space: nowrap; }
@@ -1326,12 +1368,8 @@ button.bos-row:hover, a.bos-row:hover { background: var(--bos-hover); }
 @container main (min-width: 680px) { .bos-settings { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; } }
 @container main (min-width: 1200px) { .bos-settings { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; } }
 @container main (min-width: 1800px) { .bos-settings { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.bos-facts { border: 1px solid var(--bos-card-border); border-radius: var(--bos-radius-card); overflow: hidden; align-self: start; }
-.bos-fact { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; border-top: 1px solid var(--bos-card-border); }
-.bos-fact:first-child { border-top: 0; }
 .bos-checklist-meter { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: var(--bos-radius-card); border: 1px solid var(--bos-card-border); transition: border-color var(--motion-fast) ease, background-color var(--motion-fast) ease; }
 .bos-checklist-meter:hover { border-color: var(--bos-accent); background: var(--bos-hover); }
-.bos-company-strip .bos-rows .bos-row { padding-inline: 0; }
 .bos-check { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--color-border); }
 .bos-check:last-child { border-bottom: 0; }
 .bos-check__main { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
@@ -1490,8 +1528,35 @@ button.bos-row:hover, a.bos-row:hover { background: var(--bos-hover); }
 
 /* ---------- Files ---------- */
 
-.bos-company-card .bos-company-body { padding: 16px; }
-@media (min-width: 768px) { .bos-company-card .bos-company-body { padding: 20px; } }
+/* Company panel: one place for the company's details, docked beside the page on wide screens and a sheet below. */
+.bos-company-btn[aria-pressed="true"] { border-color: var(--bos-accent); background: var(--bos-accent-soft); color: var(--bos-link); }
+@media (max-width: 767px) {
+  .bos-company-btn { width: var(--bos-control); padding: 0; justify-content: center; }
+  .bos-company-btn__text { display: none; }
+}
+.bos-company-panel { display: none; }
+@media (min-width: 1280px) {
+  .bos-app:has(> .bos-company-panel) { grid-template-columns: auto minmax(0, 1fr) 380px; }
+  .bos-company-panel {
+    grid-column: 3;
+    grid-row: 1;
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border-left: 1px solid var(--bos-card-border);
+    background: var(--bos-card);
+    animation: bos-fade var(--motion-fast) ease;
+  }
+}
+.bos-company-panel__head { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 4px 8px 4px 20px; border-bottom: 1px solid var(--color-border); }
+.bos-company-panel__body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 20px; }
+.bos-company-id { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.bos-company-id__logo { display: grid; place-items: center; width: 40px; height: 40px; flex-shrink: 0; border: 1px solid var(--color-border); border-radius: 10px; }
+.bos-company-details .bos-rows .bos-row { padding-inline: 0; }
+.bos-company-details__foot { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 8px; padding-top: 16px; border-top: 1px solid var(--bos-card-border); }
 .bos-company-group + .bos-company-group { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--bos-card-border); }
 .bos-company-group > .bos-label { margin-bottom: 8px; }
 .bos-company-list { border: 1px solid var(--bos-card-border); border-radius: var(--bos-radius-card); overflow: hidden; }
@@ -1529,16 +1594,6 @@ button.bos-row:hover, a.bos-row:hover { background: var(--bos-hover); }
     .bos .bos-files__alt { display: none; }
   }
 }
-/* Between phone and rail widths the company facts run in two columns, so the card is half as tall. */
-@container main (min-width: 680px) and (max-width: 1499.98px) {
-  .bos-company-body { columns: 2; column-gap: 16px; }
-  .bos-company-body > p { column-span: all; }
-  .bos-company-group { break-inside: avoid; }
-  /* Every group carries the rule and its own spacing, so the top of the second column lines up with the first. */
-  .bos-company-card .bos-company-body { padding-bottom: 0; }
-  .bos-company-group,
-  .bos-company-group + .bos-company-group { margin-top: 0; padding: 16px 0; border-top: 1px solid var(--bos-card-border); }
-}
 /* The file popup: preview beside the details, stacked on phones. Media queries, since /tg has no main container. */
 .bos-file-view { display: grid; gap: 20px; }
 .bos-file-view__side { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
@@ -1574,11 +1629,8 @@ button.bos-row:hover, a.bos-row:hover { background: var(--bos-hover); }
   .bos-file-preview,
   .bos-file-preview[data-empty] { position: sticky; top: 0; height: min(70dvh, 720px); }
 }
-/* Wide screens move company info into a rail beside the table. */
+/* Wide screens give the folder tree more room. */
 @container main (min-width: 1500px) {
-  .bos-files-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: auto 1fr; gap: 24px; align-items: start; }
-  .bos-files-layout > * { grid-column: 1; }
-  .bos-files-layout > .bos-company-card { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 16px; max-height: calc(100dvh - 32px); overflow-y: auto; }
   .bos-files { grid-template-columns: 260px minmax(0, 1fr); gap: 24px; }
 }
 .bos-folder {
@@ -1778,8 +1830,6 @@ button.bos-row:hover, a.bos-row:hover { background: var(--bos-hover); }
 .bos-notes-start-item__hint { font-size: 0.75rem; line-height: 1rem; color: var(--color-text-dim); white-space: normal; }
 .bos-notes-menu .bos-menu-label { text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.6875rem; font-weight: 600; }
 
-.bos-kpi-secondary { display: contents; }
-@media (max-width: 767px) { .bos-kpi-secondary { display: none; } }
 .bos-notes-chip { min-height: 26px; padding: 0 8px; background: none; cursor: pointer; font-size: 0.75rem; max-width: 100%; }
 .bos-notes-chip .bos-folder-dot { margin-inline-end: 2px; }
 .bos-notes-chip[aria-pressed="true"] { border-color: var(--bos-accent); color: var(--bos-link); background: var(--bos-accent-soft); }
@@ -2232,12 +2282,13 @@ button.bos-notes-start__card:hover { background: var(--bos-hover); border-color:
 .bos-overview__recent .bos-chip { max-width: 280px; padding: 0 10px; white-space: nowrap; }
 .bos-overview__recent .bos-chip > .truncate { min-width: 0; }
 .bos-overview__recent .bos-chip__count { flex-shrink: 0; white-space: nowrap; }
+.bos-storage-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; color: var(--color-text-dim); }
+.bos-storage-line .bos-meter { flex: 1; min-width: 160px; max-width: 360px; }
+.bos-storage-line .bos-meter__label { color: var(--color-text); font-variant-numeric: tabular-nums; }
+.bos-storage-line__alert { margin-left: auto; padding: 0 10px; }
+.bos-overview__sep { width: 1px; height: 20px; margin: 0 4px; background: var(--color-border); flex-shrink: 0; }
 @media (max-width: 767px) {
-  /* Phones: one swipeable line of compact cards instead of a 2×2 block. */
-  .bos-overview__kpis { display: flex; overflow-x: auto; scrollbar-width: none; gap: 8px; scroll-snap-type: x proximity; }
-  .bos-overview__kpis > * { flex: 0 0 auto; min-width: 150px; scroll-snap-align: start; padding: 12px; }
-  .bos-overview__kpis .bos-kpi__value { font-size: 1.25rem; line-height: 1.5rem; }
-  .bos-overview__kpis .bos-kpi__foot { display: none; }
+  /* Phones: the chip toolbar scrolls sideways on one line. */
   .bos-overview__recent { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .bos-overview__recent .bos-chip { flex-shrink: 0; }
 }

@@ -400,6 +400,7 @@
   },
   "format": {
     "unavailable": "Unavailable",
+    "vsPeriod": "{change} vs {label}",
     "justNow": "just now",
     "minAgo": "{n} min ago",
     "hoursAgo": "{n} h ago",
@@ -716,15 +717,10 @@
       "emptyBody": "Nothing has been written yet.",
       "noMatchTitle": "No notes match",
       "overview": {
-        "notes": "Notes",
-        "folders": "Folders: {n}",
-        "recent": "Edited this week",
-        "lastEdit": "Last edit {when}",
-        "links": "Links",
-        "linksCaption": "[[Links]] between notes",
-        "unresolved": "{n} point to notes not written yet",
-        "unlinked": "Unlinked notes",
-        "unlinkedCaption": "No link in or out. Click to see them.",
+        "toolbar": "Note filters",
+        "filterRecent": "This week",
+        "filterUnlinked": "Unlinked",
+        "unlinkedHint": "No links in or out",
         "recentlyEdited": "Recently edited",
         "scope": {
           "recent": "edited this week",
@@ -885,15 +881,8 @@
         }
       },
       "overview": {
-        "files": "Files",
-        "folders": "Folders: {n}",
-        "of": "of {quota}",
-        "nearlyFull": "Nearly full",
-        "recent": "Added this week",
-        "recentCaption": "Click to list them",
+        "free": "{free} free",
         "incomplete": "Unfinished uploads",
-        "needsLook": "Upload again or delete",
-        "allStored": "All stored",
         "byProject": "By project",
         "showing": "Showing {label} · {n}",
         "noneInScope": "No files here",
@@ -1470,7 +1459,6 @@
       },
       "overdue": "Overdue",
       "dueToday": "Today",
-      "companyStripMeta": "Company details for forms, and what the company must file next.",
       "companyDocuments": "Company documents",
       "companyNumber": "Company number",
       "legalName": "Legal name",
@@ -1873,7 +1861,7 @@
       "audienceDesc": "Website visitors (Google Analytics) beside app revenue (RevenueCat), {period}.",
       "audienceCaption": "{visitors} visitors · {revenue} revenue",
       "appsTitle": "Apps",
-      "appsDesc": "Subscriptions and in-app revenue from RevenueCat.",
+      "appsDesc": "Subscriptions and in-app revenue from RevenueCat. Change is against the previous period.",
       "appRevenue": "App revenue"
     }
   },
@@ -2494,6 +2482,20 @@
         "11": "November",
         "12": "December"
       }
+    },
+    "panel": {
+      "title": "Company",
+      "button": "Company",
+      "requisites": "Company details",
+      "copyAll": "Copy all details",
+      "copied": "Copied",
+      "copyFailed": "Copy failed",
+      "director": "Director",
+      "documents": "Paperwork",
+      "deadlines": "Next deadlines",
+      "address": "Address by field",
+      "site": "Website",
+      "editProfile": "Edit profile"
     },
     "infoCard": {
       "title": "Company info",

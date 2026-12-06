@@ -80,11 +80,14 @@ export function HeadlineKpis({
   query,
   data,
   users: showUsers = false,
+  salesOnly = false,
   t,
 }: {
   query: WorkspaceQuery;
   data: WorkspaceData;
   users?: boolean;
+  /** The Dashboard keeps only sales (and users); proceeds, profit and cash live on Money → Overview. */
+  salesOnly?: boolean;
   t: BosTranslate;
 }) {
   const users = showUsers ? mauTotal(data) : null;
@@ -96,7 +99,7 @@ export function HeadlineKpis({
   const balances = bucket?.cash.balances ?? [];
   const balance = balances.find((item) => item.snapshotKind === "cash") ?? balances[0] ?? null;
   const link = (section: string, metric: WorkspaceQuery["metric"] = null) => workspaceHref(BASE, query, { section, metric });
-  const delta = (metric: string) => (query.grain === "month" ? deltaOf(trend.points, metric) : null);
+  const delta = (metric: string) => (query.grain === "month" ? deltaOf(trend.points, metric, t) : null);
   // An empty card says why it is empty: no FX rates, several currencies, missing fees, or nothing imported yet.
   const why = (metric: MoneyMetric | null | undefined) => (headline.limit ? reasonText(headline.limit, t) : !metric || metric.amount === null ? reasonText(metric?.reason ?? "no_data", t) : null) ?? undefined;
 
@@ -120,38 +123,42 @@ export function HeadlineKpis({
             caption={why(headline.metrics?.gross_customer_sales)}
             t={t}
           />
-          <KpiCard
-            label={t("sections.overview.kpiProceeds")}
-            icon={<ProceedsIcon />}
-            metric={headline.metrics?.net_proceeds ?? null}
-            href={link("sales", "net_proceeds")}
-            spark={series(trend.points, "net_proceeds")}
-            delta={delta("net_proceeds")}
-            caption={why(headline.metrics?.net_proceeds)}
-            t={t}
-          />
-          <KpiCard
-            label={t("sections.overview.kpiProfit")}
-            icon={<ProfitIcon />}
-            metric={headline.metrics?.operating_profit ?? null}
-            href={link("reports")}
-            spark={series(trend.points, "operating_profit")}
-            delta={delta("operating_profit")}
-            caption={why(headline.metrics?.operating_profit)}
-            t={t}
-          />
-          <KpiCard
-            label={t("sections.overview.kpiCash")}
-            icon={<CashIcon />}
-            value={balance && balance.amount !== null ? formatMoney(balance.amount, balance.currency, t) : null}
-            href={link("accounts")}
-            caption={
-              balance
-                ? `${cashCaption(balance.snapshotKind, verified, t)}${balances.length > 1 ? ` · ${t("format.cash.balanceOf", { n: balances.length })}` : ` · ${t("format.cash.notAdditive")}`}`
-                : t("format.cash.noSnapshot")
-            }
-            t={t}
-          />
+          {salesOnly ? null : (
+            <>
+              <KpiCard
+                label={t("sections.overview.kpiProceeds")}
+                icon={<ProceedsIcon />}
+                metric={headline.metrics?.net_proceeds ?? null}
+                href={link("sales", "net_proceeds")}
+                spark={series(trend.points, "net_proceeds")}
+                delta={delta("net_proceeds")}
+                caption={why(headline.metrics?.net_proceeds)}
+                t={t}
+              />
+              <KpiCard
+                label={t("sections.overview.kpiProfit")}
+                icon={<ProfitIcon />}
+                metric={headline.metrics?.operating_profit ?? null}
+                href={link("reports")}
+                spark={series(trend.points, "operating_profit")}
+                delta={delta("operating_profit")}
+                caption={why(headline.metrics?.operating_profit)}
+                t={t}
+              />
+              <KpiCard
+                label={t("sections.overview.kpiCash")}
+                icon={<CashIcon />}
+                value={balance && balance.amount !== null ? formatMoney(balance.amount, balance.currency, t) : null}
+                href={link("accounts")}
+                caption={
+                  balance
+                    ? `${cashCaption(balance.snapshotKind, verified, t)}${balances.length > 1 ? ` · ${t("format.cash.balanceOf", { n: balances.length })}` : ` · ${t("format.cash.notAdditive")}`}`
+                    : t("format.cash.noSnapshot")
+                }
+                t={t}
+              />
+            </>
+          )}
           {users ? (
             <KpiCard
               label={t("sections.overview.kpiUsers")}

@@ -16,7 +16,7 @@ export type CommandItem = {
   project?: string;
   /** Searched as well as the label and hint. */
   keywords: string;
-} & ({ href: string; entry?: never } | { entry: "expense" | "manual_income"; href?: never });
+} & ({ href: string; entry?: never; panel?: never } | { entry: "expense" | "manual_income"; href?: never; panel?: never } | { panel: "company"; href?: never; entry?: never });
 
 const BASE = "/admin" as const;
 
@@ -48,6 +48,7 @@ export function commandItems(query: WorkspaceQuery, canWrite: boolean, t: BosTra
   const settings = navItemCopy(SETTINGS_ITEM, t);
   goto.push({ id: "settings", group: "goto", section: "settings", label: settings.label, hint: settings.description, keywords: "", href: navHref(BASE, query, SETTINGS_ITEM) });
   goto.push(
+    { id: "company", group: "goto", section: "records", label: t("company.panel.title"), hint: t("company.infoCard.caption"), keywords: "company details requisites address vat number реквизиты", panel: "company" },
     { id: "team", group: "goto", section: "settings", label: t("chrome.palette.team"), hint: t("chrome.palette.teamHint"), keywords: "members admins people access", href: account("team") },
     { id: "change-password", group: "goto", section: "settings", label: t("chrome.palette.changePassword"), hint: t("chrome.palette.changePasswordHint"), keywords: "security reset", href: account("security") },
   );

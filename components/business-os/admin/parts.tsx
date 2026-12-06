@@ -28,6 +28,16 @@ export function metricReason(metric: MoneyMetric | null, fallback?: string | nul
   return metric.reason ? humanize(metric.reason) : null;
 }
 
+/** A KPI's change line. With `change` it is a percentage, drawn as a compact chip beside the figure, and `hint` says against what. */
+export type KpiDelta = { text: string; tone: "ok" | "bad" | "muted"; change?: number; hint?: string };
+
+/** A percentage change as a chip: "4%" with an arrow, the comparison in the tooltip. */
+export function percentDelta(change: number, hint: string, good: boolean): KpiDelta {
+  const rounded = Math.round(change * 10) / 10;
+  const digits = Math.abs(rounded) >= 10 || Number.isInteger(rounded) ? 0 : 1;
+  return { change: rounded, text: `${Math.abs(rounded).toFixed(digits)}%`, hint, tone: rounded === 0 ? "muted" : good ? "ok" : "bad" };
+}
+
 export function KpiCard({
   label,
   icon,
@@ -50,7 +60,7 @@ export function KpiCard({
   onClick?: () => void;
   pressed?: boolean;
   spark?: (number | null)[];
-  delta?: { text: string; tone: "ok" | "bad" | "muted" } | null;
+  delta?: KpiDelta | null;
   caption?: ReactNode;
   /** Overrides the metric for non-money figures. */
   value?: string | null;
@@ -67,12 +77,20 @@ export function KpiCard({
         <span className="bos-label">{label}</span>
         {metric !== undefined ? <QualityPill metric={metric ?? null} t={t} /> : null}
       </div>
-      <p className={`bos-kpi__value bos-num ${shown !== null && isNegative(shown) ? "bos-neg" : ""}`} data-unavailable={shown === null ? "" : undefined}>
-        {text}
-      </p>
+      <div className="bos-kpi__value-row">
+        <p className={`bos-kpi__value bos-num ${shown !== null && isNegative(shown) ? "bos-neg" : ""}`} data-unavailable={shown === null ? "" : undefined}>
+          {text}
+        </p>
+        {delta?.change !== undefined ? (
+          <span className="bos-trend bos-num" data-tone={delta.tone} title={delta.hint} aria-label={delta.hint}>
+            <span aria-hidden>{delta.change > 0 ? "▲" : delta.change < 0 ? "▼" : "•"}</span>
+            {delta.text}
+          </span>
+        ) : null}
+      </div>
       <div className="bos-kpi__foot">
         <div className="min-w-0">
-          {delta ? (
+          {delta && delta.change === undefined ? (
             <p className="bos-delta" data-tone={delta.tone}>
               {delta.text}
             </p>
@@ -152,7 +170,7 @@ export function series(points: TrendPoint[], metric: string): (number | null)[] 
  * Change against the previous month. Hidden when the latest month is still in
  * progress, so a part-month is never compared with a whole one. Costs going up read as bad.
  */
-export function deltaOf(points: TrendPoint[], metric: string, costLike = false): { text: string; tone: "ok" | "bad" | "muted" } | null {
+export function deltaOf(points: TrendPoint[], metric: string, t: BosTranslate, costLike = false): KpiDelta | null {
   if (points.length < 2 || points[points.length - 1]?.partial) return null;
   const values = series(points, metric);
   const current = values[values.length - 1];
@@ -161,10 +179,7 @@ export function deltaOf(points: TrendPoint[], metric: string, costLike = false):
   const change = (current - previous) / Math.abs(previous);
   if (!Number.isFinite(change)) return null;
   const up = change >= 0;
-  const good = costLike ? !up : up;
-  const previousLabel = points[points.length - 2]?.label ?? "previous";
-  return {
-    text: `${up ? "↑" : "↓"} ${Math.abs(change * 100).toFixed(1)}% vs ${previousLabel}`,
-    tone: Math.abs(change) < 0.0005 ? "muted" : good ? "ok" : "bad",
-  };
+  const signed = `${up ? "+" : "−"}${Math.abs(change * 100).toFixed(1)}%`;
+  const label = points[points.length - 2]?.label;
+  return percentDelta(change * 100, label ? t("format.vsPeriod", { change: signed, label }) : t("sections.rc.vsPrevious", { change: signed }), costLike ? !up : up);
 }

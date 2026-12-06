@@ -1,9 +1,8 @@
 "use client";
 
 import { useMemo } from "react";
-import { KpiCard } from "@/components/business-os/admin/parts";
 import { useBosT } from "@/components/business-os/i18n-provider";
-import { ClockIcon, DatabaseIcon, DocumentIcon, TriangleIcon } from "@/components/business-os/ui/icons";
+import { DatabaseIcon, TriangleIcon } from "@/components/business-os/ui/icons";
 import { Chip, Meter, type ChipTone } from "@/components/business-os/ui/primitives";
 import { formatQuotaBytes } from "@/lib/business-os/files/quota";
 import type { DocumentRow } from "@/lib/business-os/workspace/load";
@@ -27,29 +26,23 @@ export function inScope(row: DocumentRow, scope: FileScope, now = Date.now()): b
   return (row.projectSlug ?? "") === scope.slice("project:".length);
 }
 
-/** Counts and storage for the data folder, with cards and project chips that narrow the table. */
+/** Storage left for the data folder, plus chips that narrow the table. */
 export function FilesOverview({
   rows,
   projects,
-  folderCount,
   usedBytes,
   quotaBytes,
-  fileCount,
   scope,
   onScope,
 }: {
   rows: DocumentRow[];
   projects: { slug: string; name: string }[];
-  folderCount: number;
   usedBytes: number;
   quotaBytes: number;
-  /** The stored total from the usage endpoint; the loaded rows stop at the newest few thousand. */
-  fileCount: number | null;
   scope: FileScope | null;
   onScope: (scope: FileScope | null) => void;
 }) {
   const t = useBosT();
-  const recent = useMemo(() => rows.filter((row) => inScope(row, "recent")).length, [rows]);
   const incomplete = useMemo(() => rows.filter(isIncomplete).length, [rows]);
   const byProject = useMemo(() => {
     const counts = new Map<string, number>();
@@ -62,34 +55,19 @@ export function FilesOverview({
 
   return (
     <div className="bos-overview">
-      <div className="bos-kpis bos-overview__kpis">
-        <KpiCard label={t("sections.files.overview.files")} icon={<DocumentIcon />} value={String(fileCount ?? rows.length)} caption={t("sections.files.overview.folders", { n: folderCount })} t={t} />
-        <KpiCard
-          label={t("sections.files.storage")}
-          icon={<DatabaseIcon />}
-          value={formatQuotaBytes(usedBytes)}
-          delta={pct >= 80 ? { text: t("sections.files.overview.nearlyFull"), tone: "bad" } : null}
-          caption={<Meter label={t("sections.files.overview.of", { quota: formatQuotaBytes(quotaBytes) })} value={pct} tone={pct >= 100 ? "bad" : pct >= 80 ? "warn" : undefined} ariaLabel={t("sections.files.storage")} />}
-          t={t}
-        />
-        <KpiCard
-          label={t("sections.files.overview.recent")}
-          icon={<ClockIcon />}
-          value={String(recent)}
-          caption={t("sections.files.overview.recentCaption")}
-          onClick={() => toggle("recent")}
-          pressed={scope === "recent"}
-          t={t}
-        />
-        <KpiCard
-          label={t("sections.files.overview.incomplete")}
-          icon={<TriangleIcon />}
-          value={String(incomplete)}
-          delta={incomplete ? { text: t("sections.files.overview.needsLook"), tone: "bad" } : { text: t("sections.files.overview.allStored"), tone: "ok" }}
-          onClick={incomplete || scope === "incomplete" ? () => toggle("incomplete") : undefined}
-          pressed={scope === "incomplete"}
-          t={t}
-        />
+      {/* Only what is not visible below: how much room is left. Unfinished uploads show up only when there are some. */}
+      <div className="bos-storage-line">
+        <DatabaseIcon size={16} />
+        <span className="bos-label">{t("sections.files.storage")}</span>
+        <Meter label={`${formatQuotaBytes(usedBytes)} / ${formatQuotaBytes(quotaBytes)}`} value={pct} tone={pct >= 100 ? "bad" : pct >= 80 ? "warn" : undefined} ariaLabel={t("sections.files.storage")} />
+        <span className="bos-caption bos-num">{t("sections.files.overview.free", { free: formatQuotaBytes(Math.max(0, quotaBytes - usedBytes)) })}</span>
+        {incomplete || scope === "incomplete" ? (
+          <button type="button" className="bos-chip bos-storage-line__alert" aria-pressed={scope === "incomplete"} onClick={() => toggle("incomplete")}>
+            <TriangleIcon size={14} />
+            {t("sections.files.overview.incomplete")}
+            <span className="bos-chip__count">{incomplete}</span>
+          </button>
+        ) : null}
       </div>
       {byProject.length > 1 ? (
         <div className="bos-overview__recent" role="group" aria-label={t("sections.files.overview.byProject")}>

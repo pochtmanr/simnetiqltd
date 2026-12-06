@@ -405,7 +405,6 @@ test("tg money, more, documents, and reports stay in the same system", async () 
   assert.match(await workspaceHtml("tg", "money"), /Source health is outage/);
   assert.match(await workspaceHtml("tg", "more"), /section=integrations/);
   assert.match(await workspaceHtml("tg", "more"), /section=timeline/);
-  assert.match(await workspaceHtml("tg", "documents", { documents: { rows: [] } }), /Company info/);
   assert.match(await workspaceHtml("tg", "documents", { documents: { rows: [] } }), /No files yet/);
   const reports = await workspaceHtml("tg", "reports");
   assert.match(reports, /0\.00 GBP/);
@@ -698,8 +697,10 @@ const documentRow = {
 
 test("files shows the folder tree, folder tiles, upload controls, and every file at the root", async () => {
   const markup = await html("documents", { documents: { rows: [documentRow, { ...documentRow, id: "d2", title: "Half upload", folder: "", uploadStatus: "pending" }] } });
-  assert.match(markup, /Company info/);
-  assert.match(markup, /Simnetiq Ltd/);
+  // Company details moved to the Company panel in the page head; Files keeps only the storage line above the browser.
+  assert.doesNotMatch(markup, /Company info/);
+  assert.match(markup, /bos-storage-line/);
+  assert.match(markup, /free/);
   assert.match(markup, /aria-label="Folders"/);
   assert.match(markup, /Connectors/);
   assert.match(markup, /Storage/);
@@ -717,7 +718,6 @@ test("files shows the folder tree, folder tiles, upload controls, and every file
 
 test("files says when it cannot load instead of showing an empty folder", async () => {
   assert.match(await html("documents", { documents: { error: "unavailable" } }), /Files are unavailable/);
-  assert.match(await html("documents", { documents: { error: "unavailable" } }), /Company info/);
   assert.match(await html("documents", { documents: { rows: [] } }), /No files yet/);
 });
 

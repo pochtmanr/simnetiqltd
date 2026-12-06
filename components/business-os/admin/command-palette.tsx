@@ -3,6 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { hasProjectLogo, ProjectLogo } from "@/components/project-logo";
 import { EntrySheet } from "@/components/business-os/admin/chrome";
+import { toggleCompanyPanel } from "@/components/business-os/admin/company-panel";
 import { commandItems, filterCommands, type CommandGroup, type CommandItem } from "@/components/business-os/admin/command-items";
 import { sectionIcon } from "@/components/business-os/admin/nav-icons";
 import { useBosT } from "@/components/business-os/i18n-provider";
@@ -84,6 +85,11 @@ export function CommandPalette({ query, projects, categories, canWrite, isOwner 
     if ("entry" in row && row.entry) {
       setOpen(false);
       setEntry(row.entry);
+      return;
+    }
+    if ("panel" in row && row.panel === "company") {
+      setOpen(false);
+      toggleCompanyPanel();
       return;
     }
     if (row.href) window.location.assign(row.href);
