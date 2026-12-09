@@ -114,6 +114,10 @@
           "then": { "properties": { "product_name": { "const": "SMS Code" } } }
         },
         {
+          "if": { "properties": { "project_id": { "const": "physics" } }, "required": ["project_id"] },
+          "then": { "properties": { "product_name": { "const": "Physics.explained" } } }
+        },
+        {
           "if": { "properties": { "earliest_data_at": { "type": "null" } }, "required": ["earliest_data_at"] },
           "then": { "required": ["earliest_data_reason"] }
         }

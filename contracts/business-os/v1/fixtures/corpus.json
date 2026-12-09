@@ -32,6 +32,12 @@
       "file": "fixtures/positive/capabilities-smscode.json"
     },
     {
+      "id": "capabilities-physics",
+      "expect": "accept",
+      "schema": "responses.json#/$defs/capabilities",
+      "file": "fixtures/positive/capabilities-physics.json"
+    },
+    {
       "id": "overview-partial-coverage",
       "expect": "accept",
       "schema": "responses.json#/$defs/overview",

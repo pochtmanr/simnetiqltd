@@ -24,6 +24,7 @@ import { describeDataset, genericRows } from "@/lib/business-os/workspace/source
 const EXPORT_HOSTS: Record<string, string> = {
   doppler: "https://www.dopplervpn.org",
   smscode: "https://simnetiq.xyz",
+  physics: "https://physics.it.com",
 };
 
 /**

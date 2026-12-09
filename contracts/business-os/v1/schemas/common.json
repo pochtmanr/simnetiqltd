@@ -35,7 +35,7 @@
     },
     "projectId": {
       "type": "string",
-      "enum": ["doppler", "smscode"]
+      "enum": ["doppler", "smscode", "physics"]
     },
     "environment": {
       "type": "string",

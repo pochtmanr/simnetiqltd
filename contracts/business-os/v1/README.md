@@ -2,7 +2,7 @@
 
 Version `1.0.0`. Identifier `business-os.contract.v1`. Frozen 2026-09-28.
 
-This directory is the executable contract for the read-only project reporting API. It is not a deployed service. Doppler and SMS Code implement it. Simnetiq consumes it. Schemas and the conformance runner win over narrative docs when they disagree.
+This directory is the executable contract for the read-only project reporting API. It is not a deployed service. Doppler, SMS Code and Physics.explained implement it. Simnetiq consumes it. Schemas and the conformance runner win over narrative docs when they disagree.
 
 ## Project ids
 
@@ -10,12 +10,13 @@ This directory is the executable contract for the read-only project reporting AP
 |---|---|---|
 | `doppler` | Doppler | `/Volumes/RomanSSD/Developer/doppler` |
 | `smscode` | SMS Code | `/Volumes/RomanSSD/Developer/smsapp` |
+| `physics` | Physics.explained | `/Volumes/RomanSSD/physics` |
 
 `smscode` is the frozen slug. Do not send `sms-code` or `sms_code`.
 
 ## How another project consumes this version
 
-Do not publish an npm package. Pin a git commit of `simnetiq.store` and copy or sparse-checkout `contracts/business-os/v1`. Verify `manifest.json`: every listed path must match its SHA-256, and no extra file may appear. Record `contract_version`, the git commit, and the manifest file hashes in the source handoff (D1, S1, and later steps). A later contract change is a new version in this directory, not a silent edit of `1.0.0`.
+Do not publish an npm package. Pin a git commit of `simnetiq.store` and copy or sparse-checkout `contracts/business-os/v1`. Verify `manifest.json`: every listed path must match its SHA-256, and no extra file may appear. Record `contract_version`, the git commit, and the manifest file hashes in the source handoff (D1, S1, and later steps). A later contract change is a new version in this directory, not a silent edit of `1.0.0`. Adding a project id (as `physics` was on 2026-12-09) is the one in-place change allowed: it alters no existing response, so products pinned to an earlier commit stay conformant.
 
 Run the corpus from this repo:
 

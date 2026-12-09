@@ -82,6 +82,7 @@ const REQUIRED_CASES = [
   "crypto-btc",
   "capabilities-doppler",
   "capabilities-smscode",
+  "capabilities-physics",
   "overview-partial-coverage",
   "finance-summary-missing-fx-tax",
   "finance-daily-partial-bucket",
