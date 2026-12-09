@@ -1,48 +1,27 @@
 import "server-only";
 import { userDb } from "@/lib/business-os/brain/read";
+import { readFinanceRpc } from "@/lib/business-os/finance/rpc";
+import { parseTasks, type TaskList, type TaskMember } from "@/lib/business-os/tasks/types";
 
-export type TaskRow = {
-  id: string;
-  title: string;
-  notes: string | null;
-  dueOn: string | null;
-  status: "open" | "doing" | "done" | "cancelled";
-  assignee: "owner" | "agent";
-  projectSlug: string | null;
-  completedAt: string | null;
-};
+export type { TaskList, TaskMember, TaskRow } from "@/lib/business-os/tasks/types";
 
-export type TaskList = { rows: TaskRow[] } | { error: string };
+/** Open tasks by due date and priority, then the 100 most recently closed, plus the people they can go to. */
+export async function loadTasks(actorId: string, options: { members?: boolean } = {}): Promise<TaskList> {
+  const [listed, team] = await Promise.all([
+    readFinanceRpc("list_tasks", { actor_id: actorId, include_closed: true }),
+    options.members ? readFinanceRpc("list_team", { actor_id: actorId }) : Promise.resolve(null),
+  ]);
+  if ("error" in listed) return { error: "unavailable" };
+  return { rows: parseTasks(listed.data), members: team && "data" in team ? parseMembers(team.data) : [] };
+}
 
-/** Open tasks by due date, then the most recently closed ones. */
-export async function loadTasks(projects: { id: string; slug: string }[]): Promise<TaskList> {
-  const db = await userDb();
-  if (!db) return { error: "unauthenticated" };
-  const result = await db
-    .from("tasks")
-    .select("id, title, notes, due_on, status, assignee, project_id, completed_at, updated_at")
-    .order("updated_at", { ascending: false })
-    .limit(300);
-  if (result.error) return { error: "unavailable" };
-  const slugs = new Map(projects.map((project) => [project.id, project.slug]));
-  const rows = (result.data ?? []).flatMap((row): TaskRow[] => {
-    if (typeof row.id !== "string" || typeof row.title !== "string") return [];
-    return [
-      {
-        id: row.id,
-        title: row.title,
-        notes: typeof row.notes === "string" ? row.notes : null,
-        dueOn: typeof row.due_on === "string" ? row.due_on : null,
-        status: row.status === "doing" || row.status === "done" || row.status === "cancelled" ? row.status : "open",
-        assignee: row.assignee === "agent" ? "agent" : "owner",
-        projectSlug: typeof row.project_id === "string" ? (slugs.get(row.project_id) ?? null) : null,
-        completedAt: typeof row.completed_at === "string" ? row.completed_at : null,
-      },
-    ];
+function parseMembers(json: unknown): TaskMember[] {
+  const members = json && typeof json === "object" ? (json as { members?: unknown }).members : null;
+  if (!Array.isArray(members)) return [];
+  return members.flatMap((member) => {
+    const { userId, email, role } = (member ?? {}) as Record<string, unknown>;
+    return typeof userId === "string" && typeof email === "string" ? [{ userId, email, role: typeof role === "string" ? role : "read_only" }] : [];
   });
-  const closed = (row: TaskRow) => row.status === "done" || row.status === "cancelled";
-  const open = rows.filter((row) => !closed(row)).sort((a, b) => (a.dueOn ?? "9999").localeCompare(b.dueOn ?? "9999"));
-  return { rows: [...open, ...rows.filter(closed)] };
 }
 
 export type AgentActivityRow = { id: string; tool: string; tokenKind: string; summary: string | null; outcome: string; errorCode: string | null; createdAt: string };

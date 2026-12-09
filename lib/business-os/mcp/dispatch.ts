@@ -12,6 +12,7 @@ import { wouldExceedQuota } from "@/lib/business-os/files/quota";
 import { readStorageUsage } from "@/lib/business-os/files/usage";
 import { isUuid } from "@/lib/business-os/finance/body";
 import { readFinanceRpc } from "@/lib/business-os/finance/rpc";
+import { parseTaskBody } from "@/lib/business-os/tasks/body";
 import { signDocumentAccess } from "@/lib/business-os/operations/documents";
 import type { McpTokenKind } from "@/lib/business-os/mcp/auth";
 
@@ -146,29 +147,17 @@ export async function dispatchMcpTool(tool: string, args: Record<string, unknown
 
     case "tasks_list": {
       const read = await readFinanceRpc("list_tasks", { actor_id: actorId, include_closed: args.includeClosed === true });
-      return "error" in read ? rpcFail(read.error) : ok({ tasks: read.data });
+      if ("error" in read) return rpcFail(read.error);
+      const assignee = text(args.assignee);
+      const project = text(args.project);
+      const tasks = (Array.isArray(read.data) ? read.data : []).filter((task: Record<string, unknown>) => (!assignee || task.assignee === assignee) && (!project || task.projectSlug === project));
+      return ok({ tasks });
     }
 
     case "tasks_save": {
-      const payload: Record<string, unknown> = {};
-      if ("id" in args) {
-        if (!isUuid(args.id)) return fail("invalid_body", 400);
-        payload.id = args.id;
-      }
-      for (const [key, column] of [
-        ["title", "title"],
-        ["notes", "notes"],
-        ["dueOn", "due_on"],
-        ["status", "status"],
-        ["assignee", "assignee"],
-        ["project", "project_slug"],
-      ] as const) {
-        if (!(key in args)) continue;
-        const value = args[key];
-        if (value !== null && typeof value !== "string") return fail("invalid_body", 400);
-        payload[column] = value ?? "";
-      }
-      const saved = await readFinanceRpc("save_task", { actor_id: actorId, payload });
+      const parsed = parseTaskBody(args, { allowEmail: true });
+      if ("error" in parsed) return fail(parsed.error, 400);
+      const saved = await readFinanceRpc("save_task", { actor_id: actorId, payload: parsed.payload });
       return "error" in saved ? rpcFail(saved.error) : ok(saved.data);
     }
 

@@ -62,8 +62,8 @@ Or: `"command": "npm", "args": ["run", "start"], "cwd": ".../mcp/business-os-fil
 | `documents_upload` | write | Upload local `path` into Files |
 | `documents_update` | write | Metadata / folder / tags |
 | `documents_delete` | write | Delete unlinked document |
-| `tasks_list` | read | Open tasks, optionally closed ones |
-| `tasks_save` / `tasks_delete` | write | Create, change, complete or delete a task |
+| `tasks_list` | read | Open tasks, optionally closed ones; filter by `assignee` or `project` |
+| `tasks_save` / `tasks_delete` | write | Create, change, complete or delete a task: assignee (agent or a member by `assigneeEmail`), priority, checklist, repeat rule, note/file link. Completing a repeating task returns the next one as `next` |
 | `calendar_list` | read | Events in a date range |
 | `calendar_save` / `calendar_delete` | write | Create, replace or delete an event |
 

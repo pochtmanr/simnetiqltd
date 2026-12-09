@@ -44,7 +44,7 @@ export default async function AdminPage({
       query.section === "home" ? loadServersSummary() : Promise.resolve(undefined),
       RC_SECTIONS.has(query.section) ? loadRc(windowDates(query)) : Promise.resolve(undefined),
     ]);
-    const tasks = query.section === "home" || query.section === "tasks" ? await loadTasks(workspace.projects) : undefined;
+    const tasks = ["home", "tasks", "project"].includes(query.section) ? await loadTasks(identity.profile.userId, { members: query.section !== "home" }) : undefined;
     const revolut = Array.isArray(params.revolut) ? params.revolut[0] : params.revolut;
     const withBank = bank ? { ...workspace, bank, bankNotice: revolut && /^[a-z_]{1,40}$/.test(revolut) ? revolut : null } : workspace;
     const withCalendar = calendar ? { ...withBank, calendar } : withBank;

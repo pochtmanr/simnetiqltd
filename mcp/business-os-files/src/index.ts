@@ -174,12 +174,21 @@ const TOOLS = [
   },
   {
     name: "tasks_list",
-    description: "Next steps for the owner and the agent, open ones first by due date.",
-    inputSchema: { type: "object", properties: { includeClosed: { type: "boolean" } }, additionalProperties: false },
+    description: "Next steps for the team and the agent, open ones first by due date then priority.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        includeClosed: { type: "boolean" },
+        assignee: { type: "string", enum: ["owner", "agent"], description: "agent: only the agent's tasks; owner: only people's tasks" },
+        project: { type: "string", description: "Only this project's tasks (slug)" },
+      },
+      additionalProperties: false,
+    },
   },
   {
     name: "tasks_save",
-    description: "Create a task, or change the one named by id (only the fields sent are changed). Set status to done to complete it.",
+    description:
+      "Create a task, or change the one named by id (only the fields sent are changed). Set status to done to complete it. Completing a repeating task creates the next one and returns it as `next`.",
     inputSchema: {
       type: "object",
       properties: {
@@ -188,8 +197,29 @@ const TOOLS = [
         notes: { type: "string" },
         dueOn: { type: "string", description: "YYYY-MM-DD, or empty to clear" },
         status: { type: "string", enum: ["open", "doing", "done", "cancelled"] },
-        assignee: { type: "string", enum: ["owner", "agent"] },
+        assignee: { type: "string", enum: ["owner", "agent"], description: "agent, or owner meaning the company owner. Use assigneeEmail for another person." },
+        assigneeEmail: { type: "string", description: "Give the task to this team member (their sign-in email)" },
         project: { type: "string", description: "Project slug, or empty for the whole company" },
+        priority: { type: "string", enum: ["none", "low", "high", "urgent"] },
+        checklist: {
+          type: "array",
+          description: "The whole checklist (replaces it). Up to 50 items.",
+          items: {
+            type: "object",
+            properties: { id: { type: "string", description: "a-z0-9, up to 16; omit for new items" }, text: { type: "string" }, done: { type: "boolean" } },
+            required: ["text"],
+            additionalProperties: false,
+          },
+        },
+        recurrence: {
+          type: ["object", "null"],
+          description: "Repeat rule (needs dueOn), or null to stop repeating.",
+          properties: { freq: { type: "string", enum: ["daily", "weekly", "monthly", "yearly"] }, interval: { type: "integer", minimum: 1, maximum: 99 } },
+          required: ["freq"],
+          additionalProperties: false,
+        },
+        noteId: { type: "string", description: "Link a note (id), or empty to unlink" },
+        documentId: { type: "string", description: "Link a file (document id), or empty to unlink" },
       },
       additionalProperties: false,
     },
