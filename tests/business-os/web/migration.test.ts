@@ -96,7 +96,7 @@ test("web analytics migration seeds the five sites and the two new projects, out
   );
   assert.deepEqual(sites.rows, [
     { slug: "doppler", project: "doppler", domain: "dopplervpn.org", ga4_measurement_id: null, ga4_property_id: null, gsc_site_url: null },
-    { slug: "physics", project: "physics", domain: "physics.it.com", ga4_measurement_id: null, ga4_property_id: null, gsc_site_url: null },
+    { slug: "physics", project: "physics", domain: "physics.it.com", ga4_measurement_id: "G-HPV4P355SF", ga4_property_id: null, gsc_site_url: null },
     { slug: "simnetiq", project: null, domain: "simnetiq.com", ga4_measurement_id: "G-L59JCS3MF2", ga4_property_id: null, gsc_site_url: null },
     { slug: "smscode", project: "smscode", domain: "simnetiq.xyz", ga4_measurement_id: "G-Q3GF3VZ8JC", ga4_property_id: null, gsc_site_url: null },
     { slug: "visapassage", project: "visapassage", domain: "visapassage.com", ga4_measurement_id: "G-D3PL54BV8V", ga4_property_id: null, gsc_site_url: null },
