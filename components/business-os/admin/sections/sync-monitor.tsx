@@ -13,6 +13,18 @@ import { datasetState, errorCodeLabel, formatDuration, isFailedRun, runDisplaySt
 import type { BosTranslate } from "@/lib/business-os/t";
 import { formatDateTime, humanize, relativeTime } from "@/lib/business-os/workspace/format";
 import { describeDataset } from "@/lib/business-os/workspace/sources";
+import { ProviderIcon } from "@/components/business-os/ui/provider-icon";
+import { providerOf } from "@/lib/business-os/web/types";
+
+/** A dataset's readable name, with the Google Analytics or Search Console mark when it came from one. */
+function DatasetName({ endpoint }: { endpoint: string }) {
+  return (
+    <span className="inline-flex min-w-0 items-center gap-1.5">
+      <ProviderIcon provider={providerOf(endpoint)} size={14} />
+      <span className="truncate">{describeDataset(endpoint).label}</span>
+    </span>
+  );
+}
 
 const STATE_TONE: Record<DatasetState, Tone> = { failing: "bad", stale: "stale", paging: "info", backfill: "info", live: "ok", waiting: "muted" };
 const RUN_TONE: Record<string, Tone> = { committed: "ok", resync: "info", leased: "info", failed: "bad", quarantined: "warn", abandoned: "stale" };
@@ -118,7 +130,7 @@ function SourceActivity({ source, datasets, runs, t }: { source: MonitorSource; 
       header: t("sections.sources.monitor.colDataset"),
       cell: (row) => (
         <span className="flex flex-col">
-          <span className="font-medium">{describeDataset(row.endpoint).label}</span>
+          <span className="font-medium"><DatasetName endpoint={row.endpoint} /></span>
           <span className="bos-caption bos-mono">{row.endpoint}</span>
         </span>
       ),
@@ -209,7 +221,7 @@ function SourceActivity({ source, datasets, runs, t }: { source: MonitorSource; 
         mobileRow={(row) => {
           const state = datasetState(row, now);
           return {
-            title: describeDataset(row.endpoint).label,
+            title: <DatasetName endpoint={row.endpoint} />,
             caption:
               row.failureCount > 0
                 ? `${errorCodeLabel(row.lastErrorCode, t)} · ${t("sections.sources.monitor.tries", { n: row.failureCount })}`
@@ -233,7 +245,7 @@ function SourceActivity({ source, datasets, runs, t }: { source: MonitorSource; 
           </Chip>
           {dataset ? (
             <button type="button" className="bos-chip" data-active="" aria-label={t("sections.sources.monitor.clearDataset")} onClick={() => setDataset(null)}>
-              {describeDataset(dataset).label}
+              <DatasetName endpoint={dataset} />
               <CloseIcon size={14} />
             </button>
           ) : null}
@@ -257,7 +269,7 @@ function SourceActivity({ source, datasets, runs, t }: { source: MonitorSource; 
               <li key={run.id}>
                 <button type="button" className="bos-row w-full text-start" aria-haspopup="dialog" onClick={() => setOpenRun(run)}>
                   <span className="bos-row__main">
-                    <span className="bos-row__title truncate">{describeDataset(run.endpoint).label}</span>
+                    <span className="bos-row__title truncate"><DatasetName endpoint={run.endpoint} /></span>
                     <span className="bos-caption truncate">{facts.join(" · ")}</span>
                     {showDetail ? <span className="bos-caption truncate text-[var(--color-text-dim)]">{run.errorDetail}</span> : null}
                   </span>
@@ -276,7 +288,7 @@ function SourceActivity({ source, datasets, runs, t }: { source: MonitorSource; 
         </div>
       ) : null}
 
-      <Sheet open={openRun !== null} onClose={() => setOpenRun(null)} title={openRun ? describeDataset(openRun.endpoint).label : ""}>
+      <Sheet open={openRun !== null} onClose={() => setOpenRun(null)} title={openRun ? <DatasetName endpoint={openRun.endpoint} /> : ""}>
         {openRun ? <RunDetail run={openRun} now={now} locale={locale} t={t} /> : null}
       </Sheet>
     </Card>

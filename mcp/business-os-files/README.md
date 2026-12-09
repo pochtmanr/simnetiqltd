@@ -70,6 +70,11 @@ Or: `"command": "npm", "args": ["run", "start"], "cwd": ".../mcp/business-os-fil
 | `apps_metrics` | read | RevenueCat figures for a date window per app and in total, with the window before |
 | `apps_breakdown` | read | RevenueCat figures by `product`, `country` or `store` for a date window |
 | `apps_monthly` | read | RevenueCat month-by-month history since the first sale |
+| `web_overview` | read | Google Analytics and Search Console per site (`doppler`, `smscode`, `visapassage`, `physics`, `simnetiq`): users per 7/30/90-day window, last-28-day sessions, views, clicks, impressions, CTR, freshness and pull errors |
+| `web_breakdown` | read | Top rows by `page`, `country`, `channel` (GA4) or `query`, `search_page`, `device` (Search Console), optionally for one `site` |
+| `products_overview` | read | Start here. Per product: what it is, websites, hosting and admin links, traffic, app revenue, accounts, and a `not_connected` list of data sources still to set up |
+| `accounts_overview` | read | Registered accounts per product (`physics` so far): total, new and active in 7/30 days, paying, sign-in provider and plan splits, sign-ups per day, whether registration is open |
+| `accounts_list` | read | One product's accounts, newest first, with email, sign-in provider, plan and dates; optional `search` and `limit`. Personal data |
 
 ## Security
 

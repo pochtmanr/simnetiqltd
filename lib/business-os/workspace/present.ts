@@ -1,4 +1,7 @@
 import type { BosTranslate } from "@/lib/business-os/t";
+import { providerName, translated } from "@/lib/business-os/web/view";
+import { providerOf, type AttentionItem, type TrafficProvider } from "@/lib/business-os/web/types";
+import { relativeTime } from "@/lib/business-os/workspace/format";
 
 export type MoneyMetric = {
   amount: string | null;
@@ -60,6 +63,10 @@ export type TrafficReport = {
   rows: Record<string, unknown>[];
   completePropertyTotal: boolean | null;
   limitations: string[];
+  /** "direct": pulled by Business OS from Google; "imported": from a product's export. */
+  origin: "direct" | "imported";
+  /** Web site slug of a direct report. */
+  site: string | null;
 };
 
 const HEADLINE_METRICS = ["gross_customer_sales", "net_proceeds", "direct_costs", "operating_expenses", "operating_profit", "net_profit"] as const;
@@ -231,35 +238,67 @@ export function parseReport(value: unknown): FinancialReportView | null {
   };
 }
 
+const ATTENTION = "sections.overview.attention";
+
 /**
  * What needs the owner today. A project with no synced source is reported once as
  * "not connected" rather than as missing coverage, and an in-progress month being
  * partial is not a problem to act on. Verification gates stay on the Sources page.
+ * Every item has a stable, unique id.
  */
 export function attentionItems(input: {
+  t?: BosTranslate;
+  now?: Date;
+  /** Display name of a project slug; null is the company. */
+  projectName: (slug: string | null) => string;
   coverage: string | null;
   exclusions: { projectSlug: string; reason: string; included?: boolean }[];
   /** Slugs of projects whose source has synced at least once. */
   connectedProjects: string[];
-  health: { status: string; lastErrorCode: string | null }[];
-  staleDatasets: string[];
+  health: { connectionId: string; project: string | null; status: string; lastErrorCode: string | null }[];
+  stale: { project: string | null; dataset: string; label: string; dataAsOf: string | null }[];
+  webFailures: { site: string; label: string; provider: TrafficProvider; reason: string }[];
   unmatchedCount: number;
-}): string[] {
-  const items: string[] = [];
+}): AttentionItem[] {
+  const { t } = input;
+  const items: AttentionItem[] = [];
+  const add = (id: string, tone: AttentionItem["tone"], key: string, fallback: string, vars: Record<string, string | number> = {}, provider: TrafficProvider | null = null) => {
+    if (!items.some((item) => item.id === id)) items.push({ id, text: translated(t, `${ATTENTION}.${key}`, fallback, vars), tone, provider });
+  };
   if (input.connectedProjects.length === 0) {
-    items.push("No data source is connected yet.");
+    add("noSource", "info", "noSource", "No data source is connected yet.");
   } else {
-    if (input.coverage === "missing") items.push("No sales data for this period yet.");
+    if (input.coverage === "missing") add("noSales", "info", "noSales", "No sales data for this period yet.");
     for (const exclusion of input.exclusions) {
       if (exclusion.included === true || !input.connectedProjects.includes(exclusion.projectSlug)) continue;
-      items.push(`${exclusion.projectSlug}: ${exclusion.reason.replaceAll("_", " ")}.`);
+      add(`exclusion:${exclusion.projectSlug}`, "warn", "exclusion", "{project}: {reason}.", {
+        project: input.projectName(exclusion.projectSlug),
+        reason: exclusion.reason.replaceAll("_", " "),
+      });
     }
   }
   for (const row of input.health) {
-    if (row.status !== "ok") items.push(`Source health is ${row.status}${row.lastErrorCode ? ` (${row.lastErrorCode})` : ""}.`);
+    if (row.status === "ok") continue;
+    const vars = { project: input.projectName(row.project), status: row.status, error: row.lastErrorCode ?? "" };
+    if (row.lastErrorCode) add(`health:${row.connectionId}`, "warn", "healthError", "{project}: the source is {status} ({error}).", vars);
+    else add(`health:${row.connectionId}`, "warn", "health", "{project}: the source is {status}.", vars);
   }
-  for (const dataset of input.staleDatasets) items.push(`${dataset} snapshot is stale.`);
-  if (input.unmatchedCount > 0) items.push(`${input.unmatchedCount} unmatched settlement${input.unmatchedCount === 1 ? "" : "s"}.`);
+  for (const row of input.stale) {
+    add(
+      `stale:${row.project ?? "company"}:${row.dataset}`,
+      "warn",
+      "stale",
+      "{project} · {dataset}: the last refresh failed; showing data from {when}.",
+      { project: input.projectName(row.project), dataset: row.label, when: relativeTime(row.dataAsOf, input.now, t) },
+      providerOf(row.dataset),
+    );
+  }
+  for (const row of input.webFailures) {
+    add(`web:${row.site}:${row.provider}`, "warn", "webFailing", "{site} · {provider}: {reason}", { site: row.label, provider: providerName(row.provider, t), reason: row.reason }, row.provider);
+  }
+  if (input.unmatchedCount > 0) {
+    add("unmatched", "warn", "unmatched", `{n} unmatched settlement${input.unmatchedCount === 1 ? "" : "s"}.`, { n: input.unmatchedCount });
+  }
   return items;
 }
 
@@ -281,10 +320,24 @@ export function cashCaption(kind: string, verified: boolean, t?: BosTranslate): 
   return `${kind.replaceAll("_", " ")} balance`;
 }
 
+/**
+ * Analytics snapshots as traffic reports. Where Business OS pulls a project's report from Google
+ * itself and it is available, the imported copy of the same report is dropped.
+ */
 export function readTrafficReports(
-  rows: { projectSlug: string | null; dataset: string; status: string; grain: string | null; timezone: string | null; dataAsOf: string | null; body: unknown }[],
+  rows: {
+    projectSlug: string | null;
+    dataset: string;
+    status: string;
+    grain: string | null;
+    timezone: string | null;
+    dataAsOf: string | null;
+    origin?: "direct";
+    site?: string;
+    body: unknown;
+  }[],
 ): TrafficReport[] {
-  return rows.flatMap((row) => {
+  const reports = rows.flatMap((row): TrafficReport[] => {
     if (!row.dataset.startsWith("analytics/")) return [];
     const body = record(row.body);
     if (!body) return [];
@@ -303,9 +356,13 @@ export function readTrafficReports(
         rows: Array.isArray(body.rows) ? body.rows.flatMap((item) => (record(item) ? [item as Record<string, unknown>] : [])) : [],
         completePropertyTotal: typeof page?.complete_property_total === "boolean" ? page.complete_property_total : null,
         limitations: stringList(body.limitations),
+        origin: row.origin === "direct" ? "direct" : "imported",
+        site: row.origin === "direct" ? (row.site ?? text(body.site)) : null,
       },
     ];
   });
+  const direct = new Set(reports.filter((report) => report.origin === "direct" && report.availability === "available").map((report) => `${report.project}|${report.report}`));
+  return reports.filter((report) => report.origin === "direct" || !direct.has(`${report.project}|${report.report}`));
 }
 
 export function trafficPresentation(reports: TrafficReport[]): {

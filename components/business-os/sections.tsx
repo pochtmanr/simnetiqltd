@@ -360,13 +360,13 @@ export async function WorkspaceSection({
   if (section === "reports") return <Reports data={data} query={query} base={base} surface={surface} />;
   if (section === "integrations") return <Integrations data={data} surface={surface} />;
   if (section === "settings") return null;
-  if (section === "money") return <Money data={data} query={query} base={base} />;
+  if (section === "money") return <Money data={data} query={query} base={base} t={t} />;
   return <TgHome data={data} query={query} base={base} t={t} />;
 }
 
 function TgHome({ data, query, base, t }: { data: WorkspaceData; query: WorkspaceQuery; base: "/admin" | "/tg"; t: BosTranslate }) {
   const primary = primaryReport(data);
-  const attention = attentionFor(data);
+  const attention = attentionFor(data, t);
   const block = homeBlock(primary.report);
   const verified = verifiedFor(data, query.basis);
   const missing = !primary.report || primary.report.buckets.length === 0;
@@ -394,7 +394,7 @@ function TgHome({ data, query, base, t }: { data: WorkspaceData; query: Workspac
               href={workspaceHref(base, query, { section: "money", metric: null })}
               label={t("tg.attention")}
               value={String(attention.length)}
-              detail={attention[0] ?? ""}
+              detail={attention[0]?.text ?? ""}
               icon={<AttentionIcon />}
             />
           ) : (
@@ -506,8 +506,8 @@ function CashIcon() {
   );
 }
 
-function Money({ data, query, base }: { data: WorkspaceData; query: WorkspaceQuery; base: "/admin" | "/tg" }) {
-  const attention = attentionFor(data);
+function Money({ data, query, base, t }: { data: WorkspaceData; query: WorkspaceQuery; base: "/admin" | "/tg"; t: BosTranslate }) {
+  const attention = attentionFor(data, t);
   return (
     <div className="flex flex-col gap-5">
       <HomeRows
@@ -526,7 +526,7 @@ function Money({ data, query, base }: { data: WorkspaceData; query: WorkspaceQue
         {attention.length === 0 ? <p className="mt-2 text-sm text-text-dim">No attention items in this window.</p> : null}
         <ul className="mt-2 flex flex-col gap-2 text-sm">
           {attention.map((item) => (
-            <li key={item}>{item}</li>
+            <li key={item.id}>{item.text}</li>
           ))}
         </ul>
       </section>
@@ -739,7 +739,7 @@ function Traffic({ data, surface }: { data: WorkspaceData; surface: "admin" | "t
       {reports.length === 0 ? <p className="text-sm text-text-dim">No analytics snapshot has been imported. Visitor totals stay unavailable.</p> : null}
       <p className="text-sm">Combined distinct users: Unavailable</p>
       {view.periodHeadlines.map((report) => (
-        <article key={`${report.project}-${report.report}`} className={surface === "tg" ? "rounded-2xl border border-border bg-surface px-3 py-3 text-sm" : "rounded-md border border-border px-3 py-3 text-sm"}>
+        <article key={`${report.project}-${report.report}-${report.origin}`} className={surface === "tg" ? "rounded-2xl border border-border bg-surface px-3 py-3 text-sm" : "rounded-md border border-border px-3 py-3 text-sm"}>
           <h3 className="font-medium">
             {report.provider} · {report.report} · {report.project}
           </h3>
@@ -771,7 +771,7 @@ function Traffic({ data, surface }: { data: WorkspaceData; surface: "admin" | "t
         </div>
       ) : null}
       {view.dimensionReports.map((report) => (
-        <article key={`${report.project}-${report.report}`} className="text-sm">
+        <article key={`${report.project}-${report.report}-${report.origin}`} className="text-sm">
           <h3 className="font-medium">{report.provider} dimension rows</h3>
           <p className="text-xs text-text-dim">
             These rows are not a property total{report.completePropertyTotal === false ? " and the page is not a complete property total" : ""}. Query rows are not joined to customers.

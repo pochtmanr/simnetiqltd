@@ -35,7 +35,9 @@ const EVERYDAY = [
   "notes/save",
   "operations/events",
   "registry",
+  "providers/accounts/sync",
   "providers/revenuecat/sync",
+  "providers/web-analytics/sync",
   "servers/tags",
   "tasks",
   "tasks/delete",
@@ -43,7 +45,7 @@ const EVERYDAY = [
 
 /** Sensitive writes: these must keep asking for a confirmed browser. */
 const SENSITIVE = ["bank/category", "bank/rules", "company/profile", "operations/schedules"];
-const OWNER = ["operations/reminders", "providers/google/connect", "providers/google/disconnect", "providers/revolut/connect", "providers/revolut/disconnect"];
+const OWNER = ["operations/reminders", "providers/google/connect", "providers/google/disconnect", "providers/revolut/connect", "providers/revolut/disconnect", "providers/web-analytics/sites"];
 
 const source = (route: string) => readFileSync(join(api, route, "route.ts"), "utf8");
 

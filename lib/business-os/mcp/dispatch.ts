@@ -1,4 +1,7 @@
 import "server-only";
+import { accountsServiceDb, loadAccountRowsWith, loadAccountSourcesWith } from "@/lib/business-os/accounts/load";
+import { accountsList, accountsOverview } from "@/lib/business-os/accounts/summary";
+import { productsOverview } from "@/lib/business-os/products/overview";
 import { parseCalendarCreate, parseCalendarDelete, parseCalendarUpdate } from "@/lib/business-os/calendar/body";
 import { CHECKLIST_FOLDER, CHECKLIST_TAGS, checklistProgress, checklistRows } from "@/lib/business-os/company/checklist";
 import { addDays, upcomingDeadlines } from "@/lib/business-os/company/deadlines";
@@ -18,6 +21,8 @@ import type { McpTokenKind } from "@/lib/business-os/mcp/auth";
 import { RC_HISTORY_START } from "@/lib/business-os/providers/revenuecat";
 import { loadRcService } from "@/lib/business-os/rc/load";
 import { rcApps, rcBreakdown, rcMetrics, rcMonthly, rcOverview } from "@/lib/business-os/rc/report";
+import { loadWebService } from "@/lib/business-os/web/load";
+import { WEB_DIMS, webBreakdown, webOverview, type WebDim } from "@/lib/business-os/web/summary";
 
 /** Every tool and whether it changes anything. A read token may only call the "read" ones. */
 export const MCP_TOOL_ACCESS = {
@@ -43,6 +48,11 @@ export const MCP_TOOL_ACCESS = {
   apps_metrics: "read",
   apps_breakdown: "read",
   apps_monthly: "read",
+  web_overview: "read",
+  web_breakdown: "read",
+  accounts_overview: "read",
+  accounts_list: "read",
+  products_overview: "read",
 } as const satisfies Record<string, McpTokenKind>;
 
 export type McpToolName = keyof typeof MCP_TOOL_ACCESS;
@@ -57,6 +67,8 @@ function ok(result: unknown): McpResult {
 function fail(error: string, status: number): McpResult {
   return { ok: false, error, status };
 }
+
+const SLUG = /^[a-z0-9-]{1,40}$/;
 
 function text(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
@@ -254,6 +266,47 @@ export async function dispatchMcpTool(tool: string, args: Record<string, unknown
       if ("error" in rc) return fail("unavailable", 500);
       const apps = rcApps(rc, appArg(args));
       return "error" in apps ? fail(apps.error, 400) : ok(rcMonthly(rc, apps.slugs, apps.scope, { from, to }));
+    }
+
+    case "web_overview":
+    case "web_breakdown": {
+      const dim = text(args.dim);
+      if (tool === "web_breakdown" && !(WEB_DIMS as readonly string[]).includes(dim ?? "")) return fail("dim_invalid", 400);
+      const site = text(args.site);
+      if (site !== null && !/^[a-z0-9-]{1,40}$/.test(site)) return fail("site_invalid", 400);
+      const web = await loadWebService();
+      if ("error" in web) return fail("unavailable", 500);
+      if (site !== null && !web.sites.some((item) => item.slug === site && item.enabled)) return fail("site_invalid", 400);
+      return ok(tool === "web_overview" ? webOverview(web.sites, web.rows, site) : webBreakdown(web.rows, dim as WebDim, site));
+    }
+
+    case "accounts_overview":
+    case "accounts_list": {
+      const project = text(args.project);
+      if (project !== null && !SLUG.test(project)) return fail("project_invalid", 400);
+      if (tool === "accounts_overview") {
+        const sources = await loadAccountSourcesWith(accountsServiceDb());
+        return "error" in sources ? fail("unavailable", 500) : ok(accountsOverview(sources, project));
+      }
+      if (project === null) return fail("project_invalid", 400);
+      const search = text(args.search)?.toLowerCase() ?? null;
+      const limit = Math.min(Math.max(Math.floor(Number(args.limit ?? 100)) || 100, 1), 1000);
+      const rows = await loadAccountRowsWith(accountsServiceDb(), project);
+      if ("error" in rows) return fail("unavailable", 500);
+      const matched = search ? rows.filter((row) => [row.email, row.provider, row.plan, row.status].some((value) => value?.toLowerCase().includes(search))) : rows;
+      return ok({ project, total: rows.length, matched: matched.length, accounts: accountsList(matched.slice(0, limit)) });
+    }
+
+    case "products_overview": {
+      const project = text(args.project);
+      if (project !== null && !SLUG.test(project)) return fail("project_invalid", 400);
+      const today = londonToday();
+      const [web, rc, accounts] = await Promise.all([
+        loadWebService(),
+        loadRcService({ from: `${today.slice(0, 7)}-01`, to: today }, today),
+        loadAccountSourcesWith(accountsServiceDb()),
+      ]);
+      return ok(productsOverview({ web: "error" in web ? null : web, rc: "error" in rc ? null : rc, accounts: "error" in accounts ? null : accounts, today }, project));
     }
 
     case "documents_usage": {

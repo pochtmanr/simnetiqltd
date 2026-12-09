@@ -45,6 +45,26 @@ Rollback app deployment without rewriting source data. Stop a faulty connector/j
 - **Telegram:** each incident is announced when it opens and again when it resolves. Telegram messages carry percentages, never money amounts. A digest is sent daily after 09:00 London time.
 - **Retention:** samples are kept 7 days, resolved incidents 90 days and daily costs 400 days.
 
+## Google Analytics & Search Console
+
+Business OS reads GA4 and Search Console directly (see BUSINESS_OS_INTEGRATIONS.md → Analytics). It runs inside the providers tick (`simnetiq-cron.sh providers`, every 30 minutes) and pulls each site×provider at most every 3 hours.
+
+- **Env:** `GOOGLE_SA_CLIENT_EMAIL` and `GOOGLE_SA_PRIVATE_KEY` (the service account key's `client_email` and `private_key`; a literal `\n` in the key is restored). Without them the pull reports `google_unconfigured` and writes nothing. There is no fallback to Doppler's `GA_SA_*` / `GSC_SA_*` names; copy the values if the same account is reused.
+- **Owner steps, once per site:**
+  1. In the service account's Google Cloud project, enable the *Google Analytics Data API* and the *Google Search Console API*.
+  2. GA4: Admin › Property access management › add the service account email as **Viewer**. Then copy the numeric **Property ID** (Admin › Property details, not the `G-…` tag) into Sources › Google Analytics & Search Console › Edit.
+  3. Search Console: Settings › Users and permissions › add the service account email (Restricted is enough). Enter the property as `sc-domain:example.com` or `https://example.com/`.
+  4. Press **Sync now**; any error shows on the site's card with what to fix.
+- **Routes:** `POST /api/business-os/providers/web-analytics/sync` (writer, forced pull; 502 when every pull failed) and `POST /api/business-os/providers/web-analytics/sites` (owner with a confirmed browser; `{slug, ga4PropertyId, gscSiteUrl, enabled}`).
+
+## Product accounts
+
+Business OS asks each product in `ACCOUNT_ENDPOINTS` (`lib/business-os/accounts/types.ts`) for its registered accounts inside the providers tick, at most about once an hour per product. Physics.explained is the first; see `docs/products/physics.md`.
+
+- **Env:** `ACCOUNTS_PHYSICS_TOKEN` here and the same value as `BOS_ACCOUNTS_TOKEN` in the physics app. Without a token the pull reports `unconfigured` and writes nothing.
+- **Routes:** `POST /api/business-os/providers/accounts/sync` (writer, forced pull; 502 when every pull failed).
+- **Data:** `business_os.account_sources` (one row per product: summary, registration, last run and error) and `business_os.product_accounts` (one row per account, with email). An account deleted in the product is removed here on the next pull.
+
 ## Verification recorded in planning
 
 `node --test scripts/tests/subscription-routes.test.mjs`: **6 passed** on 2026-09-28. Documentation-only change; no new application feature, source integration, production balance, Telegram session, RLS policy or deployment was tested. Future execution must report actual commands/results and unresolved gates, not inherit this baseline as release certification.

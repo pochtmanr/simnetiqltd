@@ -54,6 +54,7 @@ const CONFIRM_LABELS: [string, string][] = [
   ["/finance/periods", "Lock or reopen a period"],
   ["/finance/", "Change finance records"],
   ["/providers/revolut/", "Change the bank connection"],
+  ["/providers/web-analytics/sites", "Change where website data comes from"],
   ["/bank/", "Change bank categories"],
   ["/documents/delete", "Delete a file"],
   ["/integrations", "Change an integration"],

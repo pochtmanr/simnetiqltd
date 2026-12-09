@@ -76,3 +76,21 @@ test("app revenue tools are reads and check their arguments before the database 
   assert.deepEqual(await dispatchMcpTool("apps_breakdown", { dim: "city" }, read), { ok: false, error: "dim_invalid", status: 400 });
   assert.deepEqual(await dispatchMcpTool("apps_monthly", { from: "2026-1" }, read), { ok: false, error: "dates_invalid", status: 400 });
 });
+
+test("account and product tools are reads and check their arguments before the database is asked", async () => {
+  for (const tool of ["accounts_overview", "accounts_list", "products_overview"] as const) assert.equal(MCP_TOOL_ACCESS[tool], "read", tool);
+  const read = { actorId: ACTOR, kind: "read" as const };
+  assert.deepEqual(await dispatchMcpTool("accounts_list", {}, read), { ok: false, error: "project_invalid", status: 400 });
+  assert.deepEqual(await dispatchMcpTool("accounts_list", { project: "../etc" }, read), { ok: false, error: "project_invalid", status: 400 });
+  assert.deepEqual(await dispatchMcpTool("accounts_overview", { project: "Physics Explained" }, read), { ok: false, error: "project_invalid", status: 400 });
+  assert.deepEqual(await dispatchMcpTool("products_overview", { project: "a b" }, read), { ok: false, error: "project_invalid", status: 400 });
+});
+
+test("website traffic tools are reads and check their arguments before the database is asked", async () => {
+  for (const tool of ["web_overview", "web_breakdown"] as const) assert.equal(MCP_TOOL_ACCESS[tool], "read", tool);
+  const read = { actorId: ACTOR, kind: "read" as const };
+  assert.deepEqual(await dispatchMcpTool("web_breakdown", {}, read), { ok: false, error: "dim_invalid", status: 400 });
+  assert.deepEqual(await dispatchMcpTool("web_breakdown", { dim: "city" }, read), { ok: false, error: "dim_invalid", status: 400 });
+  assert.deepEqual(await dispatchMcpTool("web_breakdown", { dim: "query", site: "../etc" }, read), { ok: false, error: "site_invalid", status: 400 });
+  assert.deepEqual(await dispatchMcpTool("web_overview", { site: "Doppler VPN" }, read), { ok: false, error: "site_invalid", status: 400 });
+});

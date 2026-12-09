@@ -1,4 +1,6 @@
 import type { BosTranslate } from "@/lib/business-os/t";
+import type { AttentionItem, WebProvider } from "@/lib/business-os/web/types";
+import { translated, webErrorText } from "@/lib/business-os/web/view";
 import { humanize, relativeTime } from "@/lib/business-os/workspace/format";
 import type { WorkspaceData } from "@/lib/business-os/workspace/load";
 import { describeDataset } from "@/lib/business-os/workspace/sources";
@@ -88,17 +90,50 @@ export function mauTotal(data: WorkspaceData): { value: number | null; counted: 
   return { value: values.length > 0 ? values.reduce((sum, value) => sum + value, 0) : null, counted: values.length };
 }
 
-export function attentionFor(data: WorkspaceData): string[] {
+/**
+ * Dashboard "Needs attention". A stale snapshot counts only while nothing current (imported or
+ * pulled directly from Google) stands for the same project and dataset, and once per pair.
+ */
+export function attentionFor(data: WorkspaceData, t?: BosTranslate): AttentionItem[] {
   const primary = primaryReport(data);
   const health = "error" in data.health ? [] : data.health.rows;
-  const stale = "error" in data.snapshots ? [] : data.snapshots.rows.filter((row) => row.status === "stale").map((row) => describeDataset(row.dataset).label);
+  const snapshots = "error" in data.snapshots ? [] : data.snapshots.rows;
+  const key = (project: string | null, dataset: string) => `${project ?? ""}|${dataset}`;
+  const current = new Set(snapshots.filter((row) => row.status === "current").map((row) => key(row.projectSlug, row.dataset)));
+  const stale = new Map<string, { project: string | null; dataset: string; label: string; dataAsOf: string | null }>();
+  for (const row of snapshots) {
+    const id = key(row.projectSlug, row.dataset);
+    if (row.status !== "stale" || current.has(id)) continue;
+    const seen = stale.get(id);
+    if (seen && (seen.dataAsOf ?? "") >= (row.dataAsOf ?? "")) continue;
+    stale.set(id, { project: row.projectSlug, dataset: row.dataset, label: describeDataset(row.dataset).label, dataAsOf: row.dataAsOf });
+  }
+  const web = data.web && !("error" in data.web) ? data.web : null;
+  const webFailures = (web?.sites ?? []).flatMap((site) =>
+    (["ga4", "gsc"] as WebProvider[]).flatMap((provider) => {
+      const configured = provider === "ga4" ? site.ga4PropertyId : site.gscSiteUrl;
+      const code = site[provider].lastError;
+      if (!site.enabled || !configured || !code) return [];
+      const reason = webErrorText(code, { provider, email: web?.serviceAccount ?? null, propertyId: site.ga4PropertyId, siteUrl: site.gscSiteUrl }, t);
+      return [{ site: site.slug, label: site.domain, provider, reason }];
+    }),
+  );
   const unmatched = primary.report?.buckets.reduce((sum, bucket) => sum + bucket.cash.residuals.length, 0) ?? 0;
   return attentionItems({
+    t,
+    projectName: (slug) =>
+      slug === null ? translated(t, "sections.web.company", "Company") : (data.projects.find((project) => project.slug === slug)?.name ?? slug),
     coverage: primary.report?.coverage ?? null,
     exclusions: primary.report?.exclusions ?? [],
     connectedProjects: connectedProjects(data),
-    health: health.map((row) => ({ status: row.status, lastErrorCode: row.lastErrorCode ? humanize(row.lastErrorCode).toLowerCase() : null })),
-    staleDatasets: stale,
+    health: health.map((row) => ({
+      connectionId: row.connectionId,
+      project: data.connections.find((connection) => connection.id === row.connectionId)?.projectSlug ?? null,
+      status: row.status,
+      lastErrorCode: row.lastErrorCode ? humanize(row.lastErrorCode).toLowerCase() : null,
+    })),
+    stale: [...stale.values()],
+    webFailures,
     unmatchedCount: unmatched,
   });
 }

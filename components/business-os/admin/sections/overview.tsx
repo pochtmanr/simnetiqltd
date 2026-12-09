@@ -2,7 +2,8 @@ import { Amount, KpiCard, QualityPill, deltaOf, series, trendPoints } from "@/co
 import { SeriesChart } from "@/components/business-os/ui/charts";
 import { CashIcon, ProfitIcon, ProceedsIcon, SalesIcon } from "@/components/business-os/admin/sections/glyphs";
 import { Card, CardHead, EmptyState, Notice, Section, StatusPill } from "@/components/business-os/ui/primitives";
-import { AudienceIcon, SourcesIcon } from "@/components/business-os/ui/icons";
+import { GoogleAnalyticsIcon, SourcesIcon } from "@/components/business-os/ui/icons";
+import { ProviderIcon } from "@/components/business-os/ui/provider-icon";
 import { loadBosI18n } from "@/lib/business-os/dictionaries";
 import { bosT, type BosTranslate } from "@/lib/business-os/t";
 import { attentionFor, headlineMetrics, mauTotal, primaryReport, sourceStateFor, verifiedFor } from "@/lib/business-os/workspace/derive";
@@ -57,7 +58,7 @@ export async function Overview({ query, data }: { query: WorkspaceQuery; data: W
 }
 
 export function AttentionCard({ query, data, t }: { query: WorkspaceQuery; data: WorkspaceData; t: BosTranslate }) {
-  const attention = attentionFor(data);
+  const attention = attentionFor(data, t);
   if (attention.length === 0) return null;
   const link = (section: string) => workspaceHref(BASE, query, { section, metric: null });
   return (
@@ -65,8 +66,17 @@ export function AttentionCard({ query, data, t }: { query: WorkspaceQuery; data:
       <CardHead title={t("sections.overview.needsAttention", { n: attention.length })} actions={<a className="bos-caption bos-link" href={link("integrations")}>{t("sections.overview.openSources")}</a>} />
       <ul className="flex flex-col gap-2 p-4 md:px-5">
         {attention.slice(0, 4).map((item) => (
-          <li key={item}>
-            <Notice tone={/outage|degraded|stale|unmatched/i.test(item) ? "warn" : "info"}>{item}</Notice>
+          <li key={item.id}>
+            <Notice tone={item.tone}>
+              {item.provider ? (
+                <span className="flex items-start gap-2">
+                  <ProviderIcon provider={item.provider} className="mt-0.5" />
+                  <span>{item.text}</span>
+                </span>
+              ) : (
+                item.text
+              )}
+            </Notice>
           </li>
         ))}
         {attention.length > 4 ? <li className="bos-caption">{t("sections.overview.moreOnSources", { n: attention.length - 4 })}</li> : null}
@@ -162,7 +172,7 @@ export function HeadlineKpis({
           {users ? (
             <KpiCard
               label={t("sections.overview.kpiUsers")}
-              icon={<AudienceIcon />}
+              icon={<GoogleAnalyticsIcon />}
               value={users.value === null ? "—" : groupDigits(String(users.value), digitSeparator(t))}
               href={link("traffic")}
               caption={users.value === null ? t("sections.overview.noAnalytics") : t("sections.overview.usersCaption", { count: users.counted })}

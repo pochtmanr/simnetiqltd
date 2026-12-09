@@ -1,10 +1,13 @@
 import { DatasetButton } from "@/components/business-os/admin/sections/dataset-button";
 import { SourceConnect } from "@/components/business-os/admin/sections/source-connect";
 import { SyncActivity, SyncKpis } from "@/components/business-os/admin/sections/sync-monitor";
+import { AccountSources } from "@/components/business-os/admin/sections/product-accounts";
+import { WebAnalytics } from "@/components/business-os/admin/sections/web-analytics";
 import { errorCodeLabel } from "@/lib/business-os/sync/present";
 import { hasProjectLogo, ProjectLogo } from "@/components/project-logo";
 import { DatabaseIcon, SourcesIcon } from "@/components/business-os/ui/icons";
 import { Markdown } from "@/components/business-os/ui/markdown";
+import { ProviderIcon } from "@/components/business-os/ui/provider-icon";
 import { SheetButton } from "@/components/business-os/ui/overlay";
 import { Card, CardHead, EmptyState, KeyValues, Notice, Section, StatusPill } from "@/components/business-os/ui/primitives";
 import type { IdentityProfile } from "@/lib/business-os/auth/authorize";
@@ -14,6 +17,7 @@ import { workspaceHref, type WorkspaceQuery } from "@/lib/business-os/workspace/
 import { formatDateTime, humanize, relativeTime } from "@/lib/business-os/workspace/format";
 import type { SnapshotRow, WorkspaceData } from "@/lib/business-os/workspace/load";
 import { sourceStateFor } from "@/lib/business-os/workspace/derive";
+import { providerOf } from "@/lib/business-os/web/types";
 import { describeDataset, genericRows } from "@/lib/business-os/workspace/sources";
 
 /** Where each product's export API lives. A project without an entry can be connected by typing its address. */
@@ -29,13 +33,13 @@ const EXPORT_HOSTS: Record<string, string> = {
  * appears here without UI changes.
  */
 export async function Sources({ query, data, profile }: { query: WorkspaceQuery; data: WorkspaceData; profile: IdentityProfile }) {
-  const { dictionary } = await loadBosI18n();
+  const { dictionary, locale } = await loadBosI18n();
   const t: BosTranslate = (path, vars) => bosT(dictionary, path, vars);
 
   const healthRows = "error" in data.health ? null : data.health.rows;
   const snapshots = "error" in data.snapshots ? [] : data.snapshots.rows;
   const gates = "error" in data.gates ? [] : data.gates.rows;
-  const orphanSnapshots = snapshots.filter((row) => !row.connectionId || !data.connections.some((connection) => connection.id === row.connectionId));
+  const orphanSnapshots = snapshots.filter((row) => row.origin !== "direct" && (!row.connectionId || !data.connections.some((connection) => connection.id === row.connectionId)));
   const owner = profile.role === "owner";
   const sync = data.sync && !("error" in data.sync) ? data.sync : null;
   const enabledConnections = data.connections.filter((connection) => connection.enabled);
@@ -153,6 +157,10 @@ export async function Sources({ query, data, profile }: { query: WorkspaceQuery;
         )}
       </Section>
 
+      <WebAnalytics data={data} owner={owner} canSync={profile.role !== "read_only"} t={t} renderDatasets={(rows) => <DatasetList rows={rows} query={query} t={t} />} />
+
+      <AccountSources data={data} canSync={profile.role !== "read_only"} t={t} locale={locale} />
+
       {orphanSnapshots.length > 0 ? (
         <Section title={t("sections.sources.otherDataTitle")} description={t("sections.sources.otherDataDesc")}>
           <Card pad>
@@ -202,9 +210,10 @@ function DatasetList({ rows, query, t }: { rows: SnapshotRow[]; query: Workspace
       {rows.map((row) => {
         const descriptor = describeDataset(row.dataset);
         const table = genericRows(row.body);
+        const provider = providerOf(row.dataset);
         return (
           <li key={row.snapshotId} className="flex items-center gap-3 py-2">
-            <DatabaseIcon size={16} className="shrink-0 text-[var(--color-text-dim)]" />
+            {provider === "ga4" || provider === "gsc" ? <ProviderIcon provider={provider} /> : <DatabaseIcon size={16} className="shrink-0 text-[var(--color-text-dim)]" />}
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-medium">{descriptor.label}</span>
               <span className="bos-caption block">{t("sections.sources.metaAsOf", { when: formatDateTime(row.dataAsOf, "unknown") })}</span>

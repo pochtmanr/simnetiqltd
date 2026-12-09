@@ -8,7 +8,7 @@ import { AttentionCard, HeadlineKpis } from "@/components/business-os/admin/sect
 import { OpsKpis } from "@/components/business-os/admin/sections/ops-kpis";
 import { loadBosI18n } from "@/lib/business-os/dictionaries";
 import { bosT, type BosTranslate } from "@/lib/business-os/t";
-import { ChevronRightIcon, TimelineIcon } from "@/components/business-os/ui/icons";
+import { ChevronRightIcon, GoogleAnalyticsIcon, TimelineIcon, UserIcon } from "@/components/business-os/ui/icons";
 import { Card, CardHead, EmptyState, Notice, Section, StatusPill } from "@/components/business-os/ui/primitives";
 import { londonDate } from "@/lib/business-os/finance/london";
 import { PROJECT_STACKS } from "@/lib/business-os/projects/stack";
@@ -112,12 +112,27 @@ function Mau({ value, t }: { value: number | null; t: BosTranslate }) {
   return (
     <span className="bos-project-row__stat" title={t("sections.today.mauTitle")}>
       <span className="bos-num">{value === null ? "—" : groupDigits(String(value))}</span>
-      <span className="bos-caption">{t("sections.today.monthlyUsers")}</span>
+      <span className="bos-caption inline-flex items-center gap-1">
+        <GoogleAnalyticsIcon size={12} />
+        {t("sections.today.monthlyUsers")}
+      </span>
     </span>
   );
 }
 
 /** Every product at a glance: is it up, is its data flowing, how many people use it. The detail lives on the project's own tab. */
+function Registered({ value, t }: { value: number; t: BosTranslate }) {
+  return (
+    <span className="bos-project-row__stat max-sm:hidden" title={t("sections.accounts.registered")}>
+      <span className="bos-num">{groupDigits(String(value))}</span>
+      <span className="bos-caption inline-flex items-center gap-1">
+        <UserIcon size={12} />
+        {t("sections.accounts.registeredShort")}
+      </span>
+    </span>
+  );
+}
+
 function ProjectList({ query, data, t }: { query: WorkspaceQuery; data: WorkspaceData; t: BosTranslate }) {
   return (
     <Card>
@@ -130,6 +145,7 @@ function ProjectList({ query, data, t }: { query: WorkspaceQuery; data: Workspac
         {PROJECT_STACKS.map((stack) => {
           const tracked = data.projects.some((row) => row.slug === stack.slug);
           const source = tracked ? sourceStateFor(data, stack.slug, t) : null;
+          const registered = data.accounts?.find((item) => item.projectSlug === stack.slug)?.summary?.registered;
           return (
             <li key={stack.slug}>
               <a className="bos-row bos-project-row" href={workspaceHref(BASE, query, { section: "project", project: stack.slug, metric: null })}>
@@ -145,6 +161,7 @@ function ProjectList({ query, data, t }: { query: WorkspaceQuery; data: Workspac
                     {source ? <span className="bos-project-row__sync"><StatusPill tone={source.tone} label={source.label} compact t={t} /></span> : <span className="bos-caption">{t("sections.projects.notTracked")}</span>}
                   </span>
                 </span>
+                {registered !== undefined ? <Registered value={registered} t={t} /> : null}
                 {tracked ? <Mau value={mauFor(data, stack.slug)} t={t} /> : null}
                 <ChevronRightIcon size={16} className="bos-row__chev" />
               </a>

@@ -3,6 +3,7 @@ import { GenericTable } from "@/components/business-os/admin/tables";
 import { SeriesChart, type ChartRow } from "@/components/business-os/ui/charts";
 import { AudienceIcon } from "@/components/business-os/ui/icons";
 import { Markdown } from "@/components/business-os/ui/markdown";
+import { ProviderIcon, providerLabel } from "@/components/business-os/ui/provider-icon";
 import { Card, CardHead, EmptyState, Notice, Section } from "@/components/business-os/ui/primitives";
 import { loadBosI18n } from "@/lib/business-os/dictionaries";
 import { bosT, type BosTranslate } from "@/lib/business-os/t";
@@ -24,6 +25,23 @@ function headlineValue(report: TrafficReport): string | null {
   if (!row) return null;
   const numeric = Object.entries(row).find(([key, value]) => !NOT_A_COUNT.test(key) && (typeof value === "number" || (typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value)))));
   return numeric ? groupDigits(String(numeric[1])) : null;
+}
+
+/** Whose figures these are: the project's name, or the domain for the company site, which has no project. */
+function sourceName(data: WorkspaceData, project: string, site: string | null): string {
+  const sites = data.web && !("error" in data.web) ? data.web.sites : [];
+  const web = sites.find((row) => row.slug === (site ?? project));
+  if (web && !web.projectSlug) return web.domain;
+  return data.projects.find((row) => row.slug === project)?.name ?? humanize(project);
+}
+
+function titled(provider: string, text: string) {
+  return (
+    <span className="inline-flex items-center gap-2">
+      <ProviderIcon provider={provider} />
+      {text}
+    </span>
+  );
 }
 
 export async function Audience({ query, data }: { query: WorkspaceQuery; data: WorkspaceData }) {
@@ -51,10 +69,11 @@ export async function Audience({ query, data }: { query: WorkspaceQuery; data: W
         <div className="bos-kpis">
           {view.periodHeadlines.map((report) => (
             <KpiCard
-              key={`${report.project}-${report.report}`}
-              label={`${humanize(report.provider)} · ${humanize(report.report)}`}
+              key={`${report.project}-${report.report}-${report.origin}`}
+              label={`${providerLabel(report.provider, t)} · ${sourceName(data, report.project, report.site)}`}
+              icon={<ProviderIcon provider={report.provider} />}
               value={report.availability === "available" ? headlineValue(report) : null}
-              caption={`${humanize(report.project)} · ${report.sourceTimezone ?? t("sections.insights.timezoneUnavailable")}${report.reason ? ` · ${humanize(report.reason)}` : ""}`}
+              caption={`${humanize(report.report)} · ${report.sourceTimezone ?? t("sections.insights.timezoneUnavailable")}${report.reason ? ` · ${humanize(report.reason)}` : ""}`}
             />
           ))}
         </div>
@@ -72,7 +91,7 @@ export async function Audience({ query, data }: { query: WorkspaceQuery; data: W
         });
         return (
           <Card key={key} className="bos-audience__chart">
-            <CardHead title={`${humanize(provider)} · ${humanize(project)}`} meta={t("sections.insights.dailyMeta")} />
+            <CardHead title={titled(provider, `${providerLabel(provider, t)} · ${sourceName(data, project, null)}`)} meta={t("sections.insights.dailyMeta")} />
             <div className="p-3 md:p-5">
               <SeriesChart kind="line" unit="count" data={chart} series={metrics.map((metric) => ({ key: metric, label: humanize(metric) }))} />
             </div>
@@ -84,8 +103,8 @@ export async function Audience({ query, data }: { query: WorkspaceQuery; data: W
         const table = genericRows({ rows: report.rows });
         return (
           <Section
-            key={`${report.project}-${report.report}`}
-            title={`${humanize(report.provider)} · ${humanize(report.report)}`}
+            key={`${report.project}-${report.report}-${report.origin}`}
+            title={titled(report.provider, `${providerLabel(report.provider, t)} · ${humanize(report.report)} · ${sourceName(data, report.project, report.site)}`)}
             description={t("sections.insights.dimensionDesc", {
               incomplete: report.completePropertyTotal === false ? t("sections.insights.dimensionIncomplete") : "",
             })}

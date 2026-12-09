@@ -103,9 +103,15 @@ Unverified until the first real connect: the consent, token and Drive calls foll
 
 ## Analytics and business imports
 
+> 9 December 2026, built (not yet verified against Google): Business OS reads Google Analytics 4 and Search Console itself, for every site in `business_os.web_sites` (doppler, smscode, visapassage, physics and the company site simnetiq.com), with one service account (`GOOGLE_SA_CLIENT_EMAIL` / `GOOGLE_SA_PRIVATE_KEY`, scopes `analytics.readonly` and `webmasters.readonly`). The providers tick (every 30 minutes) pulls each site×provider at most every 3 hours; **Sources › Google Analytics & Search Console › Sync now** pulls at once. The queries are ported from Doppler's collector: GA4 reads 90 days by date (active users, new users, sessions, views), period active users for 7, 30 and 90 days (each its own query, never a sum of days) and the top 10 pages, countries and channels; Search Console reads 14 Pacific days of property totals and the top 250 queries, pages, countries and devices, with CTR recomputed as an exact decimal. Each report is stored whole in `business_os.web_snapshots` through `web_commit` in the same body shape as the `analytics/<report>` export, marked `contract_version: "business-os.direct.v1"` and `property_ref: "direct"`, and the Audience views prefer it over an imported report for the same project. Project exports no longer enable `analytics/*` datasets (`datasetsFromCapabilities`). A failure is kept per site and provider (`ga4_no_access`, `gsc_api_disabled`, …) and shown with the fix; the last good body stays. Code: `lib/business-os/providers/{google-sa,google-analytics,search-console,web-analytics-sync}.ts`; migration `20261210130000_web_analytics.sql`.
+
 Doppler: assess GA and Vercel account access plus existing analytics jobs; reuse invoice attribution. SMS/studio: Vercel source exists, export capability/history not checked. Keep separate sites for corporate studio and products; studio traffic does not become a third revenue project. Start tracking dates/consent exclusions in coverage registry. Scheduled aggregates must retain original timezone and metric definition.
 
 Manual CSV imports use staging, mapping, preview, row-level errors, file checksum and import idempotency; no direct unreviewed bulk posting. Support supplier top-ups, bank statements, old expenses and opening balances with source documentation. Opening balances need an explicit as-of date and must not overlap imported movements.
+
+## Product accounts (direct)
+
+Registered accounts come from each product's own database through a small bearer-protected endpoint in the product, not through the v1 export contract. Details, env names and how to add a product: `docs/products/physics.md` and BUSINESS_OS_DEPLOYMENT.md → Product accounts.
 
 ## Access checklist for implementer
 

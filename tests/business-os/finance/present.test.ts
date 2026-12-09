@@ -35,6 +35,8 @@ test("analytics rows are not summed into a visitor total", () => {
     rows: [{ active_users: 10 }, { active_users: 11 }],
     completePropertyTotal: true,
     limitations: [],
+    origin: "imported",
+    site: null,
   };
   const period: TrafficReport = {
     ...daily,

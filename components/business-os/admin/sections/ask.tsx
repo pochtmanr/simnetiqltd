@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { businessGet, businessPost, businessStream } from "@/components/business-os/business-post";
 import { useBosT } from "@/components/business-os/i18n-provider";
-import { CashIcon, ChatIcon, DocumentIcon, MoreIcon, NoteIcon, PlusIcon, RevenueCatIcon, SendIcon, ServerIcon, SparkIcon, StopIcon } from "@/components/business-os/ui/icons";
+import { AudienceIcon, CashIcon, ChatIcon, DocumentIcon, MoreIcon, NoteIcon, PlusIcon, RevenueCatIcon, SendIcon, ServerIcon, SparkIcon, StopIcon, UserIcon } from "@/components/business-os/ui/icons";
 import { Markdown } from "@/components/business-os/ui/markdown";
 import { Popover, Sheet, useIsMobile, useSheetClose, useToast } from "@/components/business-os/ui/overlay";
 import { Button, Notice, Skeleton } from "@/components/business-os/ui/primitives";
@@ -12,7 +12,7 @@ import { ASK_SCOPES, type AskEvent, type AskMessage, type AskScope, type AskSour
 import type { BosTranslate } from "@/lib/business-os/t";
 import { groupDigits, relativeTime } from "@/lib/business-os/workspace/format";
 
-const SCOPE_ICON: Record<AskScope, ReactNode> = { notes: <NoteIcon size={14} />, files: <DocumentIcon size={14} />, money: <CashIcon size={14} />, servers: <ServerIcon size={14} /> };
+const SCOPE_ICON: Record<AskScope, ReactNode> = { notes: <NoteIcon size={14} />, files: <DocumentIcon size={14} />, money: <CashIcon size={14} />, servers: <ServerIcon size={14} />, traffic: <AudienceIcon size={14} />, accounts: <UserIcon size={14} /> };
 const SUGGESTIONS: { key: string; scopes: AskScope[] }[] = [
   { key: "spend", scopes: ["servers", "money"] },
   { key: "month", scopes: ["money"] },
@@ -40,6 +40,8 @@ function sourceHref(source: AskSource): string {
   if (source.kind === "file") return "/admin?section=documents";
   if (source.kind === "figures") return "/admin?section=overview";
   if (source.kind === "apps") return "/admin?section=subscriptions";
+  if (source.kind === "traffic") return "/admin?section=traffic";
+  if (source.kind === "accounts") return "/admin?section=integrations";
   return "/admin?section=servers";
 }
 
@@ -390,7 +392,7 @@ function Sources({ sources, t }: { sources: AskSource[]; t: BosTranslate }) {
       <span className="bos-label">{t("sections.ask.sources")}</span>
       {sources.map((source, index) => (
         <a key={`${source.kind}-${source.ref ?? index}`} className="bos-chip" href={sourceHref(source)} title={source.title}>
-          {source.kind === "note" ? <NoteIcon size={12} /> : source.kind === "file" ? <DocumentIcon size={12} /> : source.kind === "figures" ? <CashIcon size={12} /> : source.kind === "apps" ? <RevenueCatIcon size={12} /> : <ServerIcon size={12} />}
+          {source.kind === "note" ? <NoteIcon size={12} /> : source.kind === "file" ? <DocumentIcon size={12} /> : source.kind === "figures" ? <CashIcon size={12} /> : source.kind === "apps" ? <RevenueCatIcon size={12} /> : source.kind === "traffic" ? <AudienceIcon size={12} /> : source.kind === "accounts" ? <UserIcon size={12} /> : <ServerIcon size={12} />}
           <span className="truncate">{source.title}</span>
         </a>
       ))}

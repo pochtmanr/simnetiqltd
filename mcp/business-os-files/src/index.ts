@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Stdio MCP server for Business OS: files, company profile and checklist, tasks and calendar.
+ * Stdio MCP server for Business OS: files, company profile and checklist, tasks and calendar, website traffic, product accounts.
  * Calls https://<host>/api/business-os/mcp with BUSINESS_OS_MCP_TOKEN (the read or the write token).
  */
 import { createHash } from "node:crypto";
@@ -318,6 +318,65 @@ const TOOLS = [
         to: { type: "string", description: "YYYY-MM, inclusive" },
         app: { type: "string", enum: ["doppler", "smscode"] },
       },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "web_overview",
+    description:
+      "Website traffic pulled from Google Analytics 4 and Search Console, per site (doppler = dopplervpn.org, smscode = simnetiq.xyz, visapassage, physics, simnetiq = simnetiq.com company site): GA4 active users per 7/30/90-day window and last-28-day sessions, page views and new users; Search Console last-28-day clicks, impressions and CTR; freshness and the last pull error. Users are distinct per window and site: never add them up.",
+    inputSchema: {
+      type: "object",
+      properties: { site: { type: "string", enum: ["doppler", "smscode", "visapassage", "physics", "simnetiq"], description: "One site; omit for every site" } },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "web_breakdown",
+    description:
+      "Top rows of one website breakdown per site, largest first: page (GA4 page views by path), country (GA4 active users), channel (GA4 sessions by default channel group), query (Search Console queries), search_page (Search Console pages) or device (Search Console devices). Search Console rows carry clicks, impressions, CTR and position.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        dim: { type: "string", enum: ["page", "country", "channel", "query", "search_page", "device"] },
+        site: { type: "string", enum: ["doppler", "smscode", "visapassage", "physics", "simnetiq"] },
+      },
+      required: ["dim"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "products_overview",
+    description:
+      "Start here for any question about a product (doppler, smscode, physics, visapassage). Per product: what it is, its websites, where it is hosted and administered, Google Analytics and Search Console traffic, RevenueCat app revenue, registered accounts, and a not_connected list naming every data source that is not set up yet.",
+    inputSchema: {
+      type: "object",
+      properties: { project: { type: "string", description: "One product slug; omit for every product" } },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "accounts_overview",
+    description:
+      "Registered accounts per product, from the product's own user database (physics so far): total registered, new in 7 and 30 days, signed in within 7 and 30 days, paying, split by sign-in provider and by plan, sign-ups per day for 90 days, whether registration is open and by which methods, and when the figures were last pulled.",
+    inputSchema: {
+      type: "object",
+      properties: { project: { type: "string", description: "One product slug; omit for every product" } },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "accounts_list",
+    description:
+      "The accounts of one product, newest first: email, sign-in provider, plan, status, billing provider, created and last sign-in times. Personal data: use it to answer the owner's question, do not copy it elsewhere.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: { type: "string", description: "Product slug, e.g. physics" },
+        search: { type: "string", description: "Keep accounts whose email, sign-in provider, plan or status contains this text" },
+        limit: { type: "number", description: "1 to 1000, default 100" },
+      },
+      required: ["project"],
       additionalProperties: false,
     },
   },

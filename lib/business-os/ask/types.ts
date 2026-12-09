@@ -1,5 +1,5 @@
 /** What Ask may read when answering. Each is a toggle in the composer. */
-export const ASK_SCOPES = ["notes", "files", "money", "servers"] as const;
+export const ASK_SCOPES = ["notes", "files", "money", "servers", "traffic", "accounts"] as const;
 export type AskScope = (typeof ASK_SCOPES)[number];
 
 export function isAskScope(value: unknown): value is AskScope {
@@ -7,7 +7,7 @@ export function isAskScope(value: unknown): value is AskScope {
 }
 
 /** Something an answer drew on, shown as a chip under it. `ref` is a note or file id. */
-export type AskSource = { kind: "note" | "file" | "figures" | "apps" | "servers"; title: string; ref?: string };
+export type AskSource = { kind: "note" | "file" | "figures" | "apps" | "servers" | "traffic" | "accounts"; title: string; ref?: string };
 
 export type AskUsage = { input: number; output: number };
 

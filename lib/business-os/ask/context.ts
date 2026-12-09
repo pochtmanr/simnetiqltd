@@ -3,10 +3,14 @@ import type { IdentityProfile } from "@/lib/business-os/auth/authorize";
 import type { AskScope, AskSource } from "@/lib/business-os/ask/types";
 import { userDb } from "@/lib/business-os/brain/read";
 import { readFinanceRpc } from "@/lib/business-os/finance/rpc";
+import { loadAccountSources } from "@/lib/business-os/accounts/load";
+import { accountsAskText } from "@/lib/business-os/accounts/summary";
 import { londonDate } from "@/lib/business-os/finance/london";
 import { loadRc } from "@/lib/business-os/rc/load";
 import { rcAskText } from "@/lib/business-os/rc/report";
 import { loadServers } from "@/lib/business-os/servers/load";
+import { loadWeb } from "@/lib/business-os/web/load";
+import { webAskText } from "@/lib/business-os/web/summary";
 import { headlineMetrics, primaryReport } from "@/lib/business-os/workspace/derive";
 import { parseWorkspaceQuery, type WorkspaceQuery } from "@/lib/business-os/workspace/filters";
 import { periodLabel } from "@/lib/business-os/workspace/format";
@@ -100,6 +104,26 @@ async function apps(context: AskContext) {
   context.blocks.push(`<app_revenue source="RevenueCat">\n${text}\n</app_revenue>`);
 }
 
+/** Website traffic pulled from Google Analytics and Search Console, per site. */
+async function traffic(context: AskContext) {
+  const web = await loadWeb();
+  if ("error" in web) return;
+  const text = webAskText(web.sites, web.rows);
+  if (!text) return;
+  context.sources.push({ kind: "traffic", title: "Google Analytics, Search Console" });
+  context.blocks.push(`<web_traffic source="Google Analytics, Search Console">\n${text}\n</web_traffic>`);
+}
+
+/** Registered accounts per product: totals, sign-ups, plans. No names or emails. */
+async function accounts(context: AskContext) {
+  const sources = await loadAccountSources();
+  if ("error" in sources) return;
+  const text = accountsAskText(sources);
+  if (!text) return;
+  context.sources.push({ kind: "accounts", title: "Product accounts" });
+  context.blocks.push(`<product_accounts source="Each product's user database">\n${text}\n</product_accounts>`);
+}
+
 /** Reads what the chosen scopes allow, matched to the question where there is something to search. */
 export async function gatherContext(profile: IdentityProfile, question: string, scopes: AskScope[]): Promise<AskContext> {
   const context: AskContext = { blocks: [], sources: [] };
@@ -111,6 +135,8 @@ export async function gatherContext(profile: IdentityProfile, question: string, 
     ["money", (into) => figures(profile, into)],
     ["money", (into) => apps(into)],
     ["servers", (into) => servers(into)],
+    ["traffic", (into) => traffic(into)],
+    ["accounts", (into) => accounts(into)],
   ];
   const filled = await Promise.all(
     parts

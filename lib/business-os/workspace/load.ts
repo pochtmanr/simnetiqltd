@@ -17,6 +17,11 @@ import { selectAll } from "@/lib/business-os/brain/read";
 import type { BankData } from "@/lib/business-os/bank/load";
 import type { WorkspaceQuery } from "@/lib/business-os/workspace/filters";
 import { parseReport, type FinancialReportView } from "@/lib/business-os/workspace/present";
+import { readGoogleSaConfig } from "@/lib/business-os/providers/google-sa";
+import { parseWebSites, WEB_SITE_COLUMNS, WEB_SNAPSHOT_COLUMNS, webSnapshotRows } from "@/lib/business-os/web/load";
+import type { WebData } from "@/lib/business-os/web/types";
+import { loadAccountSourcesWith } from "@/lib/business-os/accounts/load";
+import type { AccountSource } from "@/lib/business-os/accounts/types";
 
 export type ProjectRow = { id: string; slug: string; name: string; state: string; reportingEnabled: boolean };
 
@@ -69,6 +74,10 @@ export type SnapshotRow = {
   dataAsOf: string | null;
   projectSlug: string | null;
   connectionId?: string | null;
+  /** "direct": pulled by Business OS itself from Google (web_snapshots), not imported from a product. */
+  origin?: "direct";
+  /** The web site slug of a direct row. */
+  site?: string;
   body: unknown;
 };
 
@@ -116,6 +125,10 @@ export type WorkspaceData = {
   ask?: AskData;
   /** RevenueCat figures for the period and the one before. Absent when not requested. */
   rc?: RcData | { error: string };
+  /** Sites pulled directly from Google Analytics and Search Console. */
+  web?: WebData;
+  /** Registered-account figures per product. Absent when they could not be read (or before the accounts migration runs). */
+  accounts?: AccountSource[];
 };
 
 export type DocumentRow = {
@@ -230,7 +243,7 @@ export async function loadWorkspace(
   const slugs = query.project ? [query.project] : projects.map((project) => project.slug);
   const trendQuery = options.trend ? trendWindow(query) : null;
   const today = londonDate(new Date());
-  const [company, byProject, categories, observations, components, expenses, allocations, snapshots, connections, health, gates, runs, quarantine, trend, upcoming, documents, noteRows, noteLinks] =
+  const [company, byProject, categories, observations, components, expenses, allocations, snapshots, connections, health, gates, runs, quarantine, trend, upcoming, documents, noteRows, noteLinks, webSites, webSnapshots, accountSources] =
     await Promise.all([
       query.project ? Promise.resolve({ report: null, error: null }) : reportFor(profile.userId, query, null),
       Promise.all(slugs.map(async (slug) => ({ slug, ...(await reportFor(profile.userId, query, slug)) }))),
@@ -291,6 +304,9 @@ export async function loadWorkspace(
       options.notes
         ? selectAll<Record<string, unknown>>((from, to) => db.from("note_links").select("from_note, to_key").order("from_note").order("to_key").range(from, to), NOTE_LINK_LIMIT)
         : Promise.resolve(null),
+      db.from("web_sites").select(WEB_SITE_COLUMNS).order("slug"),
+      db.from("web_snapshots").select(WEB_SNAPSHOT_COLUMNS),
+      loadAccountSourcesWith(db),
     ]);
 
   let drill: WorkspaceData["drill"] = null;
@@ -349,6 +365,10 @@ export async function loadWorkspace(
   for (const row of connectionRows) {
     if (typeof row.id === "string") connectionProject.set(row.id, projectById.get(String(row.project_id)) ?? null);
   }
+
+  // Before the web migration runs these tables do not exist; that reads as no sites.
+  const sites = webSites.error ? [] : parseWebSites(webSites.data, projectById);
+  const directRows = webSnapshots.error ? [] : webSnapshotRows(sites, webSnapshots.data);
 
   return {
     projects,
@@ -423,7 +443,7 @@ export async function loadWorkspace(
     snapshots: snapshots.error
       ? { error: "unavailable" }
       : {
-          rows: (snapshots.data ?? []).flatMap((row) => {
+          rows: (snapshots.data ?? []).flatMap((row): SnapshotRow[] => {
             const dataset = text(row.dataset);
             const snapshotId = text(row.snapshot_id);
             const status = text(row.status);
@@ -442,7 +462,7 @@ export async function loadWorkspace(
                 body: row.body,
               },
             ];
-          }),
+          }).concat(directRows),
         },
     health: health.error
       ? { error: "unavailable" }
@@ -495,6 +515,8 @@ export async function loadWorkspace(
           }),
         },
     trend,
+    web: { sites, serviceAccount: readGoogleSaConfig()?.clientEmail ?? null },
+    ...("error" in accountSources ? {} : { accounts: accountSources }),
     ...(upcoming
       ? {
           upcoming: upcoming.error

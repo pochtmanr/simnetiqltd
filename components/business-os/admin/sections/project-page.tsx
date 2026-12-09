@@ -1,10 +1,11 @@
+import { ProjectAccounts } from "@/components/business-os/admin/sections/product-accounts";
 import { ProjectTasksCard } from "@/components/business-os/admin/tasks/project-tasks-card";
 import { londonDate } from "@/lib/business-os/finance/london";
 import { hasProjectLogo, ProjectLogo } from "@/components/project-logo";
 import { KpiCard } from "@/components/business-os/admin/parts";
 import { HubLink } from "@/components/business-os/admin/project-links";
 import { ProjectLiveDot, ProjectLiveList } from "@/components/business-os/admin/project-status";
-import { AudienceIcon, ChevronDownIcon, ChevronLeftIcon, ServerIcon } from "@/components/business-os/ui/icons";
+import { ChevronDownIcon, ChevronLeftIcon, GoogleAnalyticsIcon, ServerIcon } from "@/components/business-os/ui/icons";
 import { ProfitIcon, SalesIcon } from "@/components/business-os/admin/sections/glyphs";
 import { ButtonLink, Card, Notice, StatusPill } from "@/components/business-os/ui/primitives";
 import { loadBosI18n } from "@/lib/business-os/dictionaries";
@@ -131,7 +132,7 @@ export async function ProjectPage({ query, data, me, canWrite }: { query: Worksp
           <KpiCard label={t("sections.overview.kpiProfit")} icon={<ProfitIcon />} metric={figures.profit} caption={period} href={href("reports", stack.slug)} t={t} />
           <KpiCard
             label={t("sections.overview.kpiUsers")}
-            icon={<AudienceIcon />}
+            icon={<GoogleAnalyticsIcon />}
             value={mau === null ? "—" : groupDigits(String(mau), digitSeparator(t))}
             href={href("traffic", stack.slug)}
             caption={mau === null ? t("sections.overview.noAnalytics") : t("sections.today.mauTitle")}
@@ -141,6 +142,8 @@ export async function ProjectPage({ query, data, me, canWrite }: { query: Worksp
       ) : (
         <Notice>{t("sections.projects.untrackedBody")}</Notice>
       )}
+
+      {tracked ? <ProjectAccounts data={data} project={stack.slug} t={t} locale={locale} /> : null}
 
       {tracked ? <ProjectTasksCard tasks={data.tasks} project={stack.slug} projects={data.projects} today={londonDate(new Date())} me={me} canWrite={canWrite} /> : null}
 

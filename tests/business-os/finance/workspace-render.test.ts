@@ -181,7 +181,7 @@ test("overview renders unavailable money distinctly from an estimate and an actu
   assert.match(markup, /Unavailable/);
   assert.match(markup, /Estimated/);
   assert.match(markup, /Unverified cash balance/);
-  assert.match(markup, /Source health is outage/);
+  assert.match(markup, /the source is outage/);
   assert.doesNotMatch(markup, /placeholder/i);
   const statements = await html("reports");
   assert.match(statements, /£0\.00/);
@@ -202,7 +202,7 @@ test("source expenses stay read-only and the company checklist counts tagged fil
   assert.match(checklist, /On file: Articles\.pdf/);
   assert.match(checklist, /Confirmation statement/);
   assert.match(await html("traffic"), /Distinct users stay with their provider/);
-  assert.match(await html("traffic"), /Visitor totals stay unavailable/);
+  assert.match(await html("traffic"), /visitor totals stay unavailable/);
   // The RevenueCat tab without RevenueCat data says so instead of showing zeros.
   assert.match(await html("subscriptions"), /RevenueCat figures are unavailable/);
 });
@@ -402,7 +402,7 @@ test("tg home shows verified cash when attention is empty", async () => {
 test("tg money, more, documents, and reports stay in the same system", async () => {
   assert.match(await workspaceHtml("tg", "money"), /section=subscriptions/);
   assert.match(await workspaceHtml("tg", "money"), /section=reports/);
-  assert.match(await workspaceHtml("tg", "money"), /Source health is outage/);
+  assert.match(await workspaceHtml("tg", "money"), /the source is outage/);
   assert.match(await workspaceHtml("tg", "more"), /section=integrations/);
   assert.match(await workspaceHtml("tg", "more"), /section=timeline/);
   assert.match(await workspaceHtml("tg", "documents", { documents: { rows: [] } }), /No files yet/);
@@ -470,7 +470,7 @@ test("monthly users come from the imported analytics snapshot, per product and i
       ],
     },
   });
-  assert.match(markup, /12,345<\/span><span class="bos-caption">monthly users/);
+  assert.match(markup, /12,345<\/span><span class="bos-caption[^"]*"><svg[^>]*>[\s\S]*?<\/svg>monthly users/);
   assert.match(markup, /Monthly users[\s\S]*12,345[\s\S]*Website visitors, last 30 days · 1 product/);
 });
 
@@ -808,4 +808,71 @@ test("the RevenueCat tab says RevenueCat is not connected when no keys are set",
   const rc = { from: "2026-09-01", to: "2026-09-30", prevFrom: "2026-08-02", prevTo: "2026-08-31", projects: [{ ...rcStatus("doppler", null), configured: false }, { ...rcStatus("smscode", null), configured: false }], days: [], period: [], previous: [], monthly: [] };
   assert.match(await html("subscriptions", { rc }), /RevenueCat is not connected/);
   assert.doesNotMatch(await html("sales", { rc }), /in-app sales/);
+});
+
+test("figures pulled from Google carry the Google Analytics or Search Console mark", async () => {
+  const GA = /fill="#f9ab00"/;
+  const GSC = /fill="#4285f4"/;
+  const pull = { lastRunAt: "2026-09-29T12:00:00.000Z", lastOkAt: "2026-09-29T12:00:00.000Z", lastError: null };
+  const site = (slug: string, projectSlug: string | null, domain: string, extra: object = {}) => ({
+    id: `w-${slug}`,
+    slug,
+    projectSlug,
+    domain,
+    ga4PropertyId: "123456789",
+    ga4MeasurementId: null,
+    gscSiteUrl: `sc-domain:${domain}`,
+    timezone: "Europe/London",
+    enabled: true,
+    ga4: pull,
+    gsc: pull,
+    ...extra,
+  });
+  const direct = (siteSlug: string, project: string, report: string, provider: string, rows: Record<string, unknown>[]) => ({
+    dataset: `analytics/${report}`,
+    snapshotId: `web.${siteSlug}.${report}`,
+    status: "current",
+    grain: "period",
+    timezone: "Europe/London",
+    coverage: "complete",
+    dataAsOf: "2026-09-29T12:00:00.000Z",
+    projectSlug: project,
+    connectionId: null,
+    origin: "direct" as const,
+    site: siteSlug,
+    body: { project_id: project, site: siteSlug, provider, report, availability: "available", source_timezone: "Europe/London", rows },
+  });
+  const extra: Partial<WorkspaceData> = {
+    web: {
+      serviceAccount: "reader@example.iam.gserviceaccount.com",
+      sites: [
+        site("doppler", "doppler", "dopplervpn.org", { ga4: { ...pull, lastError: "ga4_no_access" } }),
+        site("simnetiq", null, "simnetiq.com"),
+      ],
+    },
+    snapshots: {
+      rows: [
+        direct("doppler", "doppler", "ga4_period_unique_users", "ga4", [{ active_users: 321 }]),
+        direct("simnetiq", "simnetiq", "gsc_dimension_rows", "gsc", [{ query: "simnetiq", clicks: 4, impressions: 40, ctr: "0.1", position: "2.5" }]),
+      ],
+    },
+  };
+
+  const traffic = await html("traffic", extra);
+  assert.match(traffic, /Google Analytics · Doppler/);
+  assert.match(traffic, /Search Console · Gsc dimension rows · simnetiq\.com/);
+  assert.match(traffic, GA);
+  assert.match(traffic, GSC);
+
+  const sources = await html("integrations", extra);
+  assert.match(sources, /Google Analytics &amp; Search Console/);
+  assert.match(sources, /reader@example\.iam\.gserviceaccount\.com/);
+  assert.match(sources, /dopplervpn\.org/);
+  assert.match(sources, /Add reader@example\.iam\.gserviceaccount\.com as Viewer in GA4 property 123456789/);
+  // Direct rows belong to their website card, not to "Other data".
+  assert.doesNotMatch(sources, /Other imported data/);
+
+  const home = await html("overview", extra);
+  assert.match(home, /dopplervpn\.org · Google Analytics: Add reader@/);
+  assert.match(home, GA);
 });

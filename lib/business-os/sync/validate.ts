@@ -65,14 +65,6 @@ export type Capabilities = {
 };
 
 const BASIS_ORDER = ["purchase", "earned_management", "settled_cash", "sms_legacy"] as const;
-const ANALYTICS = [
-  "ga4_overview_daily",
-  "ga4_breakdown",
-  "ga4_period_unique_users",
-  "gsc_daily_totals",
-  "gsc_dimension_rows",
-  "vercel_daily",
-];
 
 export function preferredBasis(supported: string[]): string | null {
   return BASIS_ORDER.find((basis) => supported.includes(basis)) ?? null;
@@ -92,9 +84,7 @@ export function datasetsFromCapabilities(capabilities: Capabilities): string[] {
   }
   if (capabilities.datasets.subscriptions) datasets.push("subscriptions/summary");
   if (capabilities.datasets.operations) datasets.push("operations/daily");
-  for (const report of ANALYTICS) {
-    if (capabilities.datasets.analytics[report]) datasets.push(`analytics/${report}`);
-  }
+  // Analytics is pulled from Google directly (web-analytics-sync), not from project exports.
   return datasets;
 }
 

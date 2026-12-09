@@ -40,6 +40,16 @@ const ownerSql = readFileSync(
   "utf8",
 );
 
+const staleRetireSql = readFileSync(
+  join(dirname(fileURLToPath(import.meta.url)), "../../../supabase/business-os/migrations/20261210120000_snapshot_stale_retire.sql"),
+  "utf8",
+);
+
+const analyticsRetireSql = readFileSync(
+  join(dirname(fileURLToPath(import.meta.url)), "../../../supabase/business-os/deferred/20261210160000_imported_analytics_retire.sql"),
+  "utf8",
+);
+
 const capabilities = {
   contract_version: "business-os.contract.v1",
   project_id: "doppler",
@@ -57,6 +67,7 @@ async function withSync() {
   await db.exec(phaseSql);
   await db.exec(observabilitySql);
   await db.exec(ownerSql);
+  await db.exec(staleRetireSql);
   return db;
 }
 
@@ -727,4 +738,100 @@ test("the alert state lists failing datasets and remembers what was announced", 
     (await db.query<{ result: unknown }>(`select business_os.sync_alert_state() as result`)).rows[0].result,
   );
   assert.equal(after[0].alerted_status, "failing");
+});
+
+function overviewPage(snapshot: string) {
+  return JSON.stringify({
+    endpoint: "overview",
+    has_more: false,
+    next_cursor: null,
+    grain: "period",
+    timezone: "Europe/London",
+    coverage: "partial",
+    body: { ...overviewFixture, snapshot_id: snapshot },
+  });
+}
+
+async function snapshotStatuses(db: PGlite) {
+  return (
+    await db.query<{ snapshot_id: string; status: string }>(
+      `select snapshot_id, status from business_os.imported_snapshots order by snapshot_id`,
+    )
+  ).rows;
+}
+
+test("after an outage, the next snapshot retires the stale copy instead of leaving it beside the current one", async () => {
+  const db = await withSync();
+  const id = await enable(db, "doppler", ["overview"]);
+  await claim(db, "worker-first");
+  await db.query(`select business_os.commit_snapshot_page($1::uuid, 'worker-first', $2::jsonb)`, [id, overviewPage("snap-old")]);
+  await due(db);
+  await claim(db, "worker-out");
+  await db.query(
+    `select business_os.record_sync_failure($1::uuid, 'worker-out', 'overview', 'source_unavailable', 'source_unavailable', 60, true)`,
+    [id],
+  );
+  assert.deepEqual(await snapshotStatuses(db), [{ snapshot_id: "snap-old", status: "stale" }]);
+
+  await due(db);
+  await claim(db, "worker-back");
+  await db.query(`select business_os.commit_snapshot_page($1::uuid, 'worker-back', $2::jsonb)`, [id, overviewPage("snap-new")]);
+  assert.deepEqual(await snapshotStatuses(db), [
+    { snapshot_id: "snap-new", status: "current" },
+    { snapshot_id: "snap-old", status: "retained" },
+  ]);
+});
+
+test("the stale fix retires stale copies left beside a current copy or a newer stale copy", async () => {
+  const db = await withSync();
+  const overview = await enable(db, "doppler", ["overview"]);
+  const sms = await enable(db, "smscode", ["overview"]);
+  const insert = (connection: string, snapshot: string, status: string, age: string) =>
+    db.query(
+      `insert into business_os.imported_snapshots (organization_id, connection_id, dataset, snapshot_id, body, status, created_at)
+       select organization_id, id, 'overview', $2, '{}'::jsonb, $3, now() - $4::interval
+       from business_os.source_connections where id = $1::uuid`,
+      [connection, snapshot, status, age],
+    );
+  // The bug: an old stale copy left beside the current one.
+  await insert(overview, "d-stale", "stale", "2 days");
+  await insert(overview, "d-current", "current", "1 day");
+  // Two stale copies: only the newest stays stale. A lone stale copy stays stale.
+  await insert(sms, "s-older", "stale", "3 days");
+  await insert(sms, "s-newer", "stale", "1 day");
+  await db.exec(staleRetireSql);
+  assert.deepEqual(await snapshotStatuses(db), [
+    { snapshot_id: "d-current", status: "current" },
+    { snapshot_id: "d-stale", status: "retained" },
+    { snapshot_id: "s-newer", status: "stale" },
+    { snapshot_id: "s-older", status: "retained" },
+  ]);
+});
+
+test("retiring imported analytics keeps the other datasets and drops the analytics cursors", async () => {
+  const db = await withSync();
+  const id = await enable(db, "doppler", ["overview", "analytics/ga4_overview_daily"]);
+  await claim(db, "worker-ga4x");
+  await db.query(`select business_os.commit_snapshot_page($1::uuid, 'worker-ga4x', $2::jsonb)`, [
+    id,
+    JSON.stringify({
+      endpoint: "analytics/ga4_overview_daily",
+      has_more: false,
+      next_cursor: null,
+      grain: "ga4_overview_daily",
+      timezone: "Europe/London",
+      coverage: "partial",
+      body: analyticsFixture,
+    }),
+  ]);
+  await db.exec(analyticsRetireSql);
+  const conn = await db.query<{ enabled_datasets: string[] }>(
+    `select enabled_datasets from business_os.source_connections where id = $1`,
+    [id],
+  );
+  assert.deepEqual(conn.rows[0].enabled_datasets, ["overview"]);
+  const cursors = await db.query<{ endpoint: string }>(`select endpoint from business_os.sync_cursors where connection_id = $1`, [id]);
+  assert.deepEqual(cursors.rows, [{ endpoint: "overview" }]);
+  const snapshots = await db.query<{ dataset: string; status: string }>(`select dataset, status from business_os.imported_snapshots`);
+  assert.deepEqual(snapshots.rows, [{ dataset: "analytics/ga4_overview_daily", status: "retained" }]);
 });

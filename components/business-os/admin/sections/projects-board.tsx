@@ -6,7 +6,7 @@ import { useBosT } from "@/components/business-os/i18n-provider";
 import { KpiCard, StatTile } from "@/components/business-os/admin/parts";
 import { HubLink } from "@/components/business-os/admin/project-links";
 import { ProjectLiveDot, ProjectLiveList, useHealth } from "@/components/business-os/admin/project-status";
-import { AudienceIcon, CashIcon, ChartIcon, ChevronDownIcon, ChevronRightIcon, ProjectIcon, SalesIcon, SourcesIcon } from "@/components/business-os/ui/icons";
+import { CashIcon, ChartIcon, ChevronDownIcon, ChevronRightIcon, GoogleAnalyticsIcon, ProjectIcon, SalesIcon, SourcesIcon } from "@/components/business-os/ui/icons";
 import { Sheet, useIsMobile } from "@/components/business-os/ui/overlay";
 import { Button, ButtonLink, Card, CardHead, Chip, EmptyState, Notice, StatusPill, type Tone } from "@/components/business-os/ui/primitives";
 import { inProjectScope, type ProjectScope } from "@/components/business-os/admin/sections/project-scope";
@@ -251,7 +251,10 @@ function ProjectRow({
             {item.mau !== null ? (
               <span className="bos-proj__stat">
                 <span className="bos-num">{groupDigits(String(item.mau))}</span>
-                <span className="bos-caption">{t("sections.projects.users")}</span>
+                <span className="bos-caption inline-flex items-center gap-1">
+                  <GoogleAnalyticsIcon size={12} />
+                  {t("sections.projects.users")}
+                </span>
               </span>
             ) : null}
           </span>
@@ -307,7 +310,7 @@ function ProjectDetail({ item, t }: { item: ProjectItem; t: BosTranslate }) {
             tone={figures.profit?.amount?.startsWith("-") ? "bad" : undefined}
           />
           <StatTile
-            icon={<AudienceIcon size={14} />}
+            icon={<GoogleAnalyticsIcon size={14} />}
             label={t("sections.projects.tile.users")}
             value={item.mau === null ? "—" : groupDigits(String(item.mau))}
             caption={item.mau === null ? t("sections.projects.tile.usersNone") : t("sections.projects.tile.usersCaption")}
