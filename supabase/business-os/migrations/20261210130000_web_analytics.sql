@@ -73,7 +73,7 @@ cross join (
     ('doppler', 'doppler', 'dopplervpn.org', null),
     ('smscode', 'smscode', 'simnetiq.xyz', 'G-Q3GF3VZ8JC'),
     ('visapassage', 'visapassage', 'visapassage.com', 'G-D3PL54BV8V'),
-    ('physics', 'physics', 'physics.it.com', null),
+    ('physics', 'physics', 'physics.it.com', 'G-HPV4P355SF'),
     ('simnetiq', null, 'simnetiq.com', 'G-L59JCS3MF2')
 ) as seed(slug, project_slug, domain, tag)
 left join business_os.projects p on p.organization_id = o.id and p.slug = seed.project_slug
