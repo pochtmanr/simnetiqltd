@@ -1,7 +1,7 @@
 import { sectionIcon } from "@/components/business-os/admin/nav-icons";
 import { KpiCard } from "@/components/business-os/admin/parts";
 import { SitesUpCard } from "@/components/business-os/admin/sections/sites-card";
-import { isClosed } from "@/components/business-os/admin/sections/task-meta";
+import { isClosed } from "@/lib/business-os/tasks/types";
 import { londonDate } from "@/lib/business-os/finance/london";
 import { PROJECT_STACKS } from "@/lib/business-os/projects/stack";
 import type { BosTranslate } from "@/lib/business-os/t";
