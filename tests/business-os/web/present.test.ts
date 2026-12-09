@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { bosT, type BosDictionary } from "@/lib/business-os/t";
+import { audienceSites } from "@/lib/business-os/web/audience";
 import { parseWebSites, webSnapshotRows } from "@/lib/business-os/web/load";
 import { webAskText, webBreakdown, webOverview } from "@/lib/business-os/web/summary";
 import type { WebSiteRow } from "@/lib/business-os/web/types";
@@ -248,4 +249,86 @@ test("overview, breakdowns and the Ask text read direct reports only and never a
   assert.match(text, /never add/);
   assert.match(text, /dopplervpn\.org \(project doppler\): Google Analytics .*120 users in the last 30 days/);
   assert.match(text, /top country: US active_users 9; GB active_users 5/);
+});
+
+test("audience: each report once per site, Google's copy before the product's export, the current export before a stale one", () => {
+  const sites = [site(), site({ id: "s-sms", slug: "smscode", projectSlug: "smscode", domain: "simnetiq.xyz" })];
+  const direct = webSnapshotRows(sites, [
+    { site_id: "s-doppler", report: "ga4_period_unique_users", body: body("ga4_period_unique_users", [{ active_users: 900 }], { windows: [{ days: 90, active_users: 2000 }, { days: 7, active_users: 300 }, { days: 30, active_users: 900 }] }) },
+    // Google answered with no rows for the breakdown: the export stands in.
+    { site_id: "s-doppler", report: "ga4_breakdown", body: body("ga4_breakdown", [], { availability: "unavailable" }) },
+  ]);
+  const breakdown = (status: string, dataAsOf: string, value: number): SnapshotRow => ({
+    ...imported("analytics/ga4_breakdown", status, dataAsOf),
+    body: { project_id: "doppler", provider: "ga4", report: "ga4_breakdown", availability: "available", rows: [{ dimension: "country", label: "GB", value }] },
+  });
+  const rows = [
+    imported("analytics/ga4_period_unique_users", "current", "2026-12-01T00:00:00Z", 5),
+    imported("analytics/ga4_period_unique_users", "stale", "2026-11-01T00:00:00Z", 4),
+    breakdown("stale", "2026-12-05T00:00:00Z", 1),
+    breakdown("current", "2026-12-01T00:00:00Z", 7),
+    ...direct,
+  ];
+  const [doppler, sms] = audienceSites(sites, rows);
+  assert.deepEqual(doppler?.ga4.users, [
+    { days: 7, value: 300 },
+    { days: 30, value: 900 },
+    { days: 90, value: 2000 },
+  ]);
+  assert.deepEqual(doppler?.ga4.countries, [{ label: "GB", value: 7 }]);
+  assert.equal(doppler?.ga4.imported, true);
+  assert.equal(doppler?.ga4.state, "ready");
+  // Another site never borrows Doppler's reports.
+  assert.equal(sms?.slug, "smscode");
+  assert.deepEqual(sms?.ga4.users, []);
+
+  // Only the export, and no website row at all: the product still shows, from its current snapshot.
+  const [exported] = audienceSites([], rows.filter((row) => row.origin !== "direct"));
+  assert.deepEqual([exported?.slug, exported?.domain, exported?.project], ["doppler", null, "doppler"]);
+  assert.deepEqual(exported?.ga4.users, [{ days: 30, value: 5 }]);
+  assert.equal(audienceSites([site({ enabled: false })], []).length, 0);
+});
+
+test("audience: a provider without figures says why, and a failing pull keeps the stored figures", () => {
+  const ok = { lastRunAt: "2026-12-09T06:00:00Z", lastOkAt: "2026-12-09T06:00:00Z", lastError: null };
+  const failing = { lastRunAt: "2026-12-09T06:00:00Z", lastOkAt: null, lastError: "gsc_no_access" };
+  const states = (row: WebSiteRow, rows: SnapshotRow[] = []) => {
+    const [view] = audienceSites([row], rows);
+    return [view?.ga4.state, view?.gsc.state];
+  };
+  assert.deepEqual(states(site({ ga4PropertyId: null, gscSiteUrl: null })), ["not_set", "not_set"]);
+  assert.deepEqual(states(site()), ["waiting", "waiting"]);
+  assert.deepEqual(states(site({ ga4: ok, gsc: failing })), ["empty", "error"]);
+  // An error left on a provider that is no longer configured is not reported.
+  assert.deepEqual(states(site({ gscSiteUrl: null, gsc: failing })), ["waiting", "not_set"]);
+  const stored = webSnapshotRows([site()], [{ site_id: "s-doppler", report: "gsc_daily_totals", body: body("gsc_daily_totals", [{ date: "2026-12-01", clicks: 1, impressions: 10, ctr: "0.1", position: "4" }]) }]);
+  const [view] = audienceSites([site({ gsc: failing })], stored);
+  assert.deepEqual([view?.gsc.state, view?.gsc.error, view?.gsc.dataAsOf], ["ready", "gsc_no_access", "2026-12-09T06:00:00Z"]);
+});
+
+test("audience: additive figures are 28-day sums against the 28 days before; users stay one count per window", () => {
+  const date = (index: number) => new Date(Date.UTC(2026, 9, 1 + index)).toISOString().slice(0, 10);
+  const daily = Array.from({ length: 60 }, (_, index) => ({ date: date(index), active_users: 10, new_users: 1, sessions: index < 32 ? 2 : 3, screen_page_views: 5 }));
+  const rows = webSnapshotRows([site()], [
+    { site_id: "s-doppler", report: "ga4_overview_daily", body: body("ga4_overview_daily", daily) },
+    { site_id: "s-doppler", report: "ga4_period_unique_users", body: body("ga4_period_unique_users", [{ active_users: 120 }]) },
+    {
+      site_id: "s-doppler",
+      report: "gsc_daily_totals",
+      body: body("gsc_daily_totals", [
+        { date: "2026-11-30", clicks: 3, impressions: 100, ctr: "0.03", position: "8" },
+        { date: "2026-11-29", clicks: 1, impressions: 300, ctr: "0.0033", position: "4" },
+      ]),
+    },
+    { site_id: "s-doppler", report: "gsc_dimension_rows", body: body("gsc_dimension_rows", [{ query: "vpn", clicks: 2, impressions: 50, ctr: "0.04", position: "3.2" }, { query: "fast vpn", clicks: 9, impressions: 90, ctr: "0.1", position: "1.5" }, { device: "MOBILE", clicks: 4, impressions: 60, ctr: "0.0667", position: "5" }]) },
+  ]);
+  const [view] = audienceSites([site()], rows);
+  // 60 days of 10 daily users are not 600 users: the only user figure is the period query's.
+  assert.deepEqual(view?.ga4.users, [{ days: 30, value: 120 }]);
+  assert.deepEqual([view?.ga4.totals?.sessions.value, view?.ga4.totals?.sessions.previous, view?.ga4.totals?.sessions.spark.length], [84, 56, 28]);
+  assert.equal(view?.ga4.totals?.pageViews.value, 140);
+  assert.deepEqual([view?.gsc.totals?.clicks.value, view?.gsc.totals?.impressions.value, view?.gsc.totals?.ctr, view?.gsc.totals?.position], [4, 400, 0.01, 5]);
+  assert.equal(view?.gsc.totals?.clicks.previous, null);
+  assert.deepEqual(view?.gsc.queries.map((item) => item.label), ["fast vpn", "vpn"]);
+  assert.deepEqual(view?.gsc.devices, [{ label: "MOBILE", clicks: 4, impressions: 60, ctr: 0.0667, position: 5 }]);
 });

@@ -33,6 +33,7 @@ test("analytics rows are not summed into a visitor total", () => {
     status: "current",
     dataAsOf: null,
     rows: [{ active_users: 10 }, { active_users: 11 }],
+    windows: [],
     completePropertyTotal: true,
     limitations: [],
     origin: "imported",

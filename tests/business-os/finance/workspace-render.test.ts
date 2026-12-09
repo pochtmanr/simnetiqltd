@@ -201,8 +201,11 @@ test("source expenses stay read-only and the company checklist counts tagged fil
   assert.match(checklist, /Certificate of incorporation/);
   assert.match(checklist, /On file: Articles\.pdf/);
   assert.match(checklist, /Confirmation statement/);
-  assert.match(await html("traffic"), /Distinct users stay with their provider/);
-  assert.match(await html("traffic"), /visitor totals stay unavailable/);
+  // Audience with no website and no exported analytics: one empty state that points at Sources.
+  const audience = await html("traffic");
+  assert.match(audience, /No website figures yet/);
+  assert.match(audience, /href="\/admin\?section=integrations[^"]*"[^>]*>Open Sources/);
+  assert.doesNotMatch(audience, /<table|Unavailable/);
   // The RevenueCat tab without RevenueCat data says so instead of showing zeros.
   assert.match(await html("subscriptions"), /RevenueCat figures are unavailable/);
 });
@@ -859,10 +862,13 @@ test("figures pulled from Google carry the Google Analytics or Search Console ma
   };
 
   const traffic = await html("traffic", extra);
-  assert.match(traffic, /Google Analytics · Doppler/);
-  assert.match(traffic, /Search Console · Gsc dimension rows · simnetiq\.com/);
+  assert.match(traffic, /Doppler<\/a><span class="bos-caption block">dopplervpn\.org/);
+  assert.match(traffic, /simnetiq\.com · Company site/);
   assert.match(traffic, GA);
   assert.match(traffic, GSC);
+  // Every Google Analytics figure of one site carries the mark.
+  const doppler = await html("traffic", extra, { project: "doppler" });
+  assert.match(doppler, /class="bos-kpi__icon[^"]*"><span[^>]*title="Google Analytics">[\s\S]*?Users, 30 days[\s\S]*?321/);
 
   const sources = await html("integrations", extra);
   assert.match(sources, /Google Analytics &amp; Search Console/);
@@ -875,4 +881,97 @@ test("figures pulled from Google carry the Google Analytics or Search Console ma
   const home = await html("overview", extra);
   assert.match(home, /dopplervpn\.org · Google Analytics: Add reader@/);
   assert.match(home, GA);
+});
+
+test("the Audience tab scopes to one project, lists every site without one, and shows each report once", async () => {
+  const ok = { lastRunAt: "2026-09-29T12:00:00.000Z", lastOkAt: "2026-09-29T12:00:00.000Z", lastError: null };
+  const never = { lastRunAt: null, lastOkAt: null, lastError: null };
+  const site = (slug: string, projectSlug: string | null, domain: string, connected = true) => ({
+    id: `w-${slug}`,
+    slug,
+    projectSlug,
+    domain,
+    ga4PropertyId: connected ? "123456789" : null,
+    ga4MeasurementId: null,
+    gscSiteUrl: connected ? `sc-domain:${domain}` : null,
+    timezone: "Europe/London",
+    enabled: true,
+    ga4: connected ? ok : never,
+    gsc: connected ? ok : never,
+  });
+  const snapshot = (project: string, report: string, rows: Record<string, unknown>[], direct: boolean, body: object = {}) => ({
+    dataset: `analytics/${report}`,
+    snapshotId: `${direct ? "web" : "imported"}.${project}.${report}`,
+    status: "current",
+    grain: "period",
+    timezone: "Europe/London",
+    coverage: "complete",
+    dataAsOf: "2026-09-29T12:00:00.000Z",
+    projectSlug: project,
+    connectionId: direct ? null : "c1",
+    ...(direct ? { origin: "direct" as const, site: project } : {}),
+    body: { project_id: project, provider: report.startsWith("gsc") ? "gsc" : "ga4", report, availability: "available", source_timezone: "Europe/London", rows, ...body },
+  });
+  const queries = Array.from({ length: 13 }, (_, index) => ({ query: `query ${index + 1}`, clicks: 50 - index, impressions: 500, ctr: "0.1", position: "3.5" }));
+  const extra: Partial<WorkspaceData> = {
+    projects: [
+      { id: "p1", slug: "doppler", name: "Doppler", state: "verified", reportingEnabled: true },
+      { id: "p2", slug: "smscode", name: "SMS Code", state: "verified", reportingEnabled: true },
+      { id: "p3", slug: "physics", name: "Physics", state: "verified", reportingEnabled: true },
+    ],
+    web: {
+      serviceAccount: "reader@example.iam.gserviceaccount.com",
+      sites: [site("doppler", "doppler", "dopplervpn.org"), site("smscode", "smscode", "simnetiq.xyz"), { ...site("physics", "physics", "physics.explained", false), ga4PropertyId: "987654321" }],
+    },
+    snapshots: {
+      rows: [
+        // Doppler has the same reports twice: its own export and the direct pull.
+        snapshot("doppler", "ga4_period_unique_users", [{ active_users: 11111 }], false),
+        snapshot("doppler", "gsc_dimension_rows", [{ query: "from the export", clicks: 9, impressions: 90, ctr: "0.1", position: "1.0" }], false),
+        snapshot("doppler", "ga4_period_unique_users", [{ active_users: 4321 }], true, { windows: [{ days: 7, active_users: 1200 }, { days: 30, active_users: 4321 }, { days: 90, active_users: 9876 }] }),
+        snapshot("doppler", "gsc_daily_totals", [{ date: "2026-09-28", clicks: 30, impressions: 1000, ctr: "0.03", position: "7.5" }], true),
+        snapshot("doppler", "gsc_dimension_rows", queries, true),
+        snapshot("smscode", "ga4_period_unique_users", [{ active_users: 2468 }], true),
+      ],
+    },
+  };
+
+  // No project: one row per site with its headline figures, linking into the project view; no site's breakdowns.
+  const all = await html("traffic", extra);
+  assert.match(all, /aria-current="true">All sites</);
+  assert.match(all, /href="\/admin\?section=traffic[^"]*project=doppler">Doppler<\/a><span class="bos-caption block">dopplervpn\.org<\/span><\/td><td[^>]*>4,321</);
+  assert.match(all, /href="\/admin\?section=traffic[^"]*project=smscode">SMS Code<\/a>[\s\S]*?2,468/);
+  assert.match(all, /project=physics">Physics<\/a>[\s\S]*?Waiting for data/);
+  assert.doesNotMatch(all, /Search queries|query 1<|Users, 7 days/);
+  assert.doesNotMatch(all, /11,111/);
+
+  // One project: its site only, Google Analytics and Search Console as separate groups, each dated once.
+  const doppler = await html("traffic", extra, { project: "doppler" });
+  assert.match(doppler, /aria-current="true">Doppler</);
+  for (const figure of [/Users, 7 days[\s\S]*?1,200/, /Users, 30 days[\s\S]*?4,321/, /Users, 90 days[\s\S]*?9,876/, /Clicks[\s\S]*?30/, /Impressions[\s\S]*?1,000/, /CTR[\s\S]*?3\.0%/, /Average position[\s\S]*?7\.5/]) assert.match(doppler, figure);
+  assert.doesNotMatch(doppler, /2,468|simnetiq\.xyz|Websites/);
+  assert.equal(doppler.match(/Data as of/g)?.length, 2);
+  // Direct over imported: the exported copies of the same reports are not shown beside the direct ones.
+  assert.doesNotMatch(doppler, /11,111|from the export/);
+  assert.equal(doppler.match(/Users, 30 days/g)?.length, 1);
+  // Top ten queries, the other three folded.
+  assert.match(doppler, /query 10<[\s\S]*<summary>Show 3 more<\/summary>[\s\S]*query 11</);
+  assert.match(doppler, /Search Console is|How the site did in Google Search/);
+
+  // Nothing pulled yet: one setup card naming what is missing, with a link to Sources; no tables or "Unavailable".
+  const physics = await html("traffic", extra, { project: "physics" });
+  assert.match(physics, /physics\.explained: no figures yet/);
+  assert.match(physics, /Google Analytics is connected\. Figures appear after the next sync\./);
+  assert.match(physics, /Search Console is not connected: enter the Search Console site\./);
+  assert.match(physics, /href="\/admin\?section=integrations[^"]*"[^>]*>Open Sources/);
+  assert.doesNotMatch(physics, /<table|Unavailable|bos-kpi|4,321/);
+  assert.equal(physics.match(/class="bos-empty"/g)?.length, 1);
+
+  // A pull error with nothing stored says what to do, once.
+  const failing = { ...extra, web: { serviceAccount: "reader@example.iam.gserviceaccount.com", sites: [{ ...site("physics", "physics", "physics.explained"), ga4: { ...never, lastError: "ga4_no_access" }, gscSiteUrl: null, gsc: never }] } };
+  const broken = await html("traffic", failing, { project: "physics" });
+  assert.equal(broken.match(/Add reader@example\.iam\.gserviceaccount\.com as Viewer in GA4 property 123456789/g)?.length, 1);
+
+  // A project with no website at all.
+  assert.match(await html("traffic", extra, { project: "visapassage" }), /No website for this project/);
 });

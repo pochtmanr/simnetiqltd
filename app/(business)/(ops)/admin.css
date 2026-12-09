@@ -2024,12 +2024,6 @@ button.bos-notes-start__card:hover { background: var(--bos-hover); border-color:
   .bos-statements > * { min-width: 0; grid-column: 1 / -1; }
   .bos-statements > .bos-section { grid-column: 1; }
   .bos-statements > .bos-section ~ .bos-statements__side { grid-column: 2; }
-
-  /* Audience: daily charts in pairs; an odd last one takes the whole row. */
-  .bos-audience { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-  .bos-audience > * { min-width: 0; grid-column: 1 / -1; }
-  .bos-audience > .bos-audience__chart { grid-column: auto; }
-  .bos-audience > .bos-audience__chart:nth-child(odd of .bos-audience__chart):nth-last-child(1 of .bos-audience__chart) { grid-column: 1 / -1; }
 }
 
 /* A project page: infrastructure cards on the left, money and sites on the right. */
@@ -2547,3 +2541,15 @@ button.bos-notes-start__card:hover { background: var(--bos-hover); border-color:
 .bos-rchead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .bos-rchead__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .bos-store { display: inline-flex; align-items: center; gap: 6px; }
+
+/* ---------- Audience ---------- */
+
+/* Breakdown lists: fixed columns, so the folded rest lines up under the top rows and a long page or query is clipped. */
+.bos-aud-tables[data-wide] { min-width: 30rem; }
+.bos-aud-table { table-layout: fixed; }
+.bos-aud-table col[data-num] { width: 5.75rem; }
+.bos-aud-table td:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bos-aud-more > summary { padding: 10px 16px; border-top: 1px solid var(--color-border); font-size: 0.8125rem; color: var(--bos-link); cursor: pointer; }
+.bos-aud-more[open] > summary { border-bottom: 1px solid var(--color-border); }
+/* The six Google Analytics figures share one row when it is wide enough, instead of leaving one alone on a second row. */
+@container main (min-width: 1280px) { .bos-kpis[data-six] { grid-template-columns: repeat(6, minmax(0, 1fr)); } }

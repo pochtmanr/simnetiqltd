@@ -61,6 +61,8 @@ export type TrafficReport = {
   status: string;
   dataAsOf: string | null;
   rows: Record<string, unknown>[];
+  /** Period active users per window (7, 30, 90 days), each its own query. Empty when the report has none. */
+  windows: { days: number; activeUsers: number }[];
   completePropertyTotal: boolean | null;
   limitations: string[];
   /** "direct": pulled by Business OS from Google; "imported": from a product's export. */
@@ -354,6 +356,12 @@ export function readTrafficReports(
         status: row.status,
         dataAsOf: text(body.data_as_of) ?? row.dataAsOf,
         rows: Array.isArray(body.rows) ? body.rows.flatMap((item) => (record(item) ? [item as Record<string, unknown>] : [])) : [],
+        windows: Array.isArray(body.windows)
+          ? body.windows.flatMap((item) => {
+              const window = record(item);
+              return window && typeof window.days === "number" && typeof window.active_users === "number" ? [{ days: window.days, activeUsers: window.active_users }] : [];
+            })
+          : [],
         completePropertyTotal: typeof page?.complete_property_total === "boolean" ? page.complete_property_total : null,
         limitations: stringList(body.limitations),
         origin: row.origin === "direct" ? "direct" : "imported",
