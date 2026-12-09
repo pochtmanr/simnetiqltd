@@ -50,6 +50,7 @@ export function KpiCard({
   onClick,
   pressed,
   tone,
+  breakdown,
   t,
 }: {
   label: string;
@@ -66,6 +67,8 @@ export function KpiCard({
   value?: string | null;
   /** Colours the figure when something needs a look. */
   tone?: "warn" | "bad";
+  /** Shown under the figure in place of the sparkline, full width: what the figure is made of. */
+  breakdown?: ReactNode;
   t?: BosTranslate;
 }) {
   const shown = value !== undefined ? value : (metric?.amount ?? null);
@@ -97,8 +100,9 @@ export function KpiCard({
           ) : null}
           {caption ? <p className="bos-caption">{caption}</p> : null}
         </div>
-        {spark ? <Sparkline values={spark} /> : null}
+        {spark && !breakdown ? <Sparkline values={spark} /> : null}
       </div>
+      {breakdown}
     </>
   );
   if (onClick) {

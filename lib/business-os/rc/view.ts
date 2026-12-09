@@ -118,3 +118,20 @@ export function rcCurrency(projects: RcProjectStatus[]): string {
   const set = new Set(projects.map((p) => p.currency).filter(Boolean));
   return set.size === 1 ? ([...set][0] as string) : "USD";
 }
+
+/** Each app's part of a chart's period total, biggest first. Shares are whole percents that add to 100 (largest remainder). Empty when the total is nothing. */
+export function rcSplit(days: RcDay[], chart: string, from: string, to: string, slugs: string[]): { slug: string; value: number; share: number }[] {
+  const rows = slugs.map((slug) => ({ slug, value: periodValue(days, chart, from, to, [slug]) ?? 0 })).sort((a, b) => b.value - a.value);
+  const total = rows.reduce((sum, row) => sum + row.value, 0);
+  if (total <= 0) return [];
+  const exact = rows.map((row) => (row.value / total) * 100);
+  const shares = exact.map(Math.floor);
+  let left = 100 - shares.reduce((sum, n) => sum + n, 0);
+  // Ties keep the sort order, so the bigger app gets the spare point.
+  const order = exact.map((value, index) => ({ index, rest: value - shares[index] })).sort((a, b) => b.rest - a.rest);
+  for (const { index } of order) {
+    if (left-- <= 0) break;
+    shares[index] += 1;
+  }
+  return rows.map((row, index) => ({ ...row, share: shares[index] }));
+}

@@ -40,13 +40,13 @@ export async function Today({ query, data }: { query: WorkspaceQuery; data: Work
       {/* How the month is going, then the products. The rail is what needs you. Company details live in the Company panel. */}
       <div className="bos-dash__main">
         <div className="bos-dash__slot flex flex-col gap-6" data-slot="kpis">
-          <Section title={periodLabel(query)} description={t("sections.today.headlineDesc")}>
+          <Section title={periodLabel(query)} description={t("sections.today.headlineDesc")} actions={<SectionLink href={link("overview")}>{t("sections.today.openOverview")}</SectionLink>}>
             <HeadlineKpis query={query} data={data} users salesOnly t={t} />
           </Section>
-          <Section title={t("sections.today.ops.title")} description={t("sections.today.ops.desc")}>
+          <Section title={t("sections.today.ops.title")} description={t("sections.today.ops.desc")} actions={<SectionLink href={link("servers")}>{t("sections.today.openServers")}</SectionLink>}>
             <OpsKpis query={query} data={data} t={t} />
           </Section>
-          <Section title={t("sections.rc.appsTitle")} description={t("sections.rc.appsDesc")}>
+          <Section title={t("sections.rc.appsTitle")} description={t("sections.rc.appsDesc")} actions={<SectionLink href={link("subscriptions")}>{t("sections.today.openRevenueCat")}</SectionLink>}>
             <AppsKpis query={query} data={data} t={t} />
           </Section>
         </div>
@@ -95,6 +95,16 @@ function NextSteps({ tasks, projects, href, t }: { tasks: WorkspaceData["tasks"]
         </ul>
       )}
     </Card>
+  );
+}
+
+/** The link at the right of a Dashboard row's heading, to the tab the row summarises. */
+function SectionLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <a className="bos-caption bos-link bos-section-link" href={href}>
+      {children}
+      <ChevronRightIcon size={12} />
+    </a>
   );
 }
 

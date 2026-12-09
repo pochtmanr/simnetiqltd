@@ -167,7 +167,7 @@ export function NewEntryButton({
     // One "+" for every entry: the dialog opens on Expense and switches to Income at the top.
     return (
       <>
-        <CtaButton className="bos-entry-cta" icon={<PlusIcon size={16} />} label={t("chrome.newEntryFull")} hoverLabel={t("chrome.logWin")} aria-label={t("chrome.newEntryFull")} onClick={() => setOpen("expense")} />
+        <CtaButton className="bos-entry-cta" size="sm" icon={<PlusIcon size={16} />} label={t("chrome.newEntryFull")} hoverLabel={t("chrome.logWin")} aria-label={t("chrome.newEntryFull")} onClick={() => setOpen("expense")} />
         <EntrySheet kind={open} onClose={() => setOpen(null)} projects={projects} categories={categories} project={project} />
       </>
     );

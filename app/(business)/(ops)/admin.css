@@ -44,6 +44,8 @@
   --bos-control: 36px;
   --bos-control-sm: 32px;
   --bos-control-lg: 40px;
+  /* RevenueCat's brand red, for the figures that come from it. */
+  --bos-rc: #f2545b;
 
   color: var(--color-text);
   font-variant-numeric: tabular-nums;
@@ -894,30 +896,35 @@ a.bos-kpi:hover { border-color: var(--color-border-strong); }
 .bos-kpi__foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; min-height: 18px; }
 .bos-kpi__spark { width: 96px; height: 32px; flex-shrink: 0; color: var(--bos-series-1); }
 .bos-delta { font-size: 0.8125rem; font-weight: 500; white-space: nowrap; }
-.bos-dash .bos-kpis > :nth-child(1) { --bos-kpi: var(--bos-series-1); }
-.bos-dash .bos-kpis > :nth-child(2) { --bos-kpi: var(--bos-series-2); }
-.bos-dash .bos-kpis > :nth-child(3) { --bos-kpi: var(--bos-ok); }
-.bos-dash .bos-kpis > :nth-child(4) { --bos-kpi: var(--bos-series-5); }
-.bos-dash .bos-kpis > :nth-child(5) { --bos-kpi: var(--bos-series-3); }
-/* Each figure carries its own colour as a soft wash from the icon's corner, not as a rule across the top. */
-.bos-dash .bos-kpi {
-  border-color: color-mix(in srgb, var(--bos-kpi, var(--bos-card-border)) 22%, var(--bos-card-border));
-  background:
-    radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--bos-kpi, transparent) 13%, transparent), transparent 62%),
-    var(--bos-card);
-}
-.bos-dash a.bos-kpi:hover { border-color: color-mix(in srgb, var(--bos-kpi, var(--color-border-strong)) 55%, var(--bos-card-border)); }
-.bos-dash .bos-kpi__spark { color: var(--bos-kpi, var(--bos-series-1)); }
+/* Dashboard cards stay plain, like Servers: a neutral icon tile, no wash. Colour appears only where it means something (a brand, a warning). */
 .bos-dash .bos-kpi__icon {
   display: grid;
   place-items: center;
   width: 26px;
   height: 26px;
   margin-inline-end: 2px;
-  border-radius: 8px;
-  color: var(--bos-kpi, var(--bos-link));
-  background: color-mix(in srgb, var(--bos-kpi, var(--bos-accent)) 16%, transparent);
+  border-radius: 7px;
+  color: var(--color-text-dim);
+  background: color-mix(in srgb, var(--color-text) 6%, transparent);
 }
+/* The Apps row is RevenueCat's: its icons, trend lines and bars take the brand red. */
+.bos-kpis[data-brand="rc"] { --bos-brand: var(--bos-rc); }
+.bos-kpis[data-brand] .bos-kpi__icon { color: var(--bos-brand); }
+.bos-dash .bos-kpis[data-brand] .bos-kpi__icon { background: color-mix(in srgb, var(--bos-brand) 12%, transparent); }
+.bos-kpis[data-brand] .bos-kpi__spark { color: var(--bos-brand); }
+
+/* Cards in a row stretch to the tallest; the trend line sits on the bottom edge. A card with a breakdown drops its empty foot. */
+.bos-dash .bos-kpi__foot { margin-top: auto; }
+.bos-kpi:has(> .bos-split) > .bos-kpi__foot:not(:has(p)) { display: none; }
+/* What a figure is made of: one row per part, logo, name, share and amount over a thin bar. */
+.bos-split { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--color-border); }
+.bos-split__row { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto auto; align-items: center; column-gap: 8px; row-gap: 4px; font-size: 0.75rem; line-height: 1rem; }
+.bos-split__logo { display: grid; place-items: center; width: 16px; height: 16px; font-size: 0.625rem; font-weight: 600; color: var(--color-text-dim); }
+.bos-split__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text); }
+.bos-split__share { color: var(--color-text-dim); }
+.bos-split__amount { min-width: 4.5em; text-align: end; font-weight: 500; }
+.bos-split__bar { grid-column: 2 / -1; display: block; height: 3px; overflow: hidden; border-radius: 999px; background: color-mix(in srgb, var(--color-text-dim) 14%, transparent); }
+.bos-split__bar > span { display: block; height: 100%; border-radius: inherit; background: var(--bos-brand, var(--bos-series-1)); }
 @media (max-width: 767px) {
   .bos-kpi__foot { flex-direction: column-reverse; align-items: stretch; gap: 4px; }
   .bos-kpi__spark { width: 100%; height: 28px; }
@@ -1339,6 +1346,13 @@ button.bos-row:hover, a.bos-row:hover { background: var(--bos-hover); }
 }
 
 /* Dashboard project rows and icon-led card titles. */
+/* On the Dashboard the rail's role cards (to-do, schedule) drop their tint; the coloured icon in the title carries the role. Warnings keep theirs. */
+.bos-dash .bos-card[data-tone="accent"], .bos-dash .bos-card[data-tone="teal"] { background: var(--bos-card); border-color: var(--bos-card-border); }
+.bos-dash .bos-card[data-tone="accent"] > .bos-card__head, .bos-dash .bos-card[data-tone="teal"] > .bos-card__head { border-bottom-color: var(--color-border); }
+/* Rows of the Dashboard's main column read as separate blocks: a hairline above each after the first. */
+.bos-dash [data-slot="kpis"] > .bos-section + .bos-section { padding-top: 20px; border-top: 1px solid var(--color-border); }
+.bos-dash .bos-section__head { align-items: flex-end; }
+.bos-section-link { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
 .bos-icon-title { display: inline-flex; align-items: center; gap: 8px; vertical-align: bottom; }
 .bos-icon-title svg { color: var(--bos-tone, var(--color-text-dim)); flex-shrink: 0; }
 /* The icon already marks the card's role, so the tone dot would say it twice. */
@@ -1519,7 +1533,7 @@ button.bos-row:hover, a.bos-row:hover { background: var(--bos-hover); }
 /* Company panel: one place for the company's details, docked beside the page on wide screens and a sheet below. */
 .bos-company-btn[aria-pressed="true"] { border-color: var(--bos-accent); background: var(--bos-accent-soft); color: var(--bos-link); }
 @media (max-width: 767px) {
-  .bos-company-btn { width: var(--bos-control); padding: 0; justify-content: center; }
+  .bos-company-btn { width: var(--bos-control-sm); padding: 0; justify-content: center; }
   .bos-company-btn__text { display: none; }
 }
 .bos-company-panel { display: none; }
@@ -2364,7 +2378,7 @@ button.bos-notes-start__card:hover { background: var(--bos-hover); border-color:
 .bos-cmdk-trigger__text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bos-cmdk-trigger[data-compact] { justify-content: center; width: 36px; padding: 0; margin-inline: auto; }
 .bos-cmdk-trigger[data-compact] :is(.bos-cmdk-trigger__text, .bos-cmdk-trigger__kbd) { display: none; }
-.bos-page-head__search .bos-cmdk-trigger { margin: 0; width: var(--bos-control); height: var(--bos-control); }
+.bos-page-head__search .bos-cmdk-trigger { margin: 0; width: var(--bos-control-sm); height: var(--bos-control-sm); }
 @media (max-width: 767px) { .bos-sidebar .bos-cmdk-trigger { display: none; } }
 
 .bos-cmdk { inset: 0; margin: 12vh auto auto; padding: 0; border: 0; width: min(600px, calc(100% - 24px)); max-width: none; max-height: none; background: transparent; color: var(--color-text); overflow: visible; }
@@ -2469,7 +2483,10 @@ button.bos-notes-start__card:hover { background: var(--bos-hover); border-color:
 .bos-ftile__name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.875rem; font-weight: 600; }
 
 /* On phones the Dashboard's entry button shrinks to its "+". */
-@media (max-width: 479px) { .bos-entry-cta .bos-fly__labels { display: none; } }
+@media (max-width: 479px) {
+  .bos-entry-cta { width: var(--bos-control-sm); padding: 0; justify-content: center; }
+  .bos-entry-cta .bos-fly__labels { display: none; }
+}
 /* The entry dialog's Expense / Income switch spans the form. */
 .bos-sheet .bos-form > .bos-seg:first-child { align-self: stretch; }
 .bos-sheet .bos-form > .bos-seg:first-child > .bos-seg__item { flex: 1; justify-content: center; }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { periodValue, previousWindow, rcBuckets, rcDelta, rcSeries, rcStale, type RcDay } from "@/lib/business-os/rc/view";
+import { periodValue, previousWindow, rcBuckets, rcDelta, rcSeries, rcSplit, rcStale, type RcDay } from "@/lib/business-os/rc/view";
 
 const d = (project: string, chart: string, day: string, value: number, segment = "total"): RcDay => ({ project, chart, segment, day, value });
 const DAYS: RcDay[] = [
@@ -54,4 +54,17 @@ test("rc view: stale after two hours", () => {
   const p = { slug: "doppler", configured: true, currency: "USD", overview: {}, fetchedAt: "2026-12-04T09:00:00Z", lastRunAt: null, lastError: null };
   assert.equal(rcStale([p], new Date("2026-12-04T10:30:00Z")), false);
   assert.equal(rcStale([p], new Date("2026-12-04T11:30:00Z")), true);
+});
+
+test("rc view: split shares the period total by app, biggest first, adding to 100", () => {
+  assert.deepEqual(rcSplit(DAYS, "revenue", "2026-12-01", "2026-12-31", ["doppler", "smscode"]), [
+    { slug: "smscode", value: 20, share: 63 },
+    { slug: "doppler", value: 12, share: 37 },
+  ]);
+  // An app with nothing in the window still shows, at 0%.
+  assert.deepEqual(rcSplit(DAYS, "revenue", "2026-11-01", "2026-11-30", ["doppler", "smscode"]), [
+    { slug: "doppler", value: 30, share: 100 },
+    { slug: "smscode", value: 0, share: 0 },
+  ]);
+  assert.deepEqual(rcSplit(DAYS, "revenue", "2027-01-01", "2027-01-31", ["doppler", "smscode"]), []);
 });
