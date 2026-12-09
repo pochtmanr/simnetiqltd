@@ -66,6 +66,10 @@ Or: `"command": "npm", "args": ["run", "start"], "cwd": ".../mcp/business-os-fil
 | `tasks_save` / `tasks_delete` | write | Create, change, complete or delete a task: assignee (agent or a member by `assigneeEmail`), priority, checklist, repeat rule, note/file link. Completing a repeating task returns the next one as `next` |
 | `calendar_list` | read | Events in a date range |
 | `calendar_save` / `calendar_delete` | write | Create, replace or delete an event |
+| `apps_overview` | read | RevenueCat per app: kind, first sale, last 12 months with growth, run-rate, all-time, MRR/ARR |
+| `apps_metrics` | read | RevenueCat figures for a date window per app and in total, with the window before |
+| `apps_breakdown` | read | RevenueCat figures by `product`, `country` or `store` for a date window |
+| `apps_monthly` | read | RevenueCat month-by-month history since the first sale |
 
 ## Security
 

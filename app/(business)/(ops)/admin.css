@@ -2529,7 +2529,7 @@ button.bos-notes-start__card:hover { background: var(--bos-hover); border-color:
 .bos-role input { position: absolute; opacity: 0; pointer-events: none; }
 .bos-role__name { font-size: 0.875rem; font-weight: 600; }
 
-/* RC Subscriptions: "Sync now" with a hover promise, a spinning icon while it runs and a short win state. */
+/* RevenueCat tab: "Sync now" with a hover promise, a spinning icon while it runs and a short win state. */
 .bos-rcsync { position: relative; min-width: 9.5rem; justify-content: center; }
 .bos-rcsync__icon { display: inline-flex; transition: transform 300ms ease; }
 .bos-rcsync__alt { display: none; }

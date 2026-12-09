@@ -1,9 +1,17 @@
-/** Pure figures for the RC Subscriptions tab, the Dashboard Apps row, Sales and Audience. */
+/** Pure figures for the RevenueCat tab, the Dashboard Apps row, Sales and Audience. Window and monthly sums are in summary.ts. */
 
 export type RcDay = { project: string; chart: string; segment: string; day: string; value: number };
+/** A figure for a whole window: a flow summed or a stock on the last day, per project, chart and split. */
+export type RcAgg = { project: string; chart: string; dim: string; segment: string; value: number };
+/** A monthly total: flows summed, stocks on the month's last day. `month` is the first day of the month. */
+export type RcMonth = { project: string; chart: string; month: string; value: number };
 export type RcProjectStatus = {
   slug: string;
   configured: boolean;
+  /** Product id → display name. */
+  labels?: Record<string, string>;
+  /** The first day with revenue, once the whole history has been read. */
+  firstDay?: string | null;
   currency: string | null;
   overview: Record<string, number>;
   fetchedAt: string | null;
@@ -17,11 +25,20 @@ export type RcData = {
   prevFrom: string;
   prevTo: string;
   projects: RcProjectStatus[];
+  /** Daily totals and store splits of the charts drawn as trends (DAILY_CHARTS), for both windows. */
   days: RcDay[];
+  /** Every figure for [from, to] and for the window before it. */
+  period: RcAgg[];
+  previous: RcAgg[];
+  /** Monthly totals for the whole history. */
+  monthly: RcMonth[];
 };
 
+/** Charts loaded day by day for sparklines and trend charts. Everything else comes as window or monthly sums. */
+export const DAILY_CHARTS = ["revenue", "transactions", "proceeds", "mrr", "actives", "trials", "customers_new"];
+
 /** Charts that are counts at a moment: the period shows the last day's value, not a sum. */
-const STOCKS = new Set(["mrr", "actives", "trials"]);
+export const STOCKS = new Set(["mrr", "actives", "trials"]);
 
 const dayIndex = (day: string) => Date.parse(`${day}T00:00:00Z`) / 86_400_000;
 const dayString = (index: number) => new Date(index * 86_400_000).toISOString().slice(0, 10);

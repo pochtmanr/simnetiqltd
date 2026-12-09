@@ -38,6 +38,21 @@ Separate customer crypto receipt, processor conversion, processor payout and own
 
 > 4 December 2026, built: direct read-only pull, shown on **Apps › RC Subscriptions**, the Dashboard "Apps" row, a SMS Code panel on Sales and "Revenue per visitor" on Audience. One RevenueCat project per app (`REVENUECAT_<DOPPLER|SMSCODE>_PROJECT_ID` / `_API_KEY`). The providers tick (every 30 minutes) calls `metrics/overview` and six charts (revenue and transactions split by store, mrr, actives, trials, customers_new, churn) at daily resolution: two years on the first run, then the last 35 days. Rows go to `business_os.rc_daily` and `rc_status` through `rc_commit` (migration `20261207120000_revenuecat.sql`). Figures are RevenueCat estimates and are never posted to the ledger. The keys have no `project_configuration:apps:read`, so per-app splits come from the chart's store segment, not the app list. Doppler's own `subscriptions/summary` export still syncs but is no longer shown on that tab.
 
+> 9 December 2026, extended: the tab is now **Apps › RevenueCat** (section id still `subscriptions`). Each project's sync makes about 21 paced chart requests (2.6 s apart, under the 25-a-minute limit per key; one retry after a 429):
+> - revenue and transactions by store, product and country (top 25)
+> - proceeds by store and product
+> - revenue net of taxes, and revenue before refunds
+> - refunded transactions
+> - new customers by country
+> - conversion to paying, and 30-day LTV
+> - for subscription apps: MRR by store, actives by product, trials, new trials and subscriptions, churn (voluntary and involuntary), MRR movement and trial conversion
+>
+> Rows carry a `dim` (`total|store|product|country`) and product names go to `rc_status.labels`. A project without `rc_status.first_day` is backfilled from its first month with revenue, and the day is recorded only when every chart came back. Later runs re-read 35 days. `rc_period(from, to)` and `rc_monthly(from, to)` sum server-side (migration `20261209120000_revenuecat_dimensions.sql`). The shared figures are in `lib/business-os/rc/summary.ts` and `report.ts`:
+> - the tab: app comparison, products, countries, stores, monthly history with TTM, run-rate and growth
+> - `GET /api/business-os/rc/export?format=json|csv[&app=]` ("Download for valuation")
+> - MCP read tools `apps_overview`, `apps_metrics`, `apps_breakdown`, `apps_monthly`
+> - an `app_revenue` block in Ask's money scope
+
 Inventory project/app/store/product identifiers first. SMS uses consumables; Doppler has subscription ownership/entitlement handling. Existing Doppler webhook is not a complete money export. Use supported RevenueCat event/API/export access for revenue and history; don't assume one API returns every historical sale. Production/sandbox separation is mandatory; unknown environment is quarantined until classified, even if existing fulfilment grants access.
 
 New read-only receiver or durable source outbox must coexist with existing entitlement webhooks. Identify one authoritative normalized sale across source ledger and RevenueCat; use other observations to reconcile/enrich it. Renewal transaction ids differ from original subscription id. Refunds, reversals, cancellations, expirations, pauses, transfers and billing retries are distinct events.

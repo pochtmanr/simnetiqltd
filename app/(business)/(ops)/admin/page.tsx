@@ -14,6 +14,7 @@ import { loadSyncMonitor } from "@/lib/business-os/sync/load";
 import { loadServers, loadServersAlert, loadServersSummary } from "@/lib/business-os/servers/load";
 import { loadAsk } from "@/lib/business-os/ask/load";
 import { loadRc } from "@/lib/business-os/rc/load";
+import { londonDate } from "@/lib/business-os/finance/london";
 import { windowDates } from "@/lib/business-os/workspace/format";
 
 /** Sections that show RevenueCat figures. */
@@ -42,7 +43,7 @@ export default async function AdminPage({
       query.section === "integrations" ? loadSyncMonitor() : Promise.resolve(undefined),
       query.section === "ask" ? loadAsk(identity.profile) : Promise.resolve(undefined),
       query.section === "home" ? loadServersSummary() : Promise.resolve(undefined),
-      RC_SECTIONS.has(query.section) ? loadRc(windowDates(query)) : Promise.resolve(undefined),
+      RC_SECTIONS.has(query.section) ? loadRc(windowDates(query), londonDate(new Date())) : Promise.resolve(undefined),
     ]);
     const tasks = ["home", "tasks", "project"].includes(query.section) ? await loadTasks(identity.profile.userId, { members: query.section !== "home" }) : undefined;
     const revolut = Array.isArray(params.revolut) ? params.revolut[0] : params.revolut;

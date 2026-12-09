@@ -267,6 +267,60 @@ const TOOLS = [
     description: "Delete a calendar event made on the calendar.",
     inputSchema: { type: "object", properties: { eventId: { type: "string" } }, required: ["eventId"], additionalProperties: false },
   },
+  {
+    name: "apps_overview",
+    description:
+      "App revenue from RevenueCat (Doppler VPN subscriptions, SMS Code one-time coin purchases): per app its kind, first sale, freshness and the figures a valuation starts from: last 12 finished months (revenue, proceeds after store fees, refunds, transactions, new customers) with growth on the 12 before, annual run-rate (last 3 months x 4), all-time totals, average monthly growth, MRR and ARR. Store estimates, not the books.",
+    inputSchema: {
+      type: "object",
+      properties: { app: { type: "string", enum: ["doppler", "smscode"], description: "One app; omit for every app" } },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "apps_metrics",
+    description:
+      "RevenueCat figures for a date window, per app and in total, with the window just before for comparison: revenue, proceeds, net of taxes, refunds and refund rate, transactions, average transaction, store fee, new customers, 7-day conversion to paying, 30-day ARPU and ARPPU, and for subscription apps MRR, ARR, active subscriptions, trials, churn, trial conversion and MRR movement. Rates are fractions (0.12 = 12%). Default window: the last finished month.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        from: { type: "string", description: "YYYY-MM-DD, inclusive" },
+        to: { type: "string", description: "YYYY-MM-DD, inclusive" },
+        app: { type: "string", enum: ["doppler", "smscode"] },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "apps_breakdown",
+    description:
+      "RevenueCat figures for a date window split by product (with names and average price), country (top 25 per app, the rest as Other) or store (App Store, Google Play, with proceeds), biggest revenue first, with each row's share of revenue. Default window: the last finished month.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        dim: { type: "string", enum: ["product", "country", "store"] },
+        from: { type: "string", description: "YYYY-MM-DD, inclusive" },
+        to: { type: "string", description: "YYYY-MM-DD, inclusive" },
+        app: { type: "string", enum: ["doppler", "smscode"] },
+      },
+      required: ["dim"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "apps_monthly",
+    description:
+      "RevenueCat month-by-month history since each app's first sale, per app and in total: revenue, proceeds, refunds, transactions, new customers, paying customers, MRR and active subscriptions at month end, trials started, subscriptions ended. The current month is still running.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        from: { type: "string", description: "YYYY-MM, inclusive" },
+        to: { type: "string", description: "YYYY-MM, inclusive" },
+        app: { type: "string", enum: ["doppler", "smscode"] },
+      },
+      additionalProperties: false,
+    },
+  },
 ] as const;
 
 async function uploadFromPath(args: Record<string, unknown>) {

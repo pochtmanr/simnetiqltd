@@ -7,7 +7,7 @@ export function isAskScope(value: unknown): value is AskScope {
 }
 
 /** Something an answer drew on, shown as a chip under it. `ref` is a note or file id. */
-export type AskSource = { kind: "note" | "file" | "figures" | "servers"; title: string; ref?: string };
+export type AskSource = { kind: "note" | "file" | "figures" | "apps" | "servers"; title: string; ref?: string };
 
 export type AskUsage = { input: number; output: number };
 

@@ -67,3 +67,12 @@ test("the stdio server offers exactly the server's tools (upload wraps register 
   const expected = MCP_TOOLS.filter((tool) => tool !== "documents_register_upload" && tool !== "documents_complete_upload").concat("documents_upload").sort();
   assert.deepEqual(offered, expected);
 });
+
+test("app revenue tools are reads and check their arguments before the database is asked", async () => {
+  for (const tool of ["apps_overview", "apps_metrics", "apps_breakdown", "apps_monthly"] as const) assert.equal(MCP_TOOL_ACCESS[tool], "read", tool);
+  const read = { actorId: ACTOR, kind: "read" as const };
+  assert.deepEqual(await dispatchMcpTool("apps_metrics", { from: "last week" }, read), { ok: false, error: "dates_invalid", status: 400 });
+  assert.deepEqual(await dispatchMcpTool("apps_metrics", { from: "2026-12-01", to: "2026-11-01" }, read), { ok: false, error: "dates_invalid", status: 400 });
+  assert.deepEqual(await dispatchMcpTool("apps_breakdown", { dim: "city" }, read), { ok: false, error: "dim_invalid", status: 400 });
+  assert.deepEqual(await dispatchMcpTool("apps_monthly", { from: "2026-1" }, read), { ok: false, error: "dates_invalid", status: 400 });
+});

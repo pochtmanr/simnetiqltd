@@ -6,7 +6,7 @@ import type { BosTranslate } from "@/lib/business-os/t";
 import { workspaceHref, type WorkspaceQuery } from "@/lib/business-os/workspace/filters";
 import type { WorkspaceData } from "@/lib/business-os/workspace/load";
 
-/** The Dashboard's Apps row: RevenueCat MRR, subscriptions, trials and revenue for the period. Cards stay when empty and say why. */
+/** The Dashboard's Apps row: RevenueCat revenue, proceeds, MRR and trials for the period. Cards stay when empty and say why. */
 export function AppsKpis({ query, data, t }: { query: WorkspaceQuery; data: WorkspaceData; t: BosTranslate }) {
   const href = workspaceHref("/admin", query, { section: "subscriptions", metric: null });
   const rc = data.rc && !("error" in data.rc) ? data.rc : null;
@@ -22,10 +22,10 @@ export function AppsKpis({ query, data, t }: { query: WorkspaceQuery; data: Work
   );
   return (
     <div className="bos-kpis">
-      {card(t("sections.rc.mrr"), "mrr", rcMoney(now("mrr"), currency, t))}
-      {card(t("sections.rc.actives"), "actives", rcCount(now("actives")))}
-      {card(t("sections.rc.trials"), "trials", rcCount(now("trials")))}
       {card(t("sections.rc.appRevenue"), "revenue", rcMoney(now("revenue"), currency, t))}
+      {card(t("sections.rc.appProceeds"), "proceeds", rcMoney(now("proceeds"), currency, t))}
+      {card(t("sections.rc.mrr"), "mrr", rcMoney(now("mrr"), currency, t))}
+      {card(t("sections.rc.trials"), "trials", rcCount(now("trials")))}
     </div>
   );
 }

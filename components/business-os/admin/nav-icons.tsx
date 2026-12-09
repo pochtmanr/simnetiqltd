@@ -12,7 +12,7 @@ import {
   NoteIcon,
   ProjectIcon,
   RegistryIcon,
-  RepeatIcon,
+  RevenueCatIcon,
   SalesIcon,
   ServerIcon,
   SettingsIcon,
@@ -58,7 +58,7 @@ export function sectionIcon(section: string, size = 18): ReactNode {
     case "expenses":
       return <ExpenseIcon {...props} />;
     case "subscriptions":
-      return <RepeatIcon {...props} />;
+      return <RevenueCatIcon {...props} />;
     case "accounts":
       return <CashIcon {...props} />;
     case "bank":

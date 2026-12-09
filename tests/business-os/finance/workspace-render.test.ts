@@ -125,13 +125,13 @@ const profile = {
 /** Client sections call useRouter; static rendering has no app router, so give them an inert one. */
 const router = { back() {}, forward() {}, refresh() {}, push() {}, replace() {}, prefetch() {} };
 
-async function html(section: WorkspaceQuery["section"], extra: Partial<WorkspaceData> = {}) {
+async function html(section: WorkspaceQuery["section"], extra: Partial<WorkspaceData> = {}, override: Partial<WorkspaceQuery> = {}) {
   return bosStaticMarkup(
     createElement(
       AppRouterContext.Provider,
       { value: router as never },
       createElement(AdminSection, {
-        query: { ...query, section },
+        query: { ...query, section, ...override },
         data: { ...data, ...extra },
         profile,
         canWrite: true,
@@ -203,7 +203,7 @@ test("source expenses stay read-only and the company checklist counts tagged fil
   assert.match(checklist, /Confirmation statement/);
   assert.match(await html("traffic"), /Distinct users stay with their provider/);
   assert.match(await html("traffic"), /Visitor totals stay unavailable/);
-  // RC Subscriptions without RevenueCat data says so instead of showing zeros.
+  // The RevenueCat tab without RevenueCat data says so instead of showing zeros.
   assert.match(await html("subscriptions"), /RevenueCat figures are unavailable/);
 });
 
@@ -757,23 +757,55 @@ const rcDays = [
   { project: "smscode", chart: "transactions", segment: "total", day: "2026-09-10", value: 8 },
 ];
 
-test("RC Subscriptions shows RevenueCat figures per app with the store split", async () => {
+const rcAgg = (project: string, chart: string, value: number, dim = "total", segment = "total") => ({ project, chart, dim, segment, value });
+const rcPeriod = [
+  rcAgg("doppler", "revenue", 19.57),
+  rcAgg("doppler", "proceeds", 13.7),
+  rcAgg("doppler", "mrr", 112.4),
+  rcAgg("doppler", "actives", 22),
+  rcAgg("doppler", "revenue", 19.57, "store", "app_store"),
+  rcAgg("smscode", "revenue", 40),
+  rcAgg("smscode", "proceeds", 28),
+  rcAgg("smscode", "transactions", 8),
+  rcAgg("smscode", "revenue", 40, "store", "app_store"),
+  rcAgg("smscode", "revenue", 30, "product", "com.simnetiq.smscode.coins20"),
+  rcAgg("smscode", "revenue", 25, "country", "France"),
+];
+const rcMonthly = [
+  { project: "doppler", chart: "mrr", month: "2026-09-01", value: 112.4 },
+  { project: "doppler", chart: "revenue", month: "2026-09-01", value: 19.57 },
+  { project: "smscode", chart: "revenue", month: "2026-09-01", value: 40 },
+];
+
+test("the RevenueCat tab compares apps, with products, countries, stores and history", async () => {
   const day = (iso: string) => iso.slice(0, 10);
-  const rc = { from: day(query.from), to: "2026-09-30", prevFrom: "2026-08-01", prevTo: "2026-08-31", projects: [rcStatus("doppler", new Date().toISOString()), rcStatus("smscode", new Date().toISOString())], days: rcDays };
+  const projects = [rcStatus("doppler", new Date().toISOString()), { ...rcStatus("smscode", new Date().toISOString()), labels: { "com.simnetiq.smscode.coins20": "20 Coins" } }];
+  const rc = { from: day(query.from), to: "2026-09-30", prevFrom: "2026-08-01", prevTo: "2026-08-31", projects, days: rcDays, period: rcPeriod, previous: [], monthly: rcMonthly };
   const markup = await html("subscriptions", { rc });
-  assert.match(markup, /Subscriptions this period/);
+  assert.match(markup, /This period/);
+  assert.match(markup, /Compare apps/);
+  assert.match(markup, /One-time purchases/);
   assert.match(markup, /Doppler VPN/);
   assert.match(markup, /SMS Code/);
+  assert.match(markup, /20 Coins/);
+  assert.match(markup, /France/);
   assert.match(markup, /App Store/);
+  assert.match(markup, /Proceeds/);
+  assert.match(markup, /History and valuation figures/);
+  assert.match(markup, /Download for valuation/);
   assert.match(markup, /Sync now/);
+  // SMS Code alone sells one-time purchases: no subscription block.
+  const sms = await html("subscriptions", { rc }, { project: "smscode" });
+  assert.doesNotMatch(sms, /Compare apps/);
+  assert.doesNotMatch(sms, /MRR at month end/);
   const sales = await html("sales", { rc });
   assert.match(sales, /SMS Code: in-app sales \(RevenueCat\)/);
   assert.match(sales, /Average purchase/);
   assert.match(await html("traffic", { rc }), /Revenue per visitor/);
 });
 
-test("RC Subscriptions says RevenueCat is not connected when no keys are set", async () => {
-  const rc = { from: "2026-09-01", to: "2026-09-30", prevFrom: "2026-08-02", prevTo: "2026-08-31", projects: [{ ...rcStatus("doppler", null), configured: false }, { ...rcStatus("smscode", null), configured: false }], days: [] };
+test("the RevenueCat tab says RevenueCat is not connected when no keys are set", async () => {
+  const rc = { from: "2026-09-01", to: "2026-09-30", prevFrom: "2026-08-02", prevTo: "2026-08-31", projects: [{ ...rcStatus("doppler", null), configured: false }, { ...rcStatus("smscode", null), configured: false }], days: [], period: [], previous: [], monthly: [] };
   assert.match(await html("subscriptions", { rc }), /RevenueCat is not connected/);
   assert.doesNotMatch(await html("sales", { rc }), /in-app sales/);
 });

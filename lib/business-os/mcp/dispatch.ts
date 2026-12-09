@@ -15,6 +15,9 @@ import { readFinanceRpc } from "@/lib/business-os/finance/rpc";
 import { parseTaskBody } from "@/lib/business-os/tasks/body";
 import { signDocumentAccess } from "@/lib/business-os/operations/documents";
 import type { McpTokenKind } from "@/lib/business-os/mcp/auth";
+import { RC_HISTORY_START } from "@/lib/business-os/providers/revenuecat";
+import { loadRcService } from "@/lib/business-os/rc/load";
+import { rcApps, rcBreakdown, rcMetrics, rcMonthly, rcOverview } from "@/lib/business-os/rc/report";
 
 /** Every tool and whether it changes anything. A read token may only call the "read" ones. */
 export const MCP_TOOL_ACCESS = {
@@ -36,6 +39,10 @@ export const MCP_TOOL_ACCESS = {
   calendar_list: "read",
   calendar_save: "write",
   calendar_delete: "write",
+  apps_overview: "read",
+  apps_metrics: "read",
+  apps_breakdown: "read",
+  apps_monthly: "read",
 } as const satisfies Record<string, McpTokenKind>;
 
 export type McpToolName = keyof typeof MCP_TOOL_ACCESS;
@@ -83,6 +90,25 @@ function londonToday(): string {
 
 function documentsStorage() {
   return createSecretClient().storage.from(DOCUMENTS_BUCKET);
+}
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const MONTH = /^\d{4}-\d{2}$/;
+
+/** The app argument: a RevenueCat project slug, or all apps when absent. */
+function appArg(args: Record<string, unknown>): string | null {
+  return text(args.app);
+}
+
+/** A window from the from/to arguments. Defaults to the last finished calendar month. */
+function rcWindowArgs(args: Record<string, unknown>): { from: string; to: string } | null {
+  const today = londonToday();
+  const firstOfMonth = `${today.slice(0, 7)}-01`;
+  const lastMonthEnd = addDays(firstOfMonth, -1);
+  const from = text(args.from) ?? `${lastMonthEnd.slice(0, 7)}-01`;
+  const to = text(args.to) ?? lastMonthEnd;
+  if (!DAY.test(from) || !DAY.test(to) || from > to || from < RC_HISTORY_START) return null;
+  return { from, to };
 }
 
 export async function dispatchMcpTool(tool: string, args: Record<string, unknown>, caller: { actorId: string; kind: McpTokenKind }): Promise<McpResult> {
@@ -189,6 +215,45 @@ export async function dispatchMcpTool(tool: string, args: Record<string, unknown
       if ("error" in parsed) return fail(parsed.error, 400);
       const removed = await readFinanceRpc("delete_calendar_event", { actor_id: actorId, payload: parsed.payload });
       return "error" in removed ? rpcFail(removed.error) : ok(removed.data);
+    }
+
+    case "apps_overview": {
+      const today = londonToday();
+      const rc = await loadRcService({ from: `${today.slice(0, 7)}-01`, to: today }, today);
+      if ("error" in rc) return fail("unavailable", 500);
+      const apps = rcApps(rc, appArg(args));
+      return "error" in apps ? fail(apps.error, 400) : ok(rcOverview(rc, apps.slugs, today));
+    }
+
+    case "apps_metrics": {
+      const window = rcWindowArgs(args);
+      if (!window) return fail("dates_invalid", 400);
+      const rc = await loadRcService(window, londonToday());
+      if ("error" in rc) return fail("unavailable", 500);
+      const apps = rcApps(rc, appArg(args));
+      return "error" in apps ? fail(apps.error, 400) : ok(rcMetrics(rc, apps.slugs, apps.scope));
+    }
+
+    case "apps_breakdown": {
+      const window = rcWindowArgs(args);
+      if (!window) return fail("dates_invalid", 400);
+      const dim = text(args.dim);
+      if (dim !== "product" && dim !== "country" && dim !== "store") return fail("dim_invalid", 400);
+      const rc = await loadRcService(window, londonToday());
+      if ("error" in rc) return fail("unavailable", 500);
+      const apps = rcApps(rc, appArg(args));
+      return "error" in apps ? fail(apps.error, 400) : ok(rcBreakdown(rc, dim, apps.scope));
+    }
+
+    case "apps_monthly": {
+      const from = text(args.from);
+      const to = text(args.to);
+      if ((from && !MONTH.test(from)) || (to && !MONTH.test(to))) return fail("dates_invalid", 400);
+      const today = londonToday();
+      const rc = await loadRcService({ from: `${today.slice(0, 7)}-01`, to: today }, today);
+      if ("error" in rc) return fail("unavailable", 500);
+      const apps = rcApps(rc, appArg(args));
+      return "error" in apps ? fail(apps.error, 400) : ok(rcMonthly(rc, apps.slugs, apps.scope, { from, to }));
     }
 
     case "documents_usage": {

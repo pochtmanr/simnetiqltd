@@ -3,6 +3,9 @@ import type { IdentityProfile } from "@/lib/business-os/auth/authorize";
 import type { AskScope, AskSource } from "@/lib/business-os/ask/types";
 import { userDb } from "@/lib/business-os/brain/read";
 import { readFinanceRpc } from "@/lib/business-os/finance/rpc";
+import { londonDate } from "@/lib/business-os/finance/london";
+import { loadRc } from "@/lib/business-os/rc/load";
+import { rcAskText } from "@/lib/business-os/rc/report";
 import { loadServers } from "@/lib/business-os/servers/load";
 import { headlineMetrics, primaryReport } from "@/lib/business-os/workspace/derive";
 import { parseWorkspaceQuery, type WorkspaceQuery } from "@/lib/business-os/workspace/filters";
@@ -86,6 +89,17 @@ async function figures(profile: IdentityProfile, context: AskContext) {
   context.blocks.push(`<figures period="${period}"${limit ? ` note="${limit}"` : ""}>\n${lines.join("\n")}\n</figures>`);
 }
 
+/** App revenue from RevenueCat: per app the valuation figures and the last 12 months. Part of the money scope. */
+async function apps(context: AskContext) {
+  const today = londonDate(new Date());
+  const rc = await loadRc({ from: `${today.slice(0, 7)}-01`, to: today }, today, { days: false });
+  if ("error" in rc) return;
+  const text = rcAskText(rc, today);
+  if (!text) return;
+  context.sources.push({ kind: "apps", title: "RevenueCat" });
+  context.blocks.push(`<app_revenue source="RevenueCat">\n${text}\n</app_revenue>`);
+}
+
 /** Reads what the chosen scopes allow, matched to the question where there is something to search. */
 export async function gatherContext(profile: IdentityProfile, question: string, scopes: AskScope[]): Promise<AskContext> {
   const context: AskContext = { blocks: [], sources: [] };
@@ -95,6 +109,7 @@ export async function gatherContext(profile: IdentityProfile, question: string, 
     ["notes", (into) => (terms ? notes(profile.userId, terms, into) : Promise.resolve())],
     ["files", (into) => (terms ? files(profile.userId, terms, into) : Promise.resolve())],
     ["money", (into) => figures(profile, into)],
+    ["money", (into) => apps(into)],
     ["servers", (into) => servers(into)],
   ];
   const filled = await Promise.all(
