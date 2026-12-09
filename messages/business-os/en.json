@@ -922,15 +922,6 @@
         "newEventHint": "New event (N)",
         "newEventShort": "New event"
       },
-      "filters": {
-        "label": "Show on the calendar",
-        "bank": "Bank",
-        "on": "On",
-        "off": "Off",
-        "bankAria": "Bank transactions, {on}",
-        "bankHide": "Hide bank transactions",
-        "bankShow": "Show bank transactions"
-      },
       "empty": {
         "inView": "Nothing dated in this {view}.",
         "addWide": "Drag across days or press N to add an event.",
@@ -942,15 +933,6 @@
         "moved": "Moved to {day}",
         "markedDone": "Marked done",
         "deleted": "Event deleted"
-      },
-      "summary": {
-        "aria": "This range",
-        "dueOut": "Due and planned out",
-        "overdue": "Overdue",
-        "adBudget": "Advertising budget",
-        "expectedIn": "Expected in",
-        "paid": "Paid",
-        "none": "None"
       },
       "item": {
         "dateRange": "{start} to {end}",

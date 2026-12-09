@@ -84,8 +84,3 @@ export function legendFor(item: Pick<CalendarItem, "category" | "source">, t: Bo
 export function isSettled(item: Pick<CalendarItem, "status">): boolean {
   return item.status === "done" || item.status === "cancelled";
 }
-
-/** Filter key used by the chips: events filter by category, everything else by source. */
-export function filterKey(item: Pick<CalendarItem, "category" | "source">): string {
-  return item.category ? `category:${item.category}` : `source:${item.source}`;
-}

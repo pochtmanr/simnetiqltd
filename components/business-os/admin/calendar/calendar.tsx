@@ -1,24 +1,23 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { useRouter } from "next/navigation";
 import { businessPost, explainFinanceError } from "@/components/business-os/business-post";
 import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "@/components/business-os/ui/icons";
 import { useToast } from "@/components/business-os/ui/overlay";
-import { Button, ButtonLink, Notice, cx } from "@/components/business-os/ui/primitives";
+import { Button, ButtonLink, Notice } from "@/components/business-os/ui/primitives";
 import { Agenda } from "@/components/business-os/admin/calendar/agenda";
 import { dayShort, monthTitle, useToday } from "@/components/business-os/admin/calendar/clock";
 import { DayPanel } from "@/components/business-os/admin/calendar/day-panel";
 import { EventSheet, type EventSheetState } from "@/components/business-os/admin/calendar/event-sheet";
 import { useBosT } from "@/components/business-os/i18n-provider";
-import { CATEGORY_VISUAL, SOURCE_VISUAL, categoryLegendLabel, filterKey, sourceLegendLabel } from "@/components/business-os/admin/calendar/legend";
+import { sourceLegendLabel } from "@/components/business-os/admin/calendar/legend";
 import { MonthGrid } from "@/components/business-os/admin/calendar/month-grid";
 import type { CalendarActions, EventPrefill } from "@/components/business-os/admin/calendar/parts";
-import { Summary } from "@/components/business-os/admin/calendar/summary";
 import { WeekView } from "@/components/business-os/admin/calendar/week-view";
 import { AGENDA_DAYS, addDays, addMonths, isDay, startOfMonth, viewRange } from "@/lib/business-os/calendar/dates";
 import { withCalendarParams } from "@/lib/business-os/calendar/params";
-import { CALENDAR_CATEGORIES, CALENDAR_SOURCES, type CalendarItem, type CalendarParams, type CalendarView } from "@/lib/business-os/calendar/types";
+import { CALENDAR_SOURCES, type CalendarItem, type CalendarParams, type CalendarView } from "@/lib/business-os/calendar/types";
 import { workspaceHref, type WorkspaceQuery } from "@/lib/business-os/workspace/filters";
 import { humanize } from "@/lib/business-os/workspace/format";
 import type { WorkspaceData } from "@/lib/business-os/workspace/load";
@@ -29,46 +28,6 @@ const VIEWS: [CalendarView, string, string][] = [
   ["week", "week", "W"],
   ["agenda", "agenda", "A"],
 ];
-
-/* ---------- Hidden filters, remembered per browser ---------- */
-
-const HIDDEN_KEY = "bos-calendar-hidden";
-const HIDDEN_EVENT = "bos-calendar-hidden-change";
-let hiddenMemory: string | null = null;
-
-function readHidden(): string {
-  if (hiddenMemory !== null) return hiddenMemory;
-  try {
-    return window.localStorage.getItem(HIDDEN_KEY) ?? "";
-  } catch {
-    return "";
-  }
-}
-
-function writeHidden(keys: string[]) {
-  hiddenMemory = keys.join(",");
-  try {
-    window.localStorage.setItem(HIDDEN_KEY, hiddenMemory);
-  } catch {
-    /* storage can be blocked; the choice still holds for this visit */
-  }
-  window.dispatchEvent(new Event(HIDDEN_EVENT));
-}
-
-function subscribeHidden(callback: () => void) {
-  // Another tab changed the filters: read them from storage again.
-  const onStorage = (event: StorageEvent) => {
-    if (event.key !== null && event.key !== HIDDEN_KEY) return;
-    hiddenMemory = null;
-    callback();
-  };
-  window.addEventListener(HIDDEN_EVENT, callback);
-  window.addEventListener("storage", onStorage);
-  return () => {
-    window.removeEventListener(HIDDEN_EVENT, callback);
-    window.removeEventListener("storage", onStorage);
-  };
-}
 
 /* ---------- Optimistic changes, dropped when fresh data arrives ---------- */
 
@@ -135,7 +94,6 @@ function CalendarBody({
   const anchor = isDay(query.anchor) ? query.anchor : today;
   const view = params.view;
   const range = viewRange(anchor, view);
-  const bankOn = params.layers.includes("bank");
 
   const href = useCallback(
     (nextAnchor: string, patch: Partial<CalendarParams> = {}) => withCalendarParams(workspaceHref("/admin", query, { anchor: nextAnchor }), { ...params, ...patch }),
@@ -158,29 +116,6 @@ function CalendarBody({
       }),
     [loaded, overrides],
   );
-
-  const hiddenRaw = useSyncExternalStore(subscribeHidden, readHidden, () => "");
-  const hidden = useMemo(() => new Set(hiddenRaw.split(",").filter(Boolean)), [hiddenRaw]);
-  const visible = useMemo(() => items.filter((item) => item.source === "bank" || !hidden.has(filterKey(item))), [items, hidden]);
-
-  const chips = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const item of items) {
-      if (item.source === "bank") continue;
-      const key = filterKey(item);
-      counts.set(key, (counts.get(key) ?? 0) + 1);
-    }
-    const list: { key: string; label: string; color: string; count: number }[] = [];
-    for (const category of CALENDAR_CATEGORIES) {
-      const count = counts.get(`category:${category}`);
-      if (count) list.push({ key: `category:${category}`, label: categoryLegendLabel(category, t), color: CATEGORY_VISUAL[category].color, count });
-    }
-    for (const source of CALENDAR_SOURCES) {
-      const count = counts.get(`source:${source}`);
-      if (count) list.push({ key: `source:${source}`, label: sourceLegendLabel(source, t), color: SOURCE_VISUAL[source].color, count });
-    }
-    return list;
-  }, [items, t]);
 
   const [openDay, setOpenDay] = useState<string | null>(null);
   const [sheet, setSheet] = useState<EventSheetState>(null);
@@ -297,7 +232,7 @@ function CalendarBody({
 
   const failedSources = failed.filter((source) => source !== "event");
   const eventsFailed = failed.includes("event");
-  const nothingHere = visible.filter((item) => item.end >= range.from && item.start <= range.to).length === 0;
+  const nothingHere = items.filter((item) => item.end >= range.from && item.start <= range.to).length === 0;
 
   return (
     <div className="bos-cal-root">
@@ -359,47 +294,12 @@ function CalendarBody({
         </div>
       </header>
 
-      <Summary items={visible} range={range} />
-
-      <div className="bos-chips bos-cal-filters" role="group" aria-label={t("sections.calendar.filters.label")}>
-        {chips.map((chip) => {
-          const on = !hidden.has(chip.key);
-          return (
-            <button
-              key={chip.key}
-              type="button"
-              className="bos-chip bos-cal-chip"
-              aria-pressed={on}
-              style={{ "--cal-tone": chip.color } as CSSProperties}
-              onClick={() => writeHidden(on ? [...hidden, chip.key] : [...hidden].filter((key) => key !== chip.key))}
-            >
-              <span className="bos-cal-chip__dot" aria-hidden />
-              {chip.label}
-              <span className="bos-cal-chip__count bos-num">{chip.count}</span>
-            </button>
-          );
-        })}
-        <a
-          href={href(anchor, { layers: bankOn ? [] : ["bank"] })}
-          onClick={navigate(href(anchor, { layers: bankOn ? [] : ["bank"] }))}
-          className={cx("bos-chip bos-cal-chip bos-cal-chip--layer")}
-          data-on={bankOn ? "" : undefined}
-          aria-label={t("sections.calendar.filters.bankAria", { on: bankOn ? t("sections.calendar.filters.on") : t("sections.calendar.filters.off") })}
-          style={{ "--cal-tone": SOURCE_VISUAL.bank.color } as CSSProperties}
-          title={bankOn ? t("sections.calendar.filters.bankHide") : t("sections.calendar.filters.bankShow")}
-        >
-          <span className="bos-cal-chip__dot" aria-hidden />
-          {t("sections.calendar.filters.bank")}
-          <span className="bos-cal-chip__count">{bankOn ? t("sections.calendar.filters.on") : t("sections.calendar.filters.off")}</span>
-        </a>
-      </div>
-
       {view === "month" ? (
-        <MonthGrid anchor={anchor} items={visible} today={today} flashKey={flashKey} actions={actions} />
+        <MonthGrid anchor={anchor} items={items} today={today} flashKey={flashKey} actions={actions} />
       ) : view === "week" ? (
-        <WeekView anchor={anchor} items={visible} today={today} actions={actions} />
+        <WeekView anchor={anchor} items={items} today={today} actions={actions} />
       ) : (
-        <Agenda anchor={anchor} items={visible} today={today} actions={actions} />
+        <Agenda anchor={anchor} items={items} today={today} actions={actions} />
       )}
       {view !== "agenda" && nothingHere ? (
         <p className="bos-caption bos-cal-quiet">
@@ -416,7 +316,7 @@ function CalendarBody({
         <p className="bos-caption bos-cal-keys bos-desktop-only">{t("sections.calendar.keysHint", { write: canWrite ? t("sections.calendar.keysWrite") : "" })}</p>
       ) : null}
 
-      <DayPanel day={openDay} items={visible} today={today} actions={actions} onClose={() => setOpenDay(null)} />
+      <DayPanel day={openDay} items={items} today={today} actions={actions} onClose={() => setOpenDay(null)} />
       <EventSheet state={sheet} projects={projects} onClose={() => setSheet(null)} />
     </div>
   );

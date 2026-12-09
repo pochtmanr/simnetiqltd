@@ -132,12 +132,9 @@ test("an empty agenda invites a new event", () => {
   assert.match(markup, /New event/);
 });
 
-test("the bank layer chip is a link and off by default", () => {
+test("no summary strip or filter chips above the grid", () => {
   const markup = html(loaded(fixtures));
-  const chip = /<a[^>]*class="bos-chip bos-cal-chip bos-cal-chip--layer"[^>]*>/.exec(markup)?.[0] ?? "";
-  assert.match(chip, /href="[^"]*layers=bank/);
-  assert.doesNotMatch(chip, /data-on/);
-  assert.match(markup, /Bank<span class="bos-cal-chip__count">Off<\/span>/);
+  assert.doesNotMatch(markup, /bos-cal-summary|bos-cal-filters|bos-cal-chip\b/);
 });
 
 test("a missing events table names the migration and failed sources by name", () => {

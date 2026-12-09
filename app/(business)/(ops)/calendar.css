@@ -64,45 +64,6 @@
 .bos-cal-quiet { text-align: center; }
 .bos-cal-narrow { display: none; }
 
-/* ---------- Summary strip ---------- */
-
-.bos-cal-summary {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1px;
-  overflow: hidden;
-  border: 1px solid var(--bos-card-border);
-  border-radius: var(--bos-radius-card);
-  background: var(--cal-line);
-}
-@media (min-width: 768px) { .bos-cal-summary { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
-.bos-cal-stat {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 10px 14px;
-  background: var(--bos-card);
-  min-width: 0;
-}
-.bos-cal-stat:first-child { grid-column: span 2; }
-@media (min-width: 768px) { .bos-cal-stat:first-child { grid-column: auto; } }
-.bos-cal-stat dt { font-size: 0.75rem; color: var(--color-text-dim); }
-.bos-cal-stat dd { display: flex; flex-wrap: wrap; column-gap: 10px; font-size: 1rem; font-weight: 600; line-height: 1.5rem; }
-.bos-cal-stat[data-tone="bad"] dd { color: var(--bos-bad); }
-.bos-cal-stat[data-tone="in"] dd { color: var(--bos-ok); }
-.bos-cal-stat__none { color: var(--color-text-dim); font-weight: 400; }
-
-/* ---------- Filter chips ---------- */
-
-.bos-cal-chip { cursor: pointer; background: none; padding-right: 8px; }
-.bos-cal-chip__dot { width: 8px; height: 8px; border-radius: 999px; background: var(--cal-tone); flex: none; }
-.bos-cal-chip__count { font-size: 0.75rem; color: var(--color-text-dim); }
-.bos-cal-chip[aria-pressed="false"] { color: var(--color-text-dim); border-style: dashed; }
-.bos-cal-chip[aria-pressed="false"] .bos-cal-chip__dot { background: transparent; box-shadow: inset 0 0 0 1.5px var(--cal-tone); }
-.bos-cal-chip--layer:not([data-on]) { color: var(--color-text-dim); border-style: dashed; }
-.bos-cal-chip--layer:not([data-on]) .bos-cal-chip__dot { background: transparent; box-shadow: inset 0 0 0 1.5px var(--cal-tone); }
-.bos-cal-chip--layer[data-on] { border-color: var(--cal-tone); background: color-mix(in srgb, var(--cal-tone) 12%, transparent); }
-
 /* ---------- Shared bar look ---------- */
 
 .bos-cal-bar,
