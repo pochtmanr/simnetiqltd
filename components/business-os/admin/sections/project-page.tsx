@@ -1,3 +1,5 @@
+import { ProjectTasksCard } from "@/components/business-os/admin/tasks/project-tasks-card";
+import { londonDate } from "@/lib/business-os/finance/london";
 import { hasProjectLogo, ProjectLogo } from "@/components/project-logo";
 import { KpiCard } from "@/components/business-os/admin/parts";
 import { HubLink } from "@/components/business-os/admin/project-links";
@@ -27,7 +29,7 @@ const HIDDEN_ON_PHONE = new Set<string>(["Websites", "Admin", "Backend", "Hostin
  * One product's page, in the order you work it: is it up and is its data flowing, how is it doing,
  * then where its money, servers and consoles live, each folded so the page reads at a glance.
  */
-export async function ProjectPage({ query, data }: { query: WorkspaceQuery; data: WorkspaceData }) {
+export async function ProjectPage({ query, data, me, canWrite }: { query: WorkspaceQuery; data: WorkspaceData; me: string; canWrite: boolean }) {
   const { dictionary, locale } = await loadBosI18n();
   const t: BosTranslate = (path, vars) => bosT(dictionary, path, vars);
   const stack = PROJECT_STACKS.find((item) => item.slug === query.project);
@@ -139,6 +141,8 @@ export async function ProjectPage({ query, data }: { query: WorkspaceQuery; data
       ) : (
         <Notice>{t("sections.projects.untrackedBody")}</Notice>
       )}
+
+      {tracked ? <ProjectTasksCard tasks={data.tasks} project={stack.slug} projects={data.projects} today={londonDate(new Date())} me={me} canWrite={canWrite} /> : null}
 
       <div className="bos-accs">
         {folds.map((fold, index) => (

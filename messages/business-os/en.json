@@ -960,6 +960,7 @@
           "service_due": "Service due",
           "document": "Document",
           "note": "Note",
+          "task": "Task",
           "bank": "Bank",
           "legacy": "Older event"
         },

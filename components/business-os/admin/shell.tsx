@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { MobileTabBar, NewEntryButton, ProjectSwitcher } from "@/components/business-os/admin/chrome";
 import { CommandPalette, PaletteTrigger } from "@/components/business-os/admin/command-palette";
+import { QuickAddSheet } from "@/components/business-os/admin/tasks/quick-add-sheet";
 import { COMPANY_PANEL_COOKIE, CompanyPanel, CompanyPanelButton, CompanyPanelProvider } from "@/components/business-os/admin/company-panel";
 import { navItem, navItemCopy } from "@/components/business-os/admin/nav";
 import { loadBosI18n } from "@/lib/business-os/dictionaries";
@@ -109,6 +110,7 @@ export async function AdminWorkspace({
             </div>
 
             <CompanyPanel checklist={data.checklist} links={{ records: companyLink("records"), documents: companyLink("documents") }} />
+            {canWrite ? <QuickAddSheet projects={data.projects} me={profile.userId} /> : null}
             <CommandPalette query={query} projects={data.projects} categories={categories} canWrite={canWrite} isOwner={profile.role === "owner"} />
             <MobileTabBar query={query} projects={data.projects} categories={categories} canWrite={canWrite} sourcesAlert={sourcesAlert || (data.serversAlert ?? false)} />
           </CompanyPanelProvider>

@@ -1,7 +1,7 @@
 import "server-only";
 import { selectAll, userDb } from "@/lib/business-os/brain/read";
 import { addDays, calendarWindow, isDay, overlaps } from "@/lib/business-os/calendar/dates";
-import { mapBank, mapDocument, mapEvent, mapExpense, mapLegacy, mapNote, mapRegistration, mapSchedule, type MapContext, type Row } from "@/lib/business-os/calendar/map";
+import { mapBank, mapDocument, mapEvent, mapExpense, mapLegacy, mapNote, mapTask, mapRegistration, mapSchedule, type MapContext, type Row } from "@/lib/business-os/calendar/map";
 import type { CalendarData, CalendarItem, CalendarParams, CalendarSource } from "@/lib/business-os/calendar/types";
 import { londonDate, londonWallToUtc } from "@/lib/business-os/finance/london";
 import type { WorkspaceQuery } from "@/lib/business-os/workspace/filters";
@@ -26,7 +26,7 @@ export async function loadCalendar(query: WorkspaceQuery, params: CalendarParams
   const page = (build: (from: number, to: number) => PromiseLike<{ data: Row[] | null; error: unknown }>) => selectAll<Row>(build, CALENDAR_SOURCE_LIMIT);
   const inWindow = (column: string) => `and(${column}.gte.${from},${column}.lte.${to})`;
 
-  const [projects, events, expenses, schedules, registrations, documents, notes, legacy, bank] = await Promise.all([
+  const [projects, events, expenses, schedules, registrations, documents, notes, tasks, legacy, bank] = await Promise.all([
     db.from("projects").select("id, slug"),
     page((a, b) =>
       db
@@ -77,6 +77,17 @@ export async function loadCalendar(query: WorkspaceQuery, params: CalendarParams
         .range(a, b),
     ),
     page((a, b) => db.from("notes").select("id, project_id, title, created_at").gte("created_at", fromTs).lt("created_at", toTs).order("created_at").order("id").range(a, b)),
+    page((a, b) =>
+      db
+        .from("tasks")
+        .select("id, project_id, title, due_on, status")
+        .neq("status", "cancelled")
+        // Open tasks due before the window are still to do, so they load too and stay in Overdue.
+        .or([inWindow("due_on"), `and(due_on.lt.${from},status.in.(open,doing))`].join(","))
+        .order("due_on")
+        .order("id")
+        .range(a, b),
+    ),
     page((a, b) => db.from("timeline_events").select("id, project_id, title, occurs_on").gte("occurs_on", from).lte("occurs_on", to).order("occurs_on").order("id").range(a, b)),
     params.layers.includes("bank")
       ? page((a, b) =>
@@ -108,6 +119,7 @@ export async function loadCalendar(query: WorkspaceQuery, params: CalendarParams
     [registrations, ["renewal", "service_due"], mapRegistration],
     [documents, ["document"], mapDocument],
     [notes, ["note"], mapNote],
+    [tasks, ["task"], mapTask],
     [legacy, ["legacy"], mapLegacy],
     [bank, ["bank"], mapBank],
   ];

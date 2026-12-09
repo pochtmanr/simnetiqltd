@@ -106,6 +106,10 @@ function CalendarBody({
     setOverridesFor(loaded);
     setOverrides({});
   }
+  const overridesRef = useRef(overrides);
+  useEffect(() => {
+    overridesRef.current = overrides;
+  });
   const items = useMemo(
     () =>
       loaded.flatMap((item) => {
@@ -170,7 +174,26 @@ function CalendarBody({
         const change = moveChange(item, days);
         void update(item, change, { startsOn: change.start, endsOn: change.end }, t("sections.calendar.toast.moved", { day: dayShort(change.start) }));
       },
-      markDone: (item) => void update(item, { status: "done" }, { status: "done" }, t("sections.calendar.toast.markedDone")),
+      markDone: (item) => {
+        if (item.source !== "task") return void update(item, { status: "done" }, { status: "done" }, t("sections.calendar.toast.markedDone"));
+        // Tasks save through the tasks API; show it done now and put it back if that fails.
+        const previous = overridesRef.current[item.id];
+        setOverrides((current) => ({ ...current, [item.id]: { ...current[item.id], status: "done" } }));
+        void businessPost("/api/business-os/tasks", { id: item.sourceId, status: "done" }).then((response) => {
+          if (!response.ok) {
+            setOverrides((current) => {
+              const next = { ...current };
+              if (previous) next[item.id] = previous;
+              else delete next[item.id];
+              return next;
+            });
+            toast(explainFinanceError(response.payload), "bad");
+            return;
+          }
+          toast(t("sections.calendar.toast.markedDone"));
+          router.refresh();
+        });
+      },
       deleteEvent: async (item) => {
         if (!item.record) return false;
         const response = await businessPost("/api/business-os/calendar/events/delete", { id: item.record.id });

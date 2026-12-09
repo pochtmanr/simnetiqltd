@@ -20,6 +20,7 @@ export const CALENDAR_SOURCES = [
   "service_due", // service_registrations.due_on
   "document", // documents.document_on
   "note", // notes.created_at
+  "task", // tasks.due_on (open ones carry forward as overdue)
   "bank", // bank_transactions.completed_at (layer, off by default)
   "legacy", // timeline_events (older one-day manual events, read-only here)
 ] as const;

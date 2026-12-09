@@ -53,6 +53,12 @@ function ItemCard({ item, actions }: { item: CalendarItem; actions: CalendarActi
             {tab ? t("sections.calendar.dayPanel.openInTab", { tab }) : t("sections.calendar.dayPanel.openInItsTab")}
           </ButtonLink>
         ) : null}
+        {actions.canWrite && item.source === "task" && !isSettled(item) ? (
+          <Button size="sm" onClick={() => actions.markDone(item)}>
+            <CheckIcon size={14} />
+            {t("sections.calendar.dayPanel.markDone")}
+          </Button>
+        ) : null}
         {canEdit ? (
           <>
             <Button size="sm" onClick={() => actions.editEvent(item)}>

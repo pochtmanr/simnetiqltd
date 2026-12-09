@@ -82,11 +82,13 @@ function NextSteps({ tasks, projects, href, t }: { tasks: WorkspaceData["tasks"]
       ) : (
         <ul className="bos-rows">
           {open.slice(0, 5).map((task) => (
-            <li key={task.id} className="bos-row">
-              <span className="bos-row__main">
-                <span className="bos-row__title">{task.title}</span>
-                <TaskMeta task={task} today={today} projects={projects} />
-              </span>
+            <li key={task.id}>
+              <a className="bos-row" href={`${href}&task=${task.id}`}>
+                <span className="bos-row__main">
+                  <span className="bos-row__title">{task.title}</span>
+                  <TaskMeta task={task} today={today} projects={projects} />
+                </span>
+              </a>
             </li>
           ))}
         </ul>

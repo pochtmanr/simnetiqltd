@@ -16,7 +16,12 @@ export type CommandItem = {
   project?: string;
   /** Searched as well as the label and hint. */
   keywords: string;
-} & ({ href: string; entry?: never; panel?: never } | { entry: "expense" | "manual_income"; href?: never; panel?: never } | { panel: "company"; href?: never; entry?: never });
+} & (
+  | { href: string; entry?: never; panel?: never; action?: never }
+  | { entry: "expense" | "manual_income"; href?: never; panel?: never; action?: never }
+  | { panel: "company"; href?: never; entry?: never; action?: never }
+  | { action: "task"; href?: never; entry?: never; panel?: never }
+);
 
 const BASE = "/admin" as const;
 
@@ -26,7 +31,7 @@ export function commandItems(query: WorkspaceQuery, canWrite: boolean, t: BosTra
     ? [
         { id: "new-expense", group: "actions", section: "expenses", label: t("chrome.palette.newExpense"), hint: t("chrome.expenseCaption"), keywords: "add cost bill", entry: "expense" },
         { id: "new-income", group: "actions", section: "sales", label: t("chrome.palette.newIncome"), hint: t("chrome.incomeCaption"), keywords: "add revenue", entry: "manual_income" },
-        { id: "new-task", group: "actions", section: "tasks", label: t("chrome.palette.newTask"), hint: t("chrome.palette.newTaskHint"), keywords: "todo", href: go("tasks") },
+        { id: "new-task", group: "actions", section: "tasks", label: t("chrome.palette.newTask"), hint: t("chrome.palette.newTaskHint"), keywords: "todo задача", action: "task" },
         { id: "new-note", group: "actions", section: "notes", label: t("chrome.palette.newNote"), hint: t("chrome.palette.newNoteHint"), keywords: "write", href: go("notes") },
         { id: "upload", group: "actions", section: "documents", label: t("chrome.palette.upload"), hint: t("chrome.palette.uploadHint"), keywords: "file document", href: go("documents") },
       ]

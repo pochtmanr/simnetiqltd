@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { eventRecord, mapBank, mapDocument, mapEvent, mapExpense, mapLegacy, mapNote, mapRegistration, mapSchedule, type MapContext } from "@/lib/business-os/calendar/map";
+import { eventRecord, mapBank, mapDocument, mapEvent, mapExpense, mapLegacy, mapNote, mapRegistration, mapTask, mapSchedule, type MapContext } from "@/lib/business-os/calendar/map";
 
 const ctx: MapContext = {
   projectById: new Map([["p1", "acme"]]),
@@ -164,4 +164,13 @@ test("bank: sign gives direction, amount is absolute", () => {
   const [incoming] = mapBank({ id: "b2", completed_at: "2026-11-02T10:00:00Z", amount: "100", currency: "GBP", description: "Stripe payout", counterparty: null }, ctx);
   assert.deepEqual([incoming.direction, incoming.amount, incoming.title], ["in", "100", "Stripe payout"]);
   assert.deepEqual(mapBank({ id: "b3", completed_at: null, amount: "1" }, ctx), []);
+});
+
+test("tasks sit on their due date, carry forward while open, and leave out cancelled ones", () => {
+  const [late] = mapTask({ id: "t1", title: "Pay VAT", due_on: "2020-01-01", status: "open", project_id: null }, ctx);
+  assert.deepEqual([late.source, late.start, late.status, late.href], ["task", "2020-01-01", "overdue", "/admin?section=tasks&task=t1"]);
+  assert.equal(mapTask({ id: "t2", title: "Ship", due_on: "2999-01-01", status: "doing" }, ctx)[0].status, "planned");
+  assert.equal(mapTask({ id: "t3", title: "Done", due_on: "2020-01-01", status: "done" }, ctx)[0].status, "done");
+  assert.equal(mapTask({ id: "t4", title: "Dropped", due_on: "2020-01-01", status: "cancelled" }, ctx).length, 0);
+  assert.equal(mapTask({ id: "t5", title: "No date", due_on: null, status: "open" }, ctx).length, 0);
 });

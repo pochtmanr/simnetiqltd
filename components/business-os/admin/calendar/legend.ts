@@ -27,6 +27,7 @@ const SOURCE_TAB_NAV: Partial<Record<CalendarSource, string>> = {
   service_due: "registrations",
   document: "documents",
   note: "notes",
+  task: "tasks",
   bank: "bank",
 };
 
@@ -40,6 +41,7 @@ export const SOURCE_VISUAL: Record<CalendarSource, LegendEntry> = {
   service_due: { color: "color-mix(in srgb, var(--bos-series-1) 45%, var(--bos-muted))", glyph: "Svc" },
   document: { color: "var(--bos-series-6)", glyph: "Doc" },
   note: { color: "color-mix(in srgb, var(--bos-series-4) 45%, var(--bos-muted))", glyph: "Note" },
+  task: { color: "var(--bos-series-5)", glyph: "Task" },
   bank: { color: "var(--bos-info)", glyph: "Bank" },
   legacy: { color: "var(--bos-muted)", glyph: "Old" },
 };

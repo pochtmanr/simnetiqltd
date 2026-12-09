@@ -21,7 +21,8 @@ import {
   ProjectIcon,
   SunIcon,
 } from "@/components/business-os/admin/nav-icons";
-import { MonitorIcon } from "@/components/business-os/ui/icons";
+import { CheckCircleIcon, MonitorIcon } from "@/components/business-os/ui/icons";
+import { openTaskQuickAdd } from "@/components/business-os/admin/tasks/quick-add-sheet";
 import { MenuLink, Popover, Sheet, useSheetClose } from "@/components/business-os/ui/overlay";
 import { Button } from "@/components/business-os/ui/primitives";
 import { useTheme, type ThemeChoice } from "@/components/theme-provider";
@@ -284,6 +285,7 @@ export function MobileTabBar({
             [
               ["expense", t("chrome.expense"), t("chrome.expenseCaption"), <ExpenseIcon key="e" />],
               ["manual_income", t("chrome.income"), t("chrome.incomeCaption"), <IncomeIcon key="i" />],
+              ["task", t("chrome.task"), t("chrome.taskCaption"), <CheckCircleIcon key="t" />],
             ] as const
           ).map(([kind, label, caption, icon]) => (
             <button
@@ -292,7 +294,8 @@ export function MobileTabBar({
               className="bos-row"
               onClick={() => {
                 setSheet(null);
-                setEntry(kind);
+                if (kind === "task") openTaskQuickAdd({ project: query.project });
+                else setEntry(kind);
               }}
             >
               {icon}

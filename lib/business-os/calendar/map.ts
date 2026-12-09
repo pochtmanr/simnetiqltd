@@ -40,6 +40,7 @@ export const HREF = {
   records: "/admin?section=records",
   bank: "/admin?section=bank",
   note: (id: string) => `/admin?section=notes&note=${encodeURIComponent(id)}`,
+  task: (id: string) => `/admin?section=tasks&task=${encodeURIComponent(id)}`,
 } as const;
 
 function linkHref(kind: CalendarLinkKind | null, id: string | null): string | null {
@@ -220,6 +221,16 @@ export function mapNote(row: Row, ctx: MapContext): CalendarItem[] {
   const title = text(row.title);
   if (!id || !on || !title) return [];
   return [item({ source: "note", sourceId: id, title, start: on, status: "done", projectSlug: project(row, ctx), href: HREF.note(id) })];
+}
+
+/** A task on its due date. Open ones past due stay as overdue; cancelled ones are left out. */
+export function mapTask(row: Row, ctx: MapContext): CalendarItem[] {
+  const id = text(row.id);
+  const on = day(row.due_on);
+  const title = text(row.title);
+  if (!id || !on || !title || row.status === "cancelled") return [];
+  const status = row.status === "done" ? "done" : on < ctx.today ? "overdue" : "planned";
+  return [item({ source: "task", sourceId: id, title, start: on, status, projectSlug: project(row, ctx), href: HREF.task(id) })];
 }
 
 /** An older one-day timeline_events row; read-only here. */
