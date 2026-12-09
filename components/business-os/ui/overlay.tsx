@@ -253,8 +253,9 @@ export function MenuLink({ href, children, current, icon }: { href: string; chil
 
 /* ---------- Toast ---------- */
 
-type Toast = { id: number; tone: "ok" | "bad"; text: string };
-type ToastApi = (text: string, tone?: "ok" | "bad") => void;
+export type ToastAction = { label: string; onClick: () => void };
+type Toast = { id: number; tone: "ok" | "bad"; text: string; action?: ToastAction };
+type ToastApi = (text: string, tone?: "ok" | "bad", action?: ToastAction) => void;
 
 const ToastContext = createContext<ToastApi>(() => {});
 export const useToast = () => useContext(ToastContext);
@@ -262,12 +263,13 @@ export const useToast = () => useContext(ToastContext);
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const counter = useRef(0);
-  const push = useCallback<ToastApi>((text, tone = "ok") => {
+  const push = useCallback<ToastApi>((text, tone = "ok", action) => {
     counter.current += 1;
     const id = counter.current;
-    setToasts((list) => [...list.slice(-2), { id, tone, text }]);
-    window.setTimeout(() => setToasts((list) => list.filter((toast) => toast.id !== id)), tone === "bad" ? 7000 : 4000);
+    setToasts((list) => [...list.slice(-2), { id, tone, text, action }]);
+    window.setTimeout(() => setToasts((list) => list.filter((toast) => toast.id !== id)), tone === "bad" ? 7000 : action ? 6000 : 4000);
   }, []);
+  const dismiss = (id: number) => setToasts((list) => list.filter((toast) => toast.id !== id));
   return (
     <ToastContext.Provider value={push}>
       {children}
@@ -276,6 +278,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div key={toast.id} className={cx("bos-toast")} data-tone={toast.tone}>
             {toast.tone === "ok" ? <CheckCircleIcon /> : <XCircleIcon />}
             <span className="min-w-0 flex-1">{toast.text}</span>
+            {toast.action ? (
+              <button
+                type="button"
+                className="bos-toast__action"
+                onClick={() => {
+                  toast.action?.onClick();
+                  dismiss(toast.id);
+                }}
+              >
+                {toast.action.label}
+              </button>
+            ) : null}
           </div>
         ))}
       </div>

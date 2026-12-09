@@ -43,6 +43,7 @@ export function DateField({
   defaultTime = "09:00",
   placeholder,
   clearable = true,
+  onChange,
 }: {
   name: string;
   id?: string;
@@ -51,11 +52,17 @@ export function DateField({
   defaultTime?: string;
   placeholder?: string;
   clearable?: boolean;
+  /** Called with the picked day, or "" when cleared. */
+  onChange?: (value: string) => void;
 }) {
   const t = useBosT();
   const locale = useBosLocale();
   const resolvedPlaceholder = placeholder ?? t("format.periodPanel.pickDate");
-  const [value, setValue] = useState(defaultValue ?? "");
+  const [value, setStoredValue] = useState(defaultValue ?? "");
+  const setValue = (next: string) => {
+    setStoredValue(next);
+    onChange?.(next);
+  };
   const [time, setTime] = useState(defaultTime);
   return (
     <div className="flex items-stretch gap-2">

@@ -190,7 +190,9 @@
     },
     "newEntryFull": "New entry",
     "account": "Account",
-    "primaryNav": "Main navigation"
+    "primaryNav": "Main navigation",
+    "task": "Task",
+    "taskCaption": "Something to do, for you, a teammate or the agent"
   },
   "auth": {
     "signIn": "Sign in",
@@ -1083,37 +1085,172 @@
     "tasks": {
       "loadError": "Tasks could not be loaded. Reload the page.",
       "errors": {
-        "invalid_body": "Check the title and the date, then try again.",
-        "forbidden": "This membership cannot change tasks."
+        "invalid_body": "That change could not be saved. Check the fields and try again.",
+        "forbidden": "This membership cannot change tasks.",
+        "task_title_invalid": "A task needs a title of up to 200 characters.",
+        "task_notes_invalid": "Notes can be up to 5,000 characters.",
+        "task_date_invalid": "That date is not valid.",
+        "task_status_invalid": "That status is not valid.",
+        "task_assignee_invalid": "That person is not on the team.",
+        "task_project_invalid": "That project no longer exists.",
+        "task_priority_invalid": "That priority is not valid.",
+        "task_checklist_invalid": "A checklist item needs text of up to 200 characters, and up to 50 items.",
+        "task_recurrence_invalid": "A repeating task needs a due date.",
+        "task_link_invalid": "That note or file could not be linked.",
+        "task_missing": "This task was deleted elsewhere.",
+        "generic": "Something went wrong. Try again."
       },
       "toast": {
         "added": "Task added",
-        "reopened": "Task reopened",
         "done": "Task done",
-        "deleted": "Task deleted"
+        "reopened": "Task reopened",
+        "deleted": "Task deleted",
+        "undo": "Undo",
+        "open": "Open",
+        "nextScheduled": "Done. Next one on {date}",
+        "moved": "Moved to {column}"
       },
-      "placeholder": "What needs doing next?",
-      "taskLabel": "Task",
-      "dueLabel": "Due date",
-      "assigneeLabel": "Who does it",
-      "forMe": "For me",
-      "forAgent": "For the agent",
-      "projectLabel": "Project",
-      "wholeCompany": "Whole company",
-      "add": "Add",
-      "todoTitle": "To do",
+      "quick": {
+        "label": "New task",
+        "placeholder": "Add a task, e.g. “Pay VAT fri #project !1”",
+        "placeholderShort": "Add a task",
+        "add": "Add task",
+        "help": "Quick add shortcuts",
+        "helpDate": "Dates: today, tomorrow, fri, next mon, dec 12, in 3 days, next week",
+        "helpProject": "#project puts it in a project",
+        "helpWho": "@agent gives it to the agent; @name to a teammate; @me to you",
+        "helpPriority": "!1 urgent, !2 high, !3 low",
+        "remove": "Remove {label}"
+      },
+      "filters": {
+        "label": "Show",
+        "all": "All",
+        "mine": "Mine",
+        "agent": "Agent",
+        "project": "Project",
+        "allProjects": "All projects"
+      },
+      "views": {
+        "label": "View",
+        "list": "List",
+        "board": "Board"
+      },
+      "groups": {
+        "overdue": "Overdue",
+        "today": "Today",
+        "week": "Next 7 days",
+        "later": "Later",
+        "nodate": "No date",
+        "done": "Done"
+      },
+      "status": {
+        "label": "Status",
+        "open": "To do",
+        "doing": "In progress",
+        "done": "Done",
+        "cancelled": "Cancelled"
+      },
+      "priority": {
+        "label": "Priority",
+        "none": "None",
+        "low": "Low",
+        "high": "High",
+        "urgent": "Urgent"
+      },
+      "assignee": {
+        "label": "Assignee",
+        "agent": "Agent",
+        "nobody": "Unassigned",
+        "you": "{name} (you)"
+      },
+      "board": {
+        "empty": "Nothing here",
+        "count": "{n}"
+      },
+      "fields": {
+        "title": "Title",
+        "notes": "Notes",
+        "notesPlaceholder": "Details, links, context. Markdown works.",
+        "write": "Write",
+        "preview": "Preview",
+        "due": "Due",
+        "project": "Project",
+        "wholeCompany": "Whole company",
+        "repeat": "Repeat",
+        "repeatOff": "Doesn’t repeat",
+        "repeatNeedsDate": "Set a due date to repeat this task.",
+        "every": "Every",
+        "freq": {
+          "daily": "Every day",
+          "weekly": "Every week",
+          "monthly": "Every month",
+          "yearly": "Every year"
+        },
+        "units": {
+          "daily": "days",
+          "weekly": "weeks",
+          "monthly": "months",
+          "yearly": "years"
+        },
+        "repeatEvery": "Every {n} {unit}",
+        "checklist": "Checklist",
+        "checklistAdd": "Add an item",
+        "checklistRemove": "Remove {text}",
+        "checklistToggle": "Tick {text}",
+        "links": "Linked",
+        "linkNote": "Note",
+        "linkFile": "File",
+        "linkAdd": "Link a note or file",
+        "linkSearch": "Search notes and files by title",
+        "linkNone": "Nothing found",
+        "unlink": "Unlink {title}",
+        "created": "Created {date}",
+        "completed": "Completed {date}"
+      },
+      "menu": {
+        "more": "More actions for {title}",
+        "open": "Open",
+        "start": "Start",
+        "stop": "Back to To do",
+        "done": "Mark done",
+        "reopen": "Reopen",
+        "cancel": "Cancel task",
+        "delete": "Delete"
+      },
+      "swipe": {
+        "done": "Done",
+        "doing": "Start",
+        "stop": "To do",
+        "delete": "Delete"
+      },
+      "empty": {
+        "title": "Nothing open",
+        "body": "Add the next step above, or ask the agent to plan the week.",
+        "filtered": "No tasks here",
+        "filteredBody": "Nothing matches this filter.",
+        "readOnly": "Tasks for the team and the agent will show here."
+      },
+      "sheetTitle": "Task",
       "openMeta": "{n} open",
-      "emptyTitle": "Nothing open",
-      "emptyBody": "Add the next step above, or ask the agent to plan the week.",
-      "doneTitle": "Done and cancelled ({n})",
       "markDone": "Mark {title} done",
       "reopen": "Reopen {title}",
       "delete": "Delete {title}",
+      "projectCard": {
+        "title": "Tasks",
+        "all": "All tasks",
+        "empty": "No open tasks for this project."
+      },
       "meta": {
         "overdueSince": "Overdue since {date}",
         "due": "Due {date}",
+        "today": "Today",
+        "tomorrow": "Tomorrow",
         "forAgent": "For the agent",
-        "inProgress": "In progress"
+        "inProgress": "In progress",
+        "checklist": "{done} of {total} done",
+        "repeats": "Repeats",
+        "linked": "Has a linked note or file",
+        "hasNotes": "Has notes"
       }
     },
     "checklist": {

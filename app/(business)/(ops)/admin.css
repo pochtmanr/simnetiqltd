@@ -1264,6 +1264,9 @@ button.bos-row:hover, a.bos-row:hover { background: var(--bos-hover); }
 }
 .bos-toast[data-tone="ok"] svg { color: var(--bos-ok); }
 .bos-toast[data-tone="bad"] svg { color: var(--bos-bad); }
+.bos-toast__action { flex: none; min-height: 36px; margin: -6px -6px -6px 0; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--bos-accent); font: inherit; font-weight: 600; cursor: pointer; }
+.bos-toast__action:hover { background: var(--bos-hover); }
+@media (pointer: coarse) { .bos-toast__action { min-height: 44px; } }
 
 /* ---------- Markdown ---------- */
 
@@ -1400,21 +1403,6 @@ button.bos-row:hover, a.bos-row:hover { background: var(--bos-hover); }
   .bos-guide__text { columns: 2; column-gap: 40px; }
 }
 
-.bos-task { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--color-border); }
-.bos-task:last-child { border-bottom: 0; }
-.bos-task__title { font-size: 0.9375rem; font-weight: 500; overflow-wrap: anywhere; }
-.bos-task[data-closed] .bos-task__title { text-decoration: line-through; color: var(--color-text-dim); }
-.bos-task__check { display: grid; place-items: center; width: 28px; height: 28px; margin-top: -2px; border: 0; border-radius: 999px; background: none; color: var(--color-text-dim); cursor: pointer; transition: color var(--motion-fast) ease, background-color var(--motion-fast) ease; }
-.bos-task__check:hover { background: var(--bos-hover); color: var(--bos-ok); }
-.bos-task__check[aria-pressed="true"] { color: var(--bos-ok); }
-.bos-task-add { display: grid; gap: 8px; }
-.bos-tasks { display: grid; gap: 24px; align-items: start; }
-.bos-tasks > * { min-width: 0; grid-column: 1 / -1; }
-@container main (min-width: 1300px) {
-  .bos-tasks { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
-  .bos-tasks > .bos-tasks__list { grid-column: auto; }
-}
-@media (min-width: 900px) { .bos-task-add { grid-template-columns: minmax(0, 1fr) auto auto auto auto; align-items: center; } }
 
 /* ---------- Confirmation dialog ---------- */
 
@@ -2019,7 +2007,6 @@ button.bos-notes-start__card:hover { background: var(--bos-hover); border-color:
   .bos-kpis { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
 
   /* Inputs keep a readable width and their controls stay next to them. */
-  .bos-task-add { grid-template-columns: minmax(0, 640px) auto auto auto auto; justify-content: start; }
   .bos-bank-filters { grid-template-columns: minmax(0, 480px) auto auto; justify-content: start; }
 
   /* Label-and-figure lists and logs: capped, so the figure stays near its label. */
