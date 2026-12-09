@@ -97,3 +97,9 @@ test("the last date wins, and a title of only tokens keeps the text", () => {
   assert.equal(parsed.title, "Move fri meeting to");
   assert.equal(parse("tomorrow").title, "tomorrow");
 });
+
+test("a name like Tom is not read as a date", () => {
+  const parsed = parseQuickAdd("Call Tom about invoice", { today: "2026-12-09", projects: [], members: [] });
+  assert.equal(parsed.title, "Call Tom about invoice");
+  assert.equal(parsed.dueOn, null);
+});

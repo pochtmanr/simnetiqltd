@@ -128,6 +128,9 @@ test("next_task_due keeps the day of month and steps past the given date", async
   assert.equal(await nextDue("2026-12-09", { freq: "weekly", interval: 2 }, "2026-12-01"), "2026-12-23");
   assert.equal(await nextDue("2024-02-29", { freq: "yearly", interval: 1, day: 29 }, "2024-02-29"), "2025-02-28");
   assert.equal(await nextDue("2026-11-15", { freq: "monthly", interval: 3, day: 15 }, "2026-11-15"), "2027-02-15");
+  // Years overdue still closes: days and weeks jump instead of stepping.
+  assert.equal(await nextDue("2020-01-01", { freq: "daily", interval: 1 }, "2026-12-09"), "2026-12-10");
+  assert.equal(await nextDue("2020-01-01", { freq: "weekly", interval: 1 }, "2026-12-09"), "2026-12-16");
 });
 
 test("completing a repeating task creates the next one once, with the checklist reset", async () => {
@@ -151,6 +154,10 @@ test("completing a repeating task creates the next one once, with the checklist 
   const again = await save(OWNER, { id: task.id, status: "done" });
   assert.equal(again.next, undefined);
   assert.equal((await list(OWNER)).filter((row) => row.recurredFrom === task.id).length, 1);
+
+  const moved = await save(OWNER, { id: next.id, due_on: "2099-03-20" });
+  assert.equal(moved.recurrence.day, 20);
+  assert.equal((await save(OWNER, { id: next.id, status: "done" })).next.dueOn, "2099-04-20");
 
   const cleared = await save(OWNER, { id: next.id, recurrence: null });
   assert.equal(cleared.recurrence, null);

@@ -171,10 +171,25 @@ export function useTaskStore(loaded: TaskRow[]) {
 
   useEffect(() => {
     const pending = deletes.current;
+    // Leaving the page: the normal post first fetches a CSRF token, which a closing page never gets to send.
+    // Send with keepalive and the token from the cookie instead, so the delete survives the navigation.
     const flush = () => {
-      for (const { timer, send } of [...pending.values()]) {
+      const raw = document.cookie.split("; ").find((row) => row.startsWith("bos_csrf="));
+      const csrf = raw ? decodeURIComponent(raw.slice("bos_csrf=".length)) : "";
+      for (const [id, { timer, send }] of [...pending.entries()]) {
         window.clearTimeout(timer);
-        send();
+        if (!csrf) {
+          send();
+          continue;
+        }
+        pending.delete(id);
+        void fetch("/api/business-os/tasks/delete", {
+          method: "POST",
+          keepalive: true,
+          credentials: "same-origin",
+          headers: { "content-type": "application/json", "x-business-os-csrf": csrf },
+          body: JSON.stringify({ taskId: id }),
+        });
       }
     };
     window.addEventListener("pagehide", flush);

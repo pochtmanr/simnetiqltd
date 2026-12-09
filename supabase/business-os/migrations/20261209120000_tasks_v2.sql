@@ -62,6 +62,11 @@ begin
     raise exception 'task_recurrence_invalid' using errcode = '22023';
   end if;
   base_month := extract(year from due)::integer * 12 + extract(month from due)::integer - 1;
+  -- Days and weeks are a fixed length: jump straight past `after` so a long-overdue task can still close.
+  if freq in ('daily', 'weekly') then
+    step := step * (case when freq = 'weekly' then 7 else 1 end);
+    return due + step * (greatest(after - due, -1) / step + 1);
+  end if;
   loop
     n := n + 1;
     if n > 1000 then
@@ -328,6 +333,10 @@ begin
       perform business_os.next_task_due(t.due_on, rule, t.due_on); -- validates the rule
       t.recurrence := rule;
     end if;
+  end if;
+  -- Moving the due date moves the series with it: monthly and yearly copies follow the new day.
+  if payload ? 'due_on' and not payload ? 'recurrence' and t.recurrence is not null and t.due_on is not null then
+    t.recurrence := jsonb_set(t.recurrence, '{day}', to_jsonb(extract(day from t.due_on)::integer));
   end if;
   if t.recurrence is not null and t.due_on is null then
     raise exception 'task_recurrence_invalid' using errcode = '22023';

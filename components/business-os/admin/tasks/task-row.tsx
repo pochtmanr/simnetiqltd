@@ -108,6 +108,8 @@ export function TaskItem({ task, context, variant = "row", itemProps }: { task: 
   };
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    // A moved touch or a long-press fires no click, so a flag left from the last gesture must not eat this tap.
+    swallowClick.current = false;
     if (event.pointerType !== "touch" || !swipeable) return;
     const state = { x: event.clientX, y: event.clientY, base: revealed ? -REVEAL : 0, axis: null as "x" | "y" | null, timer: 0, pressed: false };
     state.timer = window.setTimeout(() => {

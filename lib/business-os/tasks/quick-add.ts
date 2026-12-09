@@ -110,8 +110,8 @@ const date = (value: string | null) => (value ? ({ kind: "date", value } as cons
 const RULES: Rule[] = [
   { pattern: new RegExp(`${START}${PREP}(\\d{4})-(\\d{2})-(\\d{2})${END}`, "giu"), read: (m) => date(validDate(Number(m[1]), Number(m[2]), Number(m[3]))) },
   { pattern: new RegExp(`${START}(?:day after tomorrow|послезавтра)${END}`, "giu"), read: (_, c) => date(addDays(c.today, 2)) },
-  { pattern: new RegExp(`${START}${PREP}(?:today|tod|tonight|сегодня)${END}`, "giu"), read: (_, c) => date(c.today) },
-  { pattern: new RegExp(`${START}${PREP}(?:tomorrow|tmrw|tmr|tom|завтра)${END}`, "giu"), read: (_, c) => date(addDays(c.today, 1)) },
+  { pattern: new RegExp(`${START}${PREP}(?:today|tonight|сегодня)${END}`, "giu"), read: (_, c) => date(c.today) },
+  { pattern: new RegExp(`${START}${PREP}(?:tomorrow|tmrw|tmr|завтра)${END}`, "giu"), read: (_, c) => date(addDays(c.today, 1)) },
   {
     pattern: new RegExp(`${START}(?:in|через)\\s+(\\d{1,3}\\s+)?(days?|weeks?|months?|день|дня|дней|неделю|недели|недель|месяц|месяца|месяцев)${END}`, "giu"),
     read: (m, c) => date(unitDays(m[2].toLowerCase(), m[1] ? Number(m[1]) : 1, c.today)),
