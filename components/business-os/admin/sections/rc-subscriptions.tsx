@@ -1,22 +1,29 @@
 import type { ReactNode } from "react";
 import { KpiCard, percentDelta } from "@/components/business-os/admin/parts";
+import { RcChartCard, RcCsvLink, RcExploreProvider, RcKpi, RcTable, type RcColumn } from "@/components/business-os/admin/sections/rc-explore";
 import { RcSyncButton } from "@/components/business-os/admin/sections/rc-sync-button";
-import { SeriesChart, type ChartRow } from "@/components/business-os/ui/charts";
+import type { ChartRow } from "@/components/business-os/ui/charts";
 import { ChevronDownIcon, DownloadIcon, ExternalIcon, RevenueCatIcon } from "@/components/business-os/ui/icons";
-import { ButtonLink, Card, CardHead, EmptyState, Notice, Section, StatusPill } from "@/components/business-os/ui/primitives";
+import { ButtonLink, Card, EmptyState, Notice, Section, StatusPill } from "@/components/business-os/ui/primitives";
 import { loadBosI18n } from "@/lib/business-os/dictionaries";
 import type { BosLocale } from "@/lib/business-os/i18n";
 import { londonDate } from "@/lib/business-os/finance/london";
 import { RC_PROJECTS } from "@/lib/business-os/providers/revenuecat";
+import { dayAggs, mergeAggs, monthAggs, monthKeys, RC_METRICS, trendView, type RcCell, type RcMatrix, type RcMetric, type RcMetricId, type RcRow, type RcSeriesSpec, type RcTrend, type RcWindow } from "@/lib/business-os/rc/explore";
 import { appFigures, appKind, breakdown, growth, monthlyRows, valuation, type AppFigures, type BreakdownRow } from "@/lib/business-os/rc/summary";
-import { rcAsOf, rcBuckets, rcCurrency, rcDelta, rcSeries, rcSpark, rcStale, type RcData } from "@/lib/business-os/rc/view";
+import { rcAsOf, rcBuckets, rcCurrency, rcDelta, rcSpark, rcStale, type RcData, type rcSeries } from "@/lib/business-os/rc/view";
 import { bosT, type BosTranslate } from "@/lib/business-os/t";
 import { workspaceHref, type WorkspaceQuery } from "@/lib/business-os/workspace/filters";
-import { formatDateTime, formatMoney, formatMonth, formatShortDate, groupDigits } from "@/lib/business-os/workspace/format";
+import { formatDate, formatDateTime, formatMoney, formatMonth, formatShortDate, groupDigits } from "@/lib/business-os/workspace/format";
 import type { WorkspaceData } from "@/lib/business-os/workspace/load";
 
 const BASE = "/admin" as const;
 const TOP_COUNTRIES = 15;
+/** Figures that only subscription apps have. */
+const SUBSCRIPTION_METRICS = new Set<RcMetricId>(["mrr", "actives", "trials", "churn", "trialConversion", "mrrNet"]);
+/** Revenue and proceeds are drawn in colours no app uses. */
+const GROSS_COLOR = 3;
+const NET_COLOR = 4;
 
 export const rcMoney = (amount: number | null, currency: string, t: BosTranslate) => (amount === null ? null : formatMoney(amount.toFixed(2), currency, t));
 export const rcCount = (value: number | null) => (value === null ? null : groupDigits(String(Math.round(value))));
@@ -136,20 +143,75 @@ export async function RcSubscriptions({ query, data, canWrite }: { query: Worksp
   const spark = (chart: string) => rcSpark(rc.days, chart, rc.from, rc.to, scope);
   const delta = (key: keyof AppFigures, goodWhenUp = true) => rcDeltaBadge(now[key], before[key], t, goodWhenUp);
 
-  // Trends.
-  const revenueByApp = rcSeries(rc.days, "revenue", rc.from, rc.to, "project", scope);
-  const mrrByApp = rcSeries(
-    rc.days,
-    "mrr",
-    rc.from,
-    rc.to,
-    "project",
-    shown.filter((p) => kinds[p.slug] === "subscription").map((p) => p.slug),
+  // Trends: one per figure, each with the selected period and the last 12 months against the time before.
+  const today = londonDate(new Date());
+  const dayWindow = (from: string, to: string): RcWindow => {
+    const buckets = rcBuckets(from, to);
+    const aggs = dayAggs(rc.days, buckets);
+    return { keys: buckets.map((bucket) => bucket.key), aggs, sum: mergeAggs(aggs) };
+  };
+  const monthWindow = (months: string[]): RcWindow => {
+    const aggs = monthAggs(monthly, months);
+    return { keys: months, aggs, sum: mergeAggs(aggs) };
+  };
+  const lastMonth = (rc.to < today ? rc.to : today).slice(0, 7);
+  const windows = { now: dayWindow(rc.from, rc.to), before: dayWindow(rc.prevFrom, rc.prevTo), months: monthWindow(monthKeys(lastMonth, 12)), monthsBefore: monthWindow(monthKeys(lastMonth, 12, 12)) };
+  const day = (iso: string) => formatDate(iso, "—", locale);
+  const periodText = {
+    label: (key: string) => bucketLabel(key, locale),
+    caption: t("sections.rc.explore.periodCaption", { from: day(rc.from), to: day(rc.to), prevFrom: day(rc.prevFrom), prevTo: day(rc.prevTo) }),
+    note: today >= rc.from && today < rc.to ? t("sections.rc.explore.inProgress") : null,
+    file: `${rc.from}_${rc.to}`,
+  };
+  const monthsText = { label: (key: string) => `${formatMonth(`${key}-15`, locale)} ${key.slice(0, 4)}`, caption: t("sections.rc.explore.monthsCaption"), file: `${windows.months.keys[0]}_${lastMonth}` };
+  const buildTrend = (id: string, title: string, metric: Omit<RcMetric, "figure">, series: RcSeriesSpec[], total: Pick<RcSeriesSpec, "figure" | "projects"> | null): RcTrend => ({
+    id,
+    title,
+    unit: metric.unit,
+    currency,
+    stock: metric.stock,
+    additive: metric.additive,
+    goodWhenUp: metric.goodWhenUp,
+    series: series.map(({ key, label, color }) => ({ key, label, color })),
+    hasTotal: total !== null,
+    // The window's totals are the KPI cards' own, so the popup and the cards always agree.
+    period: metric.daily ? trendView(windows.now, windows.before, series, total, periodText, { now: period, before: previous }) : null,
+    months: trendView(windows.months, windows.monthsBefore, series, total, { ...monthsText, note: metric.daily ? null : t("sections.rc.explore.monthlyOnly") }),
+  });
+  const subscriptionApps = shown.filter((p) => kinds[p.slug] === "subscription").map((p) => p.slug);
+  const trends: Record<string, RcTrend> = {};
+  const titles: Record<RcMetricId, string> = {
+    revenue: t("sections.rc.revenue"),
+    proceeds: t("sections.rc.proceeds"),
+    avgTransaction: t("sections.rc.avgTransaction"),
+    refunds: t("sections.rc.refunds"),
+    customersNew: t("sections.rc.newCustomers"),
+    arppu: t("sections.rc.arppu"),
+    mrr: t("sections.rc.mrr"),
+    actives: t("sections.rc.actives"),
+    trials: t("sections.rc.trials"),
+    churn: t("sections.rc.churn"),
+    trialConversion: t("sections.rc.trialConversion"),
+    mrrNet: t("sections.rc.mrrNet"),
+  };
+  for (const id of Object.keys(RC_METRICS) as RcMetricId[]) {
+    const metric: RcMetric = RC_METRICS[id];
+    const slugs = SUBSCRIPTION_METRICS.has(id) ? subscriptionApps : shown.map((p) => p.slug);
+    if (slugs.length === 0) continue;
+    // One colour per app wherever it appears: its place in RC_PROJECTS.
+    const series = slugs.map((slug) => ({ key: slug, label: rcProjectName(slug, t), color: (RC_PROJECTS as readonly string[]).indexOf(slug), figure: metric.figure, projects: [slug] }));
+    trends[id] = buildTrend(id, titles[id], metric, series, slugs.length > 1 ? { figure: metric.figure, projects: slugs } : null);
+  }
+  trends.grossVsProceeds = buildTrend(
+    "grossVsProceeds",
+    t("sections.rc.grossVsProceeds"),
+    { unit: "money", stock: false, additive: false, goodWhenUp: true, daily: true },
+    [
+      { key: "revenue", label: t("sections.rc.revenue"), color: GROSS_COLOR, figure: "revenue", projects: scope },
+      { key: "proceeds", label: t("sections.rc.proceeds"), color: NET_COLOR, figure: "proceeds", projects: scope },
+    ],
+    null,
   );
-  const appSeries = (keys: string[]) => keys.map((key) => ({ key, label: rcProjectName(key, t) }));
-  const gross = rcSpark(rc.days, "revenue", rc.from, rc.to, scope);
-  const net = rcSpark(rc.days, "proceeds", rc.from, rc.to, scope);
-  const grossVsNet: ChartRow[] = rcBuckets(rc.from, rc.to).map((bucket, i) => ({ label: bucketLabel(bucket.key, locale), revenue: gross[i], proceeds: net[i] }));
 
   // Comparison: one column per app, then the total.
   const columns = shown.map((p) => ({ slug: p.slug, now: appFigures(period, [p.slug]), before: appFigures(previous, [p.slug]) }));
@@ -187,6 +249,59 @@ export async function RcSubscriptions({ query, data, canWrite }: { query: Worksp
     countries.push({ project: null, segment: "__rest", label: t("sections.rc.otherCountries", { n: String(rest.length) }), revenue, transactions: add("transactions"), proceeds: null, customersNew: add("customersNew"), actives: null, mrr: null, share: revenue === null || !now.revenue ? null : revenue / now.revenue, avgPrice: null });
   }
   const stores = breakdown(period, "store", scope);
+  const cells = {
+    text: (text: string | null): RcCell => ({ text, value: text }),
+    money: (value: number | null): RcCell => ({ text: money(value), value }),
+    count: (value: number | null): RcCell => ({ text: rcCount(value), value }),
+    pct: (value: number | null): RcCell => ({ text: rcPct(value), value }),
+  };
+  const productColumns: RcColumn[] = [
+    { id: "product", header: t("sections.rc.colProduct") },
+    { id: "app", header: t("sections.rc.colApp") },
+    { id: "revenue", header: t("sections.rc.revenue"), align: "end" },
+    { id: "proceeds", header: t("sections.rc.proceeds"), align: "end" },
+    { id: "transactions", header: t("sections.rc.transactions"), align: "end" },
+    { id: "avgPrice", header: t("sections.rc.colAvgPrice"), align: "end" },
+    { id: "share", header: t("sections.rc.share"), align: "end", bar: true },
+    ...(withSubs ? [{ id: "actives", header: t("sections.rc.actives"), align: "end" } as const] : []),
+  ];
+  const productRows: RcRow[] = products.map((row) => ({
+    key: `${row.project}|${row.segment}`,
+    title: row.segment,
+    cells: { product: cells.text(row.label), app: cells.text(row.project ? rcProjectName(row.project, t) : null), revenue: cells.money(row.revenue), proceeds: cells.money(row.proceeds), transactions: cells.count(row.transactions), avgPrice: cells.money(row.avgPrice), share: cells.pct(row.share), actives: cells.count(row.actives) },
+  }));
+  const countryColumns: RcColumn[] = [
+    { id: "country", header: t("sections.rc.colCountry") },
+    { id: "revenue", header: t("sections.rc.revenue"), align: "end" },
+    { id: "transactions", header: t("sections.rc.transactions"), align: "end" },
+    { id: "share", header: t("sections.rc.share"), align: "end", bar: true },
+    { id: "customersNew", header: t("sections.rc.newCustomers"), align: "end" },
+  ];
+  const countryRows: RcRow[] = countries.map((row) => ({
+    key: row.segment,
+    pinned: row.segment === "__rest",
+    cells: { country: cells.text(row.label), revenue: cells.money(row.revenue), transactions: cells.count(row.transactions), share: cells.pct(row.share), customersNew: cells.count(row.customersNew) },
+  }));
+  const storeColumns: RcColumn[] = [
+    { id: "store", header: t("sections.rc.colStore") },
+    { id: "app", header: t("sections.rc.colApp") },
+    { id: "revenue", header: t("sections.rc.revenue"), align: "end" },
+    { id: "proceeds", header: t("sections.rc.proceeds"), align: "end" },
+    { id: "storeFee", header: t("sections.rc.storeFee"), align: "end" },
+    { id: "share", header: t("sections.rc.share"), align: "end", bar: true },
+  ];
+  const storeRows: RcRow[] = stores.map((row) => ({
+    key: `${row.project}|${row.segment}`,
+    cells: { store: cells.text(rcStoreName(row.segment, t)), app: cells.text(row.project ? rcProjectName(row.project, t) : null), revenue: cells.money(row.revenue), proceeds: cells.money(row.proceeds), storeFee: cells.pct(row.revenue && row.proceeds !== null ? 1 - row.proceeds / row.revenue : null), share: cells.pct(row.share) },
+  }));
+  // A table's raw figures for the shown period, as a CSV link in its section head.
+  const tableCsv = (name: string, title: string, columns: RcColumn[], rows: RcRow[]) => {
+    const matrix: RcMatrix = [columns.map((column) => column.header), ...rows.map((row) => columns.map((column) => {
+      const value = row.cells[column.id]?.value ?? null;
+      return typeof value === "number" ? Math.round(value * 10_000) / 10_000 : value;
+    }))];
+    return <RcCsvLink rows={matrix} file={`revenuecat-${name}-${rc.from}_${rc.to}${scope ? `-${scope[0]}` : ""}.csv`} label={t("sections.rc.explore.tableCsv", { table: title })} />;
+  };
 
   // History.
   const months = monthlyRows(monthly, scope);
@@ -194,7 +309,7 @@ export async function RcSubscriptions({ query, data, canWrite }: { query: Worksp
   const exportHref = (format: string) => `/api/business-os/rc/export?format=${format}${scope ? `&app=${scope[0]}` : ""}`;
 
   return (
-    <div className="flex flex-col gap-8">
+    <RcExploreProvider trends={trends} className="flex flex-col gap-8">
       {/* Header: which app, how fresh, and the actions. */}
       <div className="bos-rchead">
         <nav className="bos-seg" aria-label={t("sections.rc.appFilter")}>
@@ -225,58 +340,32 @@ export async function RcSubscriptions({ query, data, canWrite }: { query: Worksp
 
       <Section title={t("sections.rc.kpisTitle")} description={t("sections.rc.kpisDesc")}>
         <div className="bos-kpis">
-          <KpiCard label={t("sections.rc.revenue")} value={money(now.revenue)} spark={spark("revenue")} delta={delta("revenue")} caption={t("sections.rc.transactionsCaption", { n: rcCount(now.transactions) ?? "0" })} t={t} />
-          <KpiCard label={t("sections.rc.proceeds")} value={money(now.proceeds)} spark={spark("proceeds")} delta={delta("proceeds")} caption={now.storeFee === null ? undefined : t("sections.rc.feeCaption", { pct: rcPct(now.storeFee) ?? "" })} t={t} />
-          <KpiCard label={t("sections.rc.avgTransaction")} value={money(now.avgTransaction)} delta={delta("avgTransaction")} t={t} />
-          <KpiCard label={t("sections.rc.refunds")} value={money(now.refunds)} delta={delta("refunds", false)} caption={now.refundRate === null ? undefined : t("sections.rc.refundCaption", { pct: rcPct(now.refundRate) ?? "" })} t={t} />
-          <KpiCard label={t("sections.rc.newCustomers")} value={rcCount(now.customersNew)} spark={spark("customers_new")} delta={delta("customersNew")} caption={now.conversion === null ? undefined : t("sections.rc.conversionCaption", { pct: rcPct(now.conversion) ?? "" })} t={t} />
-          <KpiCard label={t("sections.rc.arppu")} value={money(now.arppu30d)} delta={delta("arppu30d")} caption={t("sections.rc.arppuCaption")} t={t} />
+          <RcKpi trend="revenue" label={t("sections.rc.revenue")} value={money(now.revenue)} spark={spark("revenue")} delta={delta("revenue")} caption={t("sections.rc.transactionsCaption", { n: rcCount(now.transactions) ?? "0" })} />
+          <RcKpi trend="proceeds" label={t("sections.rc.proceeds")} value={money(now.proceeds)} spark={spark("proceeds")} delta={delta("proceeds")} caption={now.storeFee === null ? undefined : t("sections.rc.feeCaption", { pct: rcPct(now.storeFee) ?? "" })} />
+          <RcKpi trend="avgTransaction" label={t("sections.rc.avgTransaction")} value={money(now.avgTransaction)} delta={delta("avgTransaction")} />
+          <RcKpi trend="refunds" label={t("sections.rc.refunds")} value={money(now.refunds)} delta={delta("refunds", false)} caption={now.refundRate === null ? undefined : t("sections.rc.refundCaption", { pct: rcPct(now.refundRate) ?? "" })} />
+          <RcKpi trend="customersNew" label={t("sections.rc.newCustomers")} value={rcCount(now.customersNew)} spark={spark("customers_new")} delta={delta("customersNew")} caption={now.conversion === null ? undefined : t("sections.rc.conversionCaption", { pct: rcPct(now.conversion) ?? "" })} />
+          <RcKpi trend="arppu" label={t("sections.rc.arppu")} value={money(now.arppu30d)} delta={delta("arppu30d")} caption={t("sections.rc.arppuCaption")} />
         </div>
       </Section>
 
       {withSubs ? (
         <Section title={t("sections.rc.subsTitle")} description={t("sections.rc.subsDesc")}>
           <div className="bos-kpis">
-            <KpiCard label={t("sections.rc.mrr")} value={money(now.mrr)} spark={spark("mrr")} delta={delta("mrr")} caption={now.arr === null ? undefined : t("sections.rc.arrCaption", { arr: money(now.arr) ?? "" })} t={t} />
-            <KpiCard label={t("sections.rc.actives")} value={rcCount(now.actives)} spark={spark("actives")} delta={delta("actives")} caption={now.activesNew === null ? undefined : t("sections.rc.newSubsCaption", { n: rcCount(now.activesNew) ?? "0" })} t={t} />
-            <KpiCard label={t("sections.rc.trials")} value={rcCount(now.trials)} spark={spark("trials")} delta={delta("trials")} caption={now.trialsNew === null ? undefined : t("sections.rc.newTrialsCaption", { n: rcCount(now.trialsNew) ?? "0" })} t={t} />
-            <KpiCard label={t("sections.rc.churn")} value={rcPct(now.churnRate)} delta={delta("churnRate", false)} caption={now.churnedActives === null ? undefined : t("sections.rc.churnCaption", { n: rcCount(now.churnedActives) ?? "0" })} t={t} />
-            <KpiCard label={t("sections.rc.trialConversion")} value={rcPct(now.trialConversion)} caption={now.trialsStarted === null ? undefined : t("sections.rc.trialCaption", { converted: rcCount(now.trialsConverted) ?? "0", started: rcCount(now.trialsStarted) ?? "0" })} t={t} />
-            <KpiCard label={t("sections.rc.mrrNet")} value={money(now.mrrNet)} caption={t("sections.rc.mrrNetCaption", { gained: money((now.mrrNew ?? 0) + (now.mrrResubscription ?? 0) + (now.mrrExpansion ?? 0)) ?? "", lost: money((now.mrrChurned ?? 0) + (now.mrrContraction ?? 0)) ?? "" })} t={t} />
+            <RcKpi trend="mrr" label={t("sections.rc.mrr")} value={money(now.mrr)} spark={spark("mrr")} delta={delta("mrr")} caption={now.arr === null ? undefined : t("sections.rc.arrCaption", { arr: money(now.arr) ?? "" })} />
+            <RcKpi trend="actives" label={t("sections.rc.actives")} value={rcCount(now.actives)} spark={spark("actives")} delta={delta("actives")} caption={now.activesNew === null ? undefined : t("sections.rc.newSubsCaption", { n: rcCount(now.activesNew) ?? "0" })} />
+            <RcKpi trend="trials" label={t("sections.rc.trials")} value={rcCount(now.trials)} spark={spark("trials")} delta={delta("trials")} caption={now.trialsNew === null ? undefined : t("sections.rc.newTrialsCaption", { n: rcCount(now.trialsNew) ?? "0" })} />
+            <RcKpi trend="churn" label={t("sections.rc.churn")} value={rcPct(now.churnRate)} delta={delta("churnRate", false)} caption={now.churnedActives === null ? undefined : t("sections.rc.churnCaption", { n: rcCount(now.churnedActives) ?? "0" })} />
+            <RcKpi trend="trialConversion" label={t("sections.rc.trialConversion")} value={rcPct(now.trialConversion)} caption={now.trialsStarted === null ? undefined : t("sections.rc.trialCaption", { converted: rcCount(now.trialsConverted) ?? "0", started: rcCount(now.trialsStarted) ?? "0" })} />
+            <RcKpi trend="mrrNet" label={t("sections.rc.mrrNet")} value={money(now.mrrNet)} caption={t("sections.rc.mrrNetCaption", { gained: money((now.mrrNew ?? 0) + (now.mrrResubscription ?? 0) + (now.mrrExpansion ?? 0)) ?? "", lost: money((now.mrrChurned ?? 0) + (now.mrrContraction ?? 0)) ?? "" })} />
           </div>
         </Section>
       ) : null}
 
       <div className="bos-grid-2">
-        <Card>
-          <CardHead title={t("sections.rc.revenueTrend")} meta={currency} />
-          <div className="p-3 md:p-5">
-            <SeriesChart kind="bar" stacked currency={currency} data={rcChartRows(revenueByApp, locale)} series={appSeries(revenueByApp.keys)} empty={t("sections.rc.noData")} />
-          </div>
-        </Card>
-        <Card>
-          <CardHead title={t("sections.rc.grossVsProceeds")} meta={currency} />
-          <div className="p-3 md:p-5">
-            <SeriesChart
-              kind="line"
-              currency={currency}
-              data={grossVsNet}
-              series={[
-                { key: "revenue", label: t("sections.rc.revenue") },
-                { key: "proceeds", label: t("sections.rc.proceeds") },
-              ]}
-              empty={t("sections.rc.noData")}
-            />
-          </div>
-        </Card>
-        {mrrByApp.keys.length ? (
-          <Card>
-            <CardHead title={t("sections.rc.mrrTrend")} meta={currency} />
-            <div className="p-3 md:p-5">
-              <SeriesChart kind="line" currency={currency} data={rcChartRows(mrrByApp, locale)} series={appSeries(mrrByApp.keys)} empty={t("sections.rc.noData")} />
-            </div>
-          </Card>
-        ) : null}
+        <RcChartCard trend="revenue" title={t("sections.rc.revenueTrend")} meta={currency} kind="bar" stacked empty={t("sections.rc.noData")} />
+        <RcChartCard trend="grossVsProceeds" meta={currency} kind="line" empty={t("sections.rc.noData")} />
+        {trends.mrr ? <RcChartCard trend="mrr" title={t("sections.rc.mrrTrend")} meta={currency} kind="line" empty={t("sections.rc.noData")} /> : null}
       </div>
 
       {columns.length > 1 ? (
@@ -321,65 +410,16 @@ export async function RcSubscriptions({ query, data, canWrite }: { query: Worksp
         </Section>
       ) : null}
 
-      <Section title={t("sections.rc.productsTitle")} description={t("sections.rc.productsDesc")}>
-        <Card className="overflow-hidden">
-          {products.length ? (
-            <Table
-              label={t("sections.rc.productsTitle")}
-              first={2}
-              head={[t("sections.rc.colProduct"), t("sections.rc.colApp"), t("sections.rc.revenue"), t("sections.rc.proceeds"), t("sections.rc.transactions"), t("sections.rc.colAvgPrice"), t("sections.rc.share"), ...(withSubs ? [t("sections.rc.actives")] : [])]}
-              rows={products.map((row) => ({
-                key: `${row.project}|${row.segment}`,
-                cells: [
-                  <span key="p" title={row.segment}>
-                    {row.label}
-                  </span>,
-                  row.project ? rcProjectName(row.project, t) : null,
-                  money(row.revenue),
-                  money(row.proceeds),
-                  rcCount(row.transactions),
-                  money(row.avgPrice),
-                  rcPct(row.share),
-                  ...(withSubs ? [rcCount(row.actives)] : []),
-                ],
-              }))}
-            />
-          ) : (
-            <p className="bos-caption p-4">{t("sections.rc.noData")}</p>
-          )}
-        </Card>
+      <Section title={t("sections.rc.productsTitle")} description={t("sections.rc.productsDesc")} actions={products.length ? tableCsv("products", t("sections.rc.productsTitle"), productColumns, productRows) : undefined}>
+        <Card className="overflow-hidden">{products.length ? <RcTable label={t("sections.rc.productsTitle")} columns={productColumns} rows={productRows} /> : <p className="bos-caption p-4">{t("sections.rc.noData")}</p>}</Card>
       </Section>
 
       <div className="bos-grid-2">
-        <Section title={t("sections.rc.countriesTitle")} description={t("sections.rc.countriesDesc")}>
-          <Card className="overflow-hidden">
-            {countries.length ? (
-              <Table
-                label={t("sections.rc.countriesTitle")}
-                head={[t("sections.rc.colCountry"), t("sections.rc.revenue"), t("sections.rc.transactions"), t("sections.rc.share"), t("sections.rc.newCustomers")]}
-                rows={countries.map((row) => ({ key: row.segment, sub: row.segment === "__rest", cells: [row.label, money(row.revenue), rcCount(row.transactions), rcPct(row.share), rcCount(row.customersNew)] }))}
-              />
-            ) : (
-              <p className="bos-caption p-4">{t("sections.rc.noData")}</p>
-            )}
-          </Card>
+        <Section title={t("sections.rc.countriesTitle")} description={t("sections.rc.countriesDesc")} actions={countries.length ? tableCsv("countries", t("sections.rc.countriesTitle"), countryColumns, countryRows) : undefined}>
+          <Card className="overflow-hidden">{countries.length ? <RcTable label={t("sections.rc.countriesTitle")} columns={countryColumns} rows={countryRows} /> : <p className="bos-caption p-4">{t("sections.rc.noData")}</p>}</Card>
         </Section>
-        <Section title={t("sections.rc.storesTitle")} description={t("sections.rc.storesDesc")}>
-          <Card className="overflow-hidden">
-            {stores.length ? (
-              <Table
-                label={t("sections.rc.storesTitle")}
-                first={2}
-                head={[t("sections.rc.colStore"), t("sections.rc.colApp"), t("sections.rc.revenue"), t("sections.rc.proceeds"), t("sections.rc.storeFee"), t("sections.rc.share")]}
-                rows={stores.map((row) => ({
-                  key: `${row.project}|${row.segment}`,
-                  cells: [rcStoreName(row.segment, t), row.project ? rcProjectName(row.project, t) : null, money(row.revenue), money(row.proceeds), rcPct(row.revenue && row.proceeds !== null ? 1 - row.proceeds / row.revenue : null), rcPct(row.share)],
-                }))}
-              />
-            ) : (
-              <p className="bos-caption p-4">{t("sections.rc.noData")}</p>
-            )}
-          </Card>
+        <Section title={t("sections.rc.storesTitle")} description={t("sections.rc.storesDesc")} actions={stores.length ? tableCsv("stores", t("sections.rc.storesTitle"), storeColumns, storeRows) : undefined}>
+          <Card className="overflow-hidden">{stores.length ? <RcTable label={t("sections.rc.storesTitle")} columns={storeColumns} rows={storeRows} /> : <p className="bos-caption p-4">{t("sections.rc.noData")}</p>}</Card>
         </Section>
       </div>
 
@@ -445,6 +485,6 @@ export async function RcSubscriptions({ query, data, canWrite }: { query: Worksp
           </a>
         </Folded>
       </div>
-    </div>
+    </RcExploreProvider>
   );
 }

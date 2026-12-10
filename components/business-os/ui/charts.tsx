@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, LineChart, ReferenceLine, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, ComposedChart, Line, LineChart, ReferenceLine, Tooltip, XAxis, YAxis } from "recharts";
 import { compactMoney, groupDigits } from "@/lib/business-os/workspace/format";
 
 export type ChartRow = { label: string } & Record<string, number | string | null>;
@@ -192,6 +192,101 @@ export function SeriesChart({
           </tbody>
         </table>
       </div>
+    </div>
+  );
+}
+
+/**
+ * A trend with an earlier period drawn over it: the series as bars, lines or areas,
+ * and `overlay` as dashed lines in the same colours. Each row may carry `prevLabel`,
+ * the earlier bucket its overlay values belong to. The caller shows the figures as a table.
+ */
+export function CompareChart({
+  data,
+  series,
+  overlay = [],
+  kind,
+  stacked = false,
+  height = 340,
+  format,
+  yDomain,
+  empty,
+  unavailable,
+}: {
+  data: ChartRow[];
+  series: ChartSeries[];
+  overlay?: ChartSeries[];
+  kind: "area" | "line" | "bar";
+  stacked?: boolean;
+  height?: number;
+  format: (value: number, compact: boolean) => string;
+  yDomain?: [number, number];
+  empty: ReactNode;
+  unavailable: string;
+}) {
+  const hasValue = data.some((row) => series.some((item) => typeof row[item.key] === "number"));
+  if (!hasValue) {
+    return (
+      <div className="bos-chart" style={{ height }}>
+        <div className="bos-chart__empty">{empty}</div>
+      </div>
+    );
+  }
+  const earlier = new Set(overlay.map((item) => item.key));
+  return (
+    <div className="bos-chart" aria-hidden>
+      <ComposedChart data={data} responsive style={{ width: "100%", height }} margin={{ top: 8, right: 8, bottom: 0, left: 0 }} accessibilityLayer={false} barCategoryGap="24%">
+        <defs>
+          {kind === "area"
+            ? series.map((item, index) => (
+                <linearGradient key={item.key} id={`bos-cmp-fill-${item.key}`} x1="0" x2="0" y1="0" y2="1">
+                  <stop offset="0%" stopColor={color(item.color ?? index)} stopOpacity={0.24} />
+                  <stop offset="100%" stopColor={color(item.color ?? index)} stopOpacity={0} />
+                </linearGradient>
+              ))
+            : null}
+        </defs>
+        <CartesianGrid vertical={false} strokeDasharray="0" />
+        <XAxis dataKey="label" tickLine={false} axisLine={false} minTickGap={16} tickMargin={8} />
+        <YAxis width={56} tickLine={false} axisLine={false} tickCount={5} domain={yDomain} allowDataOverflow={Boolean(yDomain)} tickFormatter={(value: number) => format(value, true)} />
+        <Tooltip
+          content={({ active, payload, label }) => {
+            if (!active || !payload?.length) return null;
+            const prevLabel = (payload[0]?.payload as ChartRow | undefined)?.prevLabel;
+            const row = (entry: (typeof payload)[number]) => (
+              <p key={String(entry.dataKey)} className="bos-tooltip__row">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="bos-swatch" style={{ background: entry.color, opacity: earlier.has(String(entry.dataKey)) ? 0.55 : 1 }} />
+                  {entry.name}
+                </span>
+                <span className="bos-num font-medium">{typeof entry.value === "number" ? format(entry.value, false) : unavailable}</span>
+              </p>
+            );
+            const now = payload.filter((entry) => !earlier.has(String(entry.dataKey)));
+            const before = payload.filter((entry) => earlier.has(String(entry.dataKey)));
+            return (
+              <div className="bos-tooltip">
+                <p className="bos-caption mb-1">{label}</p>
+                {now.map(row)}
+                {before.length && typeof prevLabel === "string" ? <p className="bos-caption mt-1.5 mb-1">{prevLabel}</p> : null}
+                {before.map(row)}
+              </div>
+            );
+          }}
+        />
+        {series.map((item, index) =>
+          kind === "bar" ? (
+            <Bar key={item.key} dataKey={item.key} name={item.label} fill={color(item.color ?? index)} radius={stacked ? 0 : [4, 4, 0, 0]} stackId={stacked ? "a" : undefined} maxBarSize={36} isAnimationActive={false} />
+          ) : kind === "area" ? (
+            <Area key={item.key} dataKey={item.key} name={item.label} stroke={color(item.color ?? index)} strokeWidth={2} fill={`url(#bos-cmp-fill-${item.key})`} stackId={stacked ? "a" : undefined} connectNulls={false} isAnimationActive={false} type="monotone" />
+          ) : (
+            <Line key={item.key} dataKey={item.key} name={item.label} stroke={color(item.color ?? index)} strokeWidth={2} dot={false} activeDot={{ r: 4 }} connectNulls={false} isAnimationActive={false} type="monotone" />
+          ),
+        )}
+        {overlay.map((item, index) => (
+          <Line key={item.key} dataKey={item.key} name={item.label} stroke={color(item.color ?? index)} strokeWidth={1.75} strokeDasharray="5 4" strokeOpacity={0.65} dot={false} activeDot={{ r: 3 }} connectNulls={false} isAnimationActive={false} type="monotone" />
+        ))}
+      </ComposedChart>
     </div>
   );
 }

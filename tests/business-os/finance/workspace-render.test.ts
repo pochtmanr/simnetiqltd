@@ -797,6 +797,13 @@ test("the RevenueCat tab compares apps, with products, countries, stores and his
   assert.match(markup, /History and valuation figures/);
   assert.match(markup, /Download for valuation/);
   assert.match(markup, /Sync now/);
+  // Charts open in a popup and export; legends carry each app's total; breakdown tables sort and download.
+  assert.equal(markup.match(/aria-label="Open chart"/g)?.length, 3);
+  assert.match(markup, /aria-label="Chart actions"/);
+  assert.match(markup, /title="Hide SMS Code"[^>]*>.*?\$40\.00/);
+  assert.match(markup, /class="bos-sort"/);
+  assert.match(markup, /aria-label="Download Products as CSV"/);
+  assert.match(markup, /class="bos-card bos-kpi bos-kpi--toggle"/);
   // SMS Code alone sells one-time purchases: no subscription block.
   const sms = await html("subscriptions", { rc }, { project: "smscode" });
   assert.doesNotMatch(sms, /Compare apps/);

@@ -52,6 +52,7 @@ export const TriangleIcon = make(<><path d="M12 4 3 19h18z" /><path d="M12 10v4M
 export const XCircleIcon = make(<><circle cx="12" cy="12" r="8" /><path d="m9.5 9.5 5 5M14.5 9.5l-5 5" /></>);
 export const ClockIcon = make(<><circle cx="12" cy="12" r="8" /><path d="M12 8v4l3 2" /></>);
 export const CircleIcon = make(<circle cx="12" cy="12" r="6" />);
+export const ExpandIcon = make(<><path d="M14 4h6v6" /><path d="m20 4-7 7" /><path d="M10 20H4v-6" /><path d="m4 20 7-7" /></>);
 export const DownloadIcon = make(<><path d="M12 4v11" /><path d="m7 10 5 5 5-5" /><path d="M5 20h14" /></>);
 export const SortIcon = make(<path d="m8 9 4-4 4 4M8 15l4 4 4-4" />);
 export const SortUpIcon = make(<path d="m8 14 4-4 4 4" />);

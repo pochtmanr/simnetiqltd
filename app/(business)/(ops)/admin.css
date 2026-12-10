@@ -2246,7 +2246,7 @@ button.bos-notes-start__card:hover { background: var(--bos-hover); border-color:
 
 /* The folder colour picker's .bos-swatch (28px circles) is declared later than the chart one;
    keep legend and tooltip swatches small. */
-.bos-legend .bos-swatch, .bos-tooltip .bos-swatch { display: inline-block; width: 8px; height: 8px; border-radius: 2px; cursor: default; transform: none; }
+.bos-legend .bos-swatch, .bos-tooltip .bos-swatch, .bos-rcx__stat .bos-swatch { display: inline-block; width: 8px; height: 8px; border-radius: 2px; cursor: default; transform: none; }
 @media (max-width: 767px) {
   .bos-srv-detail .bos-card__head { flex-wrap: wrap; row-gap: 6px; }
   .bos-srv-detail .bos-card__head .bos-srv-nows { flex-basis: 100%; justify-content: flex-start; }
@@ -2558,6 +2558,31 @@ button.bos-notes-start__card:hover { background: var(--bos-hover); border-color:
 .bos-rchead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .bos-rchead__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .bos-store { display: inline-flex; align-items: center; gap: 6px; }
+
+/* RevenueCat tab: legends that hide a series, share bars in tables, and the chart popup. */
+.bos-legend__item { display: inline-flex; align-items: center; gap: 6px; padding: 2px 6px; margin: -2px -6px; border: 0; border-radius: 6px; background: none; font: inherit; color: inherit; cursor: pointer; }
+.bos-legend__item:hover { background: var(--bos-hover); color: var(--color-text); }
+.bos-legend__item:focus-visible { outline: 2px solid var(--bos-accent); outline-offset: 1px; }
+.bos-legend__item[aria-pressed="false"] { opacity: 0.45; text-decoration: line-through; }
+.bos-legend__total { color: var(--color-text); font-weight: 500; }
+button.bos-link { border: 0; background: none; padding: 0; font: inherit; cursor: pointer; }
+.bos-sharecell { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.bos-sharecell > .bos-bar-track { display: block; width: 48px; flex-shrink: 0; }
+.bos-sharecell .bos-bar-fill { display: block; }
+.bos-rcx { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.bos-rcx__summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.bos-rcx__stat { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-control); }
+.bos-rcx__now { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 1.125rem; font-weight: 600; color: var(--color-text); }
+.bos-rcx__controls { display: flex; flex-wrap: wrap; gap: 8px; }
+.bos-rcx__dash { display: inline-block; width: 14px; border-top: 2px dashed currentColor; opacity: 0.65; }
+.bos-rcx__figures { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.bos-rcx__figures-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.bos-rcx__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.bos-rcx__actions > .bos-btn[data-state="done"] { color: var(--bos-ok); }
+.bos-rcx__actions > .bos-btn[data-state="failed"] { color: var(--bos-bad); }
+.bos-rcx__table { border: 1px solid var(--color-border); border-radius: var(--radius-control); }
+/* Sticky headers take the dialog's surface, not the card's. */
+.bos-sheet .bos-table th { background: var(--bos-overlay); }
 
 /* ---------- Audience ---------- */
 
