@@ -348,7 +348,7 @@ const TOOLS = [
   {
     name: "products_overview",
     description:
-      "Start here for any question about a product (doppler, smscode, physics, visapassage). Per product: what it is, its websites, where it is hosted and administered, Google Analytics and Search Console traffic, RevenueCat app revenue, registered accounts, and a not_connected list naming every data source that is not set up yet.",
+      "Start here for any question about a product (doppler, smscode, physics, visapassage). Per product: the owner's priorities brief and most pressing open tasks (start from these when advising what to do next), what it is, its websites, where it is hosted and administered, Google Analytics and Search Console traffic, RevenueCat app revenue, registered accounts, usage (AI tutor messages and AI cost, cost per paying account, practice attempts, saves, top topics; 30 days against the 30 before), requests (open content gaps by type, the top few by reader demand, unread inbox messages), and a not_connected list naming every data source that is not set up yet.",
     inputSchema: {
       type: "object",
       properties: { project: { type: "string", description: "One product slug; omit for every product" } },

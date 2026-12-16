@@ -58,7 +58,7 @@ function Facts({ source, t, locale }: { source: AccountSource; t: BosTranslate; 
 }
 
 /** A product page's Accounts block: headline counts, what registration offers, and the searchable list. Renders nothing for a product that reports no accounts. */
-export async function ProjectAccounts({ data, project, t, locale }: { data: WorkspaceData; project: string; t: BosTranslate; locale: BosLocale }) {
+export async function ProjectAccounts({ data, project, t, locale, isOwner = false }: { data: WorkspaceData; project: string; t: BosTranslate; locale: BosLocale; isOwner?: boolean }) {
   const source = data.accounts?.find((item) => item.projectSlug === project) ?? null;
   if (!source) {
     return project in ACCOUNT_ENDPOINTS ? <Notice>{t("sections.accounts.pending")}</Notice> : null;
@@ -98,7 +98,7 @@ export async function ProjectAccounts({ data, project, t, locale }: { data: Work
                 <ChevronDownIcon size={16} className="bos-acc__chev" />
               </summary>
               <div className="pt-3">
-                <AccountList rows={rows} />
+                <AccountList project={project} rows={rows} isOwner={isOwner} />
               </div>
             </details>
           ) : null}

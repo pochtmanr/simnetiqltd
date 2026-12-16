@@ -5,6 +5,12 @@ import { userDb } from "@/lib/business-os/brain/read";
 import { readFinanceRpc } from "@/lib/business-os/finance/rpc";
 import { loadAccountSources } from "@/lib/business-os/accounts/load";
 import { accountsAskText } from "@/lib/business-os/accounts/summary";
+import { loadUsageSources } from "@/lib/business-os/usage/load";
+import { payingByProject, usageAskText } from "@/lib/business-os/usage/types";
+import { loadBriefs } from "@/lib/business-os/briefs/load";
+import { briefsAskText } from "@/lib/business-os/briefs/types";
+import { loadRequests } from "@/lib/business-os/requests/load";
+import { requestsAskText } from "@/lib/business-os/requests/types";
 import { londonDate } from "@/lib/business-os/finance/london";
 import { loadRc } from "@/lib/business-os/rc/load";
 import { rcAskText } from "@/lib/business-os/rc/report";
@@ -114,14 +120,32 @@ async function traffic(context: AskContext) {
   context.blocks.push(`<web_traffic source="Google Analytics, Search Console">\n${text}\n</web_traffic>`);
 }
 
-/** Registered accounts per product: totals, sign-ups, plans. No names or emails. */
+/** Registered accounts per product: totals, sign-ups, plans, plus usage and AI cost. No names or emails. */
 async function accounts(context: AskContext) {
-  const sources = await loadAccountSources();
-  if ("error" in sources) return;
-  const text = accountsAskText(sources);
+  const [sources, usage] = await Promise.all([loadAccountSources(), loadUsageSources()]);
+  const accountList = "error" in sources ? null : sources;
+  const text = [
+    accountList ? accountsAskText(accountList) : "",
+    "error" in usage ? "" : usageAskText(usage, new Date().toISOString().slice(0, 10), payingByProject(accountList)),
+  ]
+    .filter(Boolean)
+    .join("\n");
   if (!text) return;
-  context.sources.push({ kind: "accounts", title: "Product accounts" });
+  context.sources.push({ kind: "accounts", title: "Product accounts and usage" });
   context.blocks.push(`<product_accounts source="Each product's user database">\n${text}\n</product_accounts>`);
+}
+
+/**
+ * Each product's priorities brief and its most pressing open tasks. Read for every question,
+ * whatever the scopes, so answers about plans and priorities never depend on matching words.
+ */
+async function priorities(actorId: string, context: AskContext) {
+  const [briefs, requests] = await Promise.all([loadBriefs(actorId, null, 8), loadRequests(actorId, null, 5, 0)]);
+  if ("error" in briefs || !briefs.length) return;
+  // What readers ask for (content gaps, unread inbox), a few lines per product.
+  const asked = "error" in requests || !requests.length ? "" : `\n\n${requestsAskText(requests)}`;
+  context.sources.push({ kind: "priorities", title: "Product priorities" });
+  context.blocks.push(`<product_priorities source="Each product's priorities brief and open tasks in Business OS">\n${briefsAskText(briefs)}${asked}\n</product_priorities>`);
 }
 
 /** Reads what the chosen scopes allow, matched to the question where there is something to search. */
@@ -129,7 +153,8 @@ export async function gatherContext(profile: IdentityProfile, question: string, 
   const context: AskContext = { blocks: [], sources: [] };
   const terms = searchTerms(question);
   // Each part fills its own copy so the order of blocks and sources stays fixed whatever finishes first.
-  const parts: [AskScope, (into: AskContext) => Promise<void>][] = [
+  const parts: [AskScope | "priorities", (into: AskContext) => Promise<void>][] = [
+    ["priorities", (into) => priorities(profile.userId, into)],
     ["notes", (into) => (terms ? notes(profile.userId, terms, into) : Promise.resolve())],
     ["files", (into) => (terms ? files(profile.userId, terms, into) : Promise.resolve())],
     ["money", (into) => figures(profile, into)],
@@ -140,7 +165,7 @@ export async function gatherContext(profile: IdentityProfile, question: string, 
   ];
   const filled = await Promise.all(
     parts
-      .filter(([scope]) => scopes.includes(scope))
+      .filter(([scope]) => scope === "priorities" || scopes.includes(scope))
       .map(async ([scope, fill]) => {
         const into: AskContext = { blocks: [], sources: [] };
         // One unreadable source should not stop the answer; Claude is told only what was read.

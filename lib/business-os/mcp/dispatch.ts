@@ -2,6 +2,7 @@ import "server-only";
 import { accountsServiceDb, loadAccountRowsWith, loadAccountSourcesWith } from "@/lib/business-os/accounts/load";
 import { accountsList, accountsOverview } from "@/lib/business-os/accounts/summary";
 import { productsOverview } from "@/lib/business-os/products/overview";
+import { loadUsageSourcesWith, usageServiceDb } from "@/lib/business-os/usage/load";
 import { parseCalendarCreate, parseCalendarDelete, parseCalendarUpdate } from "@/lib/business-os/calendar/body";
 import { CHECKLIST_FOLDER, CHECKLIST_TAGS, checklistProgress, checklistRows } from "@/lib/business-os/company/checklist";
 import { addDays, upcomingDeadlines } from "@/lib/business-os/company/deadlines";
@@ -23,6 +24,8 @@ import { loadRcService } from "@/lib/business-os/rc/load";
 import { rcApps, rcBreakdown, rcMetrics, rcMonthly, rcOverview } from "@/lib/business-os/rc/report";
 import { loadWebService } from "@/lib/business-os/web/load";
 import { WEB_DIMS, webBreakdown, webOverview, type WebDim } from "@/lib/business-os/web/summary";
+import { loadBriefs } from "@/lib/business-os/briefs/load";
+import { loadRequests } from "@/lib/business-os/requests/load";
 
 /** Every tool and whether it changes anything. A read token may only call the "read" ones. */
 export const MCP_TOOL_ACCESS = {
@@ -301,12 +304,20 @@ export async function dispatchMcpTool(tool: string, args: Record<string, unknown
       const project = text(args.project);
       if (project !== null && !SLUG.test(project)) return fail("project_invalid", 400);
       const today = londonToday();
-      const [web, rc, accounts] = await Promise.all([
+      const [web, rc, accounts, briefs, usage, requests] = await Promise.all([
         loadWebService(),
         loadRcService({ from: `${today.slice(0, 7)}-01`, to: today }, today),
         loadAccountSourcesWith(accountsServiceDb()),
+        loadBriefs(actorId, project),
+        loadUsageSourcesWith(usageServiceDb(), project),
+        loadRequests(actorId, project, 5, 0),
       ]);
-      return ok(productsOverview({ web: "error" in web ? null : web, rc: "error" in rc ? null : rc, accounts: "error" in accounts ? null : accounts, today }, project));
+      return ok(
+        productsOverview(
+          { web: "error" in web ? null : web, rc: "error" in rc ? null : rc, accounts: "error" in accounts ? null : accounts, briefs: "error" in briefs ? null : briefs, usage: "error" in usage ? null : usage, requests: "error" in requests ? null : requests, today },
+          project,
+        ),
+      );
     }
 
     case "documents_usage": {

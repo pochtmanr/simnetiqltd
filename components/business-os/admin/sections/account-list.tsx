@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { useBosI18n, useBosT } from "@/components/business-os/i18n-provider";
+import { AccountActions } from "@/components/business-os/admin/sections/account-actions";
+import { AccountDrawer } from "@/components/business-os/admin/sections/account-drawer";
 import { Input } from "@/components/business-os/ui/primitives";
 import type { AccountRow } from "@/lib/business-os/accounts/types";
 import { formatDate } from "@/lib/business-os/workspace/format";
@@ -9,12 +11,13 @@ import { formatDate } from "@/lib/business-os/workspace/format";
 /** Rows shown before "Show more"; a product can have thousands of accounts. */
 const PAGE = 50;
 
-/** One product's accounts, newest first, filtered as you type by email, sign-in provider, plan or status. */
-export function AccountList({ rows }: { rows: AccountRow[] }) {
+/** One product's accounts, newest first, filtered as you type by email, sign-in provider, plan or status. A row opens the account drawer. */
+export function AccountList({ project, rows, isOwner = false }: { project: string; rows: AccountRow[]; isOwner?: boolean }) {
   const t = useBosT();
   const { locale } = useBosI18n();
   const [search, setSearch] = useState("");
   const [shown, setShown] = useState(PAGE);
+  const [open, setOpen] = useState<AccountRow | null>(null);
   const matched = useMemo(() => {
     const needle = search.trim().toLowerCase();
     if (!needle) return rows;
@@ -55,7 +58,11 @@ export function AccountList({ rows }: { rows: AccountRow[] }) {
             <tbody>
               {matched.slice(0, shown).map((row) => (
                 <tr key={row.id}>
-                  <td className="font-medium break-all">{row.email ?? "—"}</td>
+                  <td className="font-medium break-all">
+                    <button type="button" className="bos-link text-left" onClick={() => setOpen(row)}>
+                      {row.email ?? row.id}
+                    </button>
+                  </td>
                   <td>{row.provider ?? "—"}</td>
                   <td>
                     {row.plan ?? "—"}
@@ -77,6 +84,12 @@ export function AccountList({ rows }: { rows: AccountRow[] }) {
           </button>
         </div>
       ) : null}
+      <AccountDrawer
+        project={project}
+        account={open}
+        onClose={() => setOpen(null)}
+        actions={isOwner ? (detail, reload) => <AccountActions project={project} detail={detail} onChanged={reload} onDeleted={() => setOpen(null)} /> : undefined}
+      />
     </div>
   );
 }

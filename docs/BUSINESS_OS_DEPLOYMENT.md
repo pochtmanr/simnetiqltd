@@ -63,6 +63,7 @@ Business OS asks each product in `ACCOUNT_ENDPOINTS` (`lib/business-os/accounts/
 
 - **Env:** `ACCOUNTS_PHYSICS_TOKEN` here and the same value as `BOS_ACCOUNTS_TOKEN` in the physics app. Without a token the pull reports `unconfigured` and writes nothing.
 - **Routes:** `POST /api/business-os/providers/accounts/sync` (writer, forced pull; 502 when every pull failed).
+- **Account actions:** `POST /api/business-os/accounts/<project>/<id>/actions` (owner + Telegram confirmation) signs a call to the product with `ACTIONS_PHYSICS_KEY_ID` / `ACTIONS_PHYSICS_SECRET` (the physics app's `BOS_ACTION_KEYS`) and audits it in `identity_events`. Without the key the buttons answer `unconfigured`.
 - **Data:** `business_os.account_sources` (one row per product: summary, registration, last run and error) and `business_os.product_accounts` (one row per account, with email). An account deleted in the product is removed here on the next pull.
 
 ## Verification recorded in planning

@@ -1,4 +1,8 @@
 import { ProjectAccounts } from "@/components/business-os/admin/sections/product-accounts";
+import { ProjectUsage } from "@/components/business-os/admin/sections/product-usage";
+import { ProjectRequests } from "@/components/business-os/admin/sections/product-requests";
+import { ProjectBriefCard } from "@/components/business-os/admin/sections/project-brief-card";
+import { loadBriefs } from "@/lib/business-os/briefs/load";
 import { ProjectTasksCard } from "@/components/business-os/admin/tasks/project-tasks-card";
 import { londonDate } from "@/lib/business-os/finance/london";
 import { hasProjectLogo, ProjectLogo } from "@/components/project-logo";
@@ -30,7 +34,7 @@ const HIDDEN_ON_PHONE = new Set<string>(["Websites", "Admin", "Backend", "Hostin
  * One product's page, in the order you work it: is it up and is its data flowing, how is it doing,
  * then where its money, servers and consoles live, each folded so the page reads at a glance.
  */
-export async function ProjectPage({ query, data, me, canWrite }: { query: WorkspaceQuery; data: WorkspaceData; me: string; canWrite: boolean }) {
+export async function ProjectPage({ query, data, me, canWrite, isOwner = false }: { query: WorkspaceQuery; data: WorkspaceData; me: string; canWrite: boolean; isOwner?: boolean }) {
   const { dictionary, locale } = await loadBosI18n();
   const t: BosTranslate = (path, vars) => bosT(dictionary, path, vars);
   const stack = PROJECT_STACKS.find((item) => item.slug === query.project);
@@ -43,6 +47,8 @@ export async function ProjectPage({ query, data, me, canWrite }: { query: Worksp
   const figures = projectFigures(data, stack.slug);
   const href = (section: string, project: string | null) => workspaceHref(BASE, query, { section, project, metric: null });
   const period = periodLabel(query, locale);
+  const briefs = tracked ? await loadBriefs(me, stack.slug, 0) : null;
+  const brief = briefs && !("error" in briefs) ? (briefs[0] ?? null) : null;
 
   const finance = stack.groups.filter((group) => group.title === FINANCE_GROUP);
   const infra = stack.groups.filter((group) => INFRA_GROUPS.has(group.title));
@@ -143,7 +149,13 @@ export async function ProjectPage({ query, data, me, canWrite }: { query: Worksp
         <Notice>{t("sections.projects.untrackedBody")}</Notice>
       )}
 
-      {tracked ? <ProjectAccounts data={data} project={stack.slug} t={t} locale={locale} /> : null}
+      {tracked && briefs && !("error" in briefs) ? <ProjectBriefCard project={stack.slug} briefMd={brief?.briefMd ?? ""} updatedAt={brief?.updatedAt ?? null} canWrite={canWrite} /> : null}
+
+      {tracked ? <ProjectAccounts data={data} project={stack.slug} t={t} locale={locale} isOwner={isOwner} /> : null}
+
+      {tracked ? <ProjectUsage data={data} project={stack.slug} t={t} /> : null}
+
+      {tracked ? <ProjectRequests project={stack.slug} me={me} canWrite={canWrite} t={t} /> : null}
 
       {tracked ? <ProjectTasksCard tasks={data.tasks} project={stack.slug} projects={data.projects} today={londonDate(new Date())} me={me} canWrite={canWrite} /> : null}
 

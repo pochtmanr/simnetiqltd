@@ -62,7 +62,7 @@ export function AdminSection({
     case "home":
       return <Today query={query} data={data} />;
     case "project":
-      return <ProjectPage query={query} data={data} me={profile.userId} canWrite={canWrite} />;
+      return <ProjectPage query={query} data={data} me={profile.userId} canWrite={canWrite} isOwner={profile.role === "owner"} />;
     case "documents":
       return (
         <Files

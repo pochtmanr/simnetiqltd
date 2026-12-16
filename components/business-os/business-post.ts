@@ -63,6 +63,7 @@ const CONFIRM_LABELS: [string, string][] = [
   ["/operations/schedules", "Change a recurring payment"],
   ["/auth/membership", "Change a member's access"],
   ["/auth/telegram/link", "Link another Telegram account"],
+  ["/actions", "Change a customer account"],
 ];
 
 function confirmLabel(path: string): string | undefined {

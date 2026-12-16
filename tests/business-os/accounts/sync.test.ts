@@ -96,7 +96,7 @@ test("the summary is parsed defensively and shown to agents with what is missing
   assert.deepEqual(accountsOverview(sources, "doppler").projects, []);
   assert.match(accountsAskText(sources), /physics .*3 registered accounts.*Registration is open \(web: google; ios: apple, google, email\)/);
 
-  const products = productsOverview({ web: null, rc: null, accounts: sources, today: "2026-12-09" });
+  const products = productsOverview({ web: null, rc: null, accounts: sources, briefs: null, today: "2026-12-09" });
   const physics = products.products.find((item) => item.project === "physics");
   assert.equal(physics?.accounts?.registered, 3);
   assert.equal(physics?.traffic, null);
