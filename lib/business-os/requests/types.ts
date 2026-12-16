@@ -92,7 +92,8 @@ export function parseProductRequests(json: unknown): ProductRequests[] {
           const key = str(gap.key);
           const type = oneOf(GAP_TYPES, gap.type);
           const target = str(gap.target);
-          if (!key || !type || !target) return [];
+          // Targets can come from visitors (404s, requests): only plain site paths are kept, so they are safe as links and in Ask's text.
+          if (!key || !type || !target || !SITE_PATH.test(target)) return [];
           return [
             {
               key,
@@ -127,6 +128,9 @@ export function parseProductRequests(json: unknown): ProductRequests[] {
     ];
   });
 }
+
+/** A plain site path: one leading slash, then only URL-safe path characters (no scheme, host, spaces or markup). */
+export const SITE_PATH = /^\/(?:[A-Za-z0-9_.%~-]+(?:\/[A-Za-z0-9_.%~-]+)*)?$/;
 
 function gapLine(gap: ProductGap): string {
   const demand = Object.entries(gap.demand)

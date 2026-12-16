@@ -29,7 +29,8 @@ create table business_os.product_gaps (
   -- type:target[:locale]
   gap_key text not null check (char_length(gap_key) between 1 and 340),
   type text not null check (type in ('broken_link', 'planned_topic', 'missing_locale', 'demand')),
-  target text not null check (char_length(target) between 1 and 300),
+  -- a plain site path only: targets can come from visitors
+  target text not null check (char_length(target) between 1 and 300 and target ~ '^/([A-Za-z0-9_.%~-]+(/[A-Za-z0-9_.%~-]+)*)?$'),
   locale text check (char_length(locale) <= 10),
   ref_count integer not null default 0 check (ref_count >= 0),
   -- pages that link to the target, at most 50
@@ -147,6 +148,7 @@ begin
   cross join lateral (select case when jsonb_typeof(r->'demand') = 'object' then r->'demand' else '{}'::jsonb end as demand) d
   where r->>'type' in ('broken_link', 'planned_topic', 'missing_locale', 'demand')
     and char_length(coalesce(r->>'target', '')) between 1 and 300
+    and (r->>'target') ~ '^/([A-Za-z0-9_.%~-]+(/[A-Za-z0-9_.%~-]+)*)?$'
     and char_length(coalesce(r->>'locale', '')) <= 10
     and jsonb_typeof(coalesce(r->'referencedBy', '[]'::jsonb)) = 'array'
   on conflict (project_id, gap_key) do nothing;
