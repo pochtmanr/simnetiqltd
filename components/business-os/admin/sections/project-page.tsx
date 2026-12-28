@@ -1,6 +1,7 @@
 import { ProjectAccounts } from "@/components/business-os/admin/sections/product-accounts";
 import { ProjectUsage } from "@/components/business-os/admin/sections/product-usage";
 import { ProjectRequests } from "@/components/business-os/admin/sections/product-requests";
+import { ProjectSupport } from "@/components/business-os/admin/support/project-support";
 import { ProjectBriefCard } from "@/components/business-os/admin/sections/project-brief-card";
 import { loadBriefs } from "@/lib/business-os/briefs/load";
 import { ProjectTasksCard } from "@/components/business-os/admin/tasks/project-tasks-card";
@@ -158,6 +159,8 @@ export async function ProjectPage({ query, data, me, canWrite, isOwner = false }
       {tracked ? <ProjectRequests project={stack.slug} me={me} canWrite={canWrite} t={t} /> : null}
 
       {tracked ? <ProjectTasksCard tasks={data.tasks} project={stack.slug} projects={data.projects} today={londonDate(new Date())} me={me} canWrite={canWrite} /> : null}
+      {tracked ? <ProjectSupport project={stack.slug} counts={data.support ?? null} href={href("support", null)} t={t} /> : null}
+
 
       <div className="bos-accs">
         {folds.map((fold, index) => (

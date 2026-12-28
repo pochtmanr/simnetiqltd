@@ -30,6 +30,7 @@ export function AdminSidebar({
   attentionCount,
   sourcesAlert,
   serversAlert = false,
+  supportUnread = 0,
   account,
 }: {
   query: WorkspaceQuery;
@@ -37,6 +38,7 @@ export function AdminSidebar({
   attentionCount: number;
   sourcesAlert: boolean;
   serversAlert?: boolean;
+  supportUnread?: number;
   account: { name: string; role: string };
 }) {
   const t = useBosT();
@@ -58,6 +60,13 @@ export function AdminSidebar({
       return (
         <span className="bos-side-link__badge bos-count" aria-label={t("chrome.attentionCountAria", { n: attentionCount })}>
           {attentionCount}
+        </span>
+      );
+    }
+    if (item.section === "support" && supportUnread > 0) {
+      return (
+        <span className="bos-side-link__badge bos-count" aria-label={t("chrome.supportUnreadAria", { n: supportUnread })}>
+          {supportUnread}
         </span>
       );
     }

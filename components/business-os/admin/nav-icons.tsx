@@ -6,6 +6,7 @@ import {
   CalendarIcon,
   CashIcon,
   ChartIcon,
+  ChatIcon,
   DocumentIcon,
   ExpenseIcon,
   HomeIcon,
@@ -45,6 +46,8 @@ export function sectionIcon(section: string, size = 18): ReactNode {
   switch (section) {
     case "home":
       return <HomeIcon {...props} />;
+    case "support":
+      return <ChatIcon {...props} />;
     case "overview":
       return <ChartIcon {...props} />;
     case "appstore":

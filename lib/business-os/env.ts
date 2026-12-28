@@ -47,3 +47,8 @@ export function requireBusinessOsConfig(): BusinessOsConfig {
 export function readAnthropicKey(): string | null {
   return read("ANTHROPIC_API_KEY");
 }
+
+/** Model for support briefs and drafts when the default should not be used. */
+export function readSupportModel(): string | null {
+  return read("SUPPORT_AI_MODEL");
+}

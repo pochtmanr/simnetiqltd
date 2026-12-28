@@ -66,6 +66,7 @@ export async function AdminWorkspace({
               attentionCount={attentionCount}
               sourcesAlert={sourcesAlert}
               serversAlert={data.serversAlert ?? false}
+              supportUnread={data.support?.unread ?? 0}
               account={{ name: humanize(profile.organizationSlug) || t("chrome.account"), role: t(`auth.roles.${profile.role}`) }}
             />
 

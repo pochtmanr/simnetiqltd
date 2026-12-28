@@ -59,6 +59,17 @@ export function OpsKpis({ query, data, t }: { query: WorkspaceQuery; data: Works
         href={link("tasks")}
         t={t}
       />
+      {data.support ? (
+        <KpiCard
+          label={t("sections.today.ops.support")}
+          icon={sectionIcon("support", 16)}
+          value={String(data.support.views.needs_reply)}
+          caption={data.support.unread > 0 ? t("sections.today.ops.supportUnread", { n: data.support.unread }) : t("sections.today.ops.supportNoneUnread")}
+          tone={data.support.unread > 0 ? "warn" : undefined}
+          href={link("support")}
+          t={t}
+        />
+      ) : null}
     </div>
   );
 }

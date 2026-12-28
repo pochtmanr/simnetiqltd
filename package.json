@@ -27,7 +27,8 @@
     "test:business-os-briefs": "node --import ./tests/business-os/stub-server-only.mjs --import tsx --test tests/business-os/briefs/*.test.ts",
     "test:business-os-usage": "node --import ./tests/business-os/stub-server-only.mjs --import tsx --test tests/business-os/usage/*.test.ts",
     "test:business-os-requests": "node --import ./tests/business-os/stub-server-only.mjs --import tsx --test tests/business-os/requests/*.test.ts",
-    "test:business-os-actions": "node --import ./tests/business-os/stub-server-only.mjs --import tsx --test tests/business-os/actions/*.test.ts"
+    "test:business-os-actions": "node --import ./tests/business-os/stub-server-only.mjs --import tsx --test tests/business-os/actions/*.test.ts",
+    "test:business-os-support": "node --import ./tests/business-os/stub-server-only.mjs --import tsx --test tests/business-os/support/*.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

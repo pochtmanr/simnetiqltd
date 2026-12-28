@@ -15,9 +15,10 @@ import type { SnapshotRow } from "@/lib/business-os/workspace/load";
 import { payingByProject, usageOverview } from "@/lib/business-os/usage/types";
 import type { UsageSource } from "@/lib/business-os/usage/types";
 import { requestsSummary, type ProductRequests } from "@/lib/business-os/requests/types";
+import type { SupportCounts } from "@/lib/business-os/support/types";
 
 const NOTE =
-  "One entry per product. priorities is the owner's brief of what matters now and the plan, with the most pressing open tasks: start from it when advising what to do next. traffic is Google Analytics and Search Console (web_overview, web_breakdown give more), apps is RevenueCat (apps_* tools), accounts is the product's own user database (accounts_overview, accounts_list); usage is how it is used from the same database: AI tutor messages and AI cost, practice, saves, top topics (30 days against the 30 before). requests is what readers ask for: open content gaps by type (broken links, coming-soon topics, missing translations, missed pages) with the top few by demand, and unread inbox messages. A null section has no data; not_connected says what to set up. Company books (sales, profit) are not here.";
+  "One entry per product. priorities is the owner's brief of what matters now and the plan, with the most pressing open tasks: start from it when advising what to do next. traffic is Google Analytics and Search Console (web_overview, web_breakdown give more), apps is RevenueCat (apps_* tools), accounts is the product's own user database (accounts_overview, accounts_list); usage is how it is used from the same database: AI tutor messages and AI cost, practice, saves, top topics (30 days against the 30 before). requests is what readers ask for: open content gaps by type (broken links, coming-soon topics, missing translations, missed pages) with the top few by demand, and unread inbox messages. support is the product's support tickets: how many wait for a reply and how many of those nobody has opened. A null section has no data; not_connected says what to set up. Company books (sales, profit) are not here.";
 
 export type ProductsInput = {
   web: { sites: WebSiteRow[]; rows: SnapshotRow[] } | null;
@@ -28,6 +29,8 @@ export type ProductsInput = {
   usage?: UsageSource[] | null;
   /** Absent where the caller does not read requests. */
   requests?: ProductRequests[] | null;
+  /** Absent where the caller does not read support tickets. */
+  support?: SupportCounts | null;
   today: string;
 };
 
@@ -60,6 +63,7 @@ export function productsOverview(input: ProductsInput, project?: string | null) 
         accounts,
         usage,
         requests: input.requests?.find((item) => item.project === stack.slug) ? requestsSummary(input.requests.filter((item) => item.project === stack.slug))[0] : null,
+        support: input.support?.byProject[stack.slug] ? { waiting_for_reply: input.support.byProject[stack.slug].open, unread: input.support.byProject[stack.slug].unread } : null,
         not_connected: notConnected,
       };
     }),

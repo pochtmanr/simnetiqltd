@@ -25,6 +25,7 @@ import { rcApps, rcBreakdown, rcMetrics, rcMonthly, rcOverview } from "@/lib/bus
 import { loadWebService } from "@/lib/business-os/web/load";
 import { WEB_DIMS, webBreakdown, webOverview, type WebDim } from "@/lib/business-os/web/summary";
 import { loadBriefs } from "@/lib/business-os/briefs/load";
+import { loadSupportCounts } from "@/lib/business-os/support/load";
 import { loadRequests } from "@/lib/business-os/requests/load";
 
 /** Every tool and whether it changes anything. A read token may only call the "read" ones. */
@@ -304,17 +305,18 @@ export async function dispatchMcpTool(tool: string, args: Record<string, unknown
       const project = text(args.project);
       if (project !== null && !SLUG.test(project)) return fail("project_invalid", 400);
       const today = londonToday();
-      const [web, rc, accounts, briefs, usage, requests] = await Promise.all([
+      const [web, rc, accounts, briefs, usage, requests, support] = await Promise.all([
         loadWebService(),
         loadRcService({ from: `${today.slice(0, 7)}-01`, to: today }, today),
         loadAccountSourcesWith(accountsServiceDb()),
         loadBriefs(actorId, project),
         loadUsageSourcesWith(usageServiceDb(), project),
         loadRequests(actorId, project, 5, 0),
+        loadSupportCounts(actorId, project),
       ]);
       return ok(
         productsOverview(
-          { web: "error" in web ? null : web, rc: "error" in rc ? null : rc, accounts: "error" in accounts ? null : accounts, briefs: "error" in briefs ? null : briefs, usage: "error" in usage ? null : usage, requests: "error" in requests ? null : requests, today },
+          { web: "error" in web ? null : web, rc: "error" in rc ? null : rc, accounts: "error" in accounts ? null : accounts, briefs: "error" in briefs ? null : briefs, usage: "error" in usage ? null : usage, requests: "error" in requests ? null : requests, support, today },
           project,
         ),
       );

@@ -4,6 +4,7 @@ import type { RcData } from "@/lib/business-os/rc/view";
 import type { AgentActivity, TaskList } from "@/lib/business-os/tasks/load";
 import type { SyncMonitorData } from "@/lib/business-os/sync/load";
 import type { ServersData, ServersSummary } from "@/lib/business-os/servers/load";
+import type { SupportCounts } from "@/lib/business-os/support/types";
 import "server-only";
 import { cookies } from "next/headers";
 import { ACCESS_COOKIE } from "@/lib/business-os/auth/cookies";
@@ -117,6 +118,8 @@ export type WorkspaceData = {
   /** Fleet counts and spend for the Dashboard cards. */
   serversSummary?: ServersSummary;
   serversAlert?: boolean;
+  /** Support ticket counts for the side menu, the Dashboard and the project page. Null before support is set up. */
+  support?: SupportCounts | null;
   /** Dataset states, runs and health detail for the Sources tab. Absent when not requested. */
   sync?: SyncMonitorData;
   /** Everything dated in and around the visible calendar range. Absent when not requested. */

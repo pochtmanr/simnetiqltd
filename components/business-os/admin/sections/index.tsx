@@ -15,6 +15,7 @@ import { CashAndPayouts, Statements } from "@/components/business-os/admin/secti
 import { Overview } from "@/components/business-os/admin/sections/overview";
 import { Sources } from "@/components/business-os/admin/sections/sources";
 import { Servers } from "@/components/business-os/admin/sections/servers";
+import { Support } from "@/components/business-os/admin/support/support";
 import { Today } from "@/components/business-os/admin/sections/today";
 import { ProjectPage } from "@/components/business-os/admin/sections/project-page";
 import type { IdentityProfile } from "@/lib/business-os/auth/authorize";
@@ -59,6 +60,8 @@ export function AdminSection({
       return <Projects query={query} data={data} />;
     case "servers":
       return <Servers data={data.servers} canWrite={canWrite} />;
+    case "support":
+      return <Support counts={data.support ?? null} canWrite={canWrite} isOwner={profile.role === "owner"} />;
     case "home":
       return <Today query={query} data={data} />;
     case "project":

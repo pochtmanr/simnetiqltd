@@ -40,6 +40,11 @@ const EVERYDAY = [
   "providers/web-analytics/sync",
   "servers/tags",
   "tasks",
+  "support/note",
+  "support/prepare",
+  "support/send",
+  "support/status",
+  "support/sync",
   "tasks/delete",
 ];
 

@@ -25,7 +25,10 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     id: "today",
     label: null,
-    items: [{ section: "home", label: "Dashboard", description: "Your products and where they live, what needs you today, and how the month is going.", periodic: false }],
+    items: [
+      { section: "home", label: "Dashboard", description: "Your products and where they live, what needs you today, and how the month is going.", periodic: false },
+      { section: "support", label: "Support", description: "Messages from users of your products: read, answer by email, keep notes.", periodic: false },
+    ],
   },
   {
     id: "projects",

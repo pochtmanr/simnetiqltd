@@ -23,6 +23,7 @@ export type Surface = "admin" | "tg";
 
 const ADMIN_SECTIONS = [
   "home",
+  "support",
   "project",
   "overview",
   "projects",

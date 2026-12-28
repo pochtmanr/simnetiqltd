@@ -13,6 +13,7 @@ import { parseCalendarParams } from "@/lib/business-os/calendar/params";
 import { loadSyncMonitor } from "@/lib/business-os/sync/load";
 import { loadServers, loadServersAlert, loadServersSummary } from "@/lib/business-os/servers/load";
 import { loadAsk } from "@/lib/business-os/ask/load";
+import { loadSupportCounts } from "@/lib/business-os/support/load";
 import { loadRc } from "@/lib/business-os/rc/load";
 import { londonDate } from "@/lib/business-os/finance/london";
 import { windowDates } from "@/lib/business-os/workspace/format";
@@ -31,7 +32,7 @@ export default async function AdminPage({
     if (identity.kind === "denied") redirect("/api/business-os/auth/clear-revoked");
     if (identity.kind !== "ready") redirect("/login?next=/admin");
     const query = parseWorkspaceQuery(params, "admin");
-    const [workspace, bank, calendar, checklist, agentActivity, servers, serversAlert, sync, ask, serversSummary, rc] = await Promise.all([
+    const [workspace, bank, calendar, checklist, agentActivity, servers, serversAlert, sync, ask, serversSummary, rc, support] = await Promise.all([
       loadWorkspace(identity.profile, query, { trend: query.section === "overview", upcoming: query.section === "home", documents: query.section === "documents", notes: query.section === "notes" }),
       query.section === "bank" ? loadBank(query) : Promise.resolve(undefined),
       query.section === "timeline" ? loadCalendar(query, parseCalendarParams(params)) : Promise.resolve(undefined),
@@ -44,12 +45,14 @@ export default async function AdminPage({
       query.section === "ask" ? loadAsk(identity.profile) : Promise.resolve(undefined),
       query.section === "home" ? loadServersSummary() : Promise.resolve(undefined),
       RC_SECTIONS.has(query.section) ? loadRc(windowDates(query), londonDate(new Date())) : Promise.resolve(undefined),
+      // Every tab: the side menu shows how many tickets nobody has opened.
+      loadSupportCounts(identity.profile.userId),
     ]);
     const tasks = ["home", "tasks", "project"].includes(query.section) ? await loadTasks(identity.profile.userId, { members: query.section !== "home" }) : undefined;
     const revolut = Array.isArray(params.revolut) ? params.revolut[0] : params.revolut;
     const withBank = bank ? { ...workspace, bank, bankNotice: revolut && /^[a-z_]{1,40}$/.test(revolut) ? revolut : null } : workspace;
     const withCalendar = calendar ? { ...withBank, calendar } : withBank;
-    const data = { ...withCalendar, ...(checklist ? { checklist } : {}), ...(tasks ? { tasks } : {}), ...(agentActivity ? { agentActivity } : {}), ...(servers ? { servers } : {}), ...(sync ? { sync } : {}), ...(ask ? { ask } : {}), ...(serversSummary ? { serversSummary } : {}), ...(rc ? { rc } : {}), serversAlert };
+    const data = { ...withCalendar, ...(checklist ? { checklist } : {}), ...(tasks ? { tasks } : {}), ...(agentActivity ? { agentActivity } : {}), ...(servers ? { servers } : {}), ...(sync ? { sync } : {}), ...(ask ? { ask } : {}), ...(serversSummary ? { serversSummary } : {}), ...(rc ? { rc } : {}), serversAlert, support };
     const config = readBusinessOsConfig();
     return (
       <BusinessWorkspace

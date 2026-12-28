@@ -17,6 +17,10 @@
         "label": "Dashboard",
         "description": "Your products and where they live, what needs you today, and how the month is going."
       },
+      "support": {
+        "label": "Support",
+        "description": "Messages from users of your products: read, answer by email, keep notes."
+      },
       "overview": {
         "label": "Overview",
         "description": "How the business is doing this period."
@@ -157,6 +161,7 @@
     "chipStatus": "Status: {name}",
     "chipDrill": "Drill: {name}",
     "serverNeedsAttentionAria": "A server needs attention",
+    "supportUnreadAria": "{n} support tickets not opened",
     "logWin": "Log it",
     "palette": {
       "title": "Quick actions",
@@ -1625,7 +1630,10 @@
         "tasks": "Open tasks",
         "overdue": "Overdue: {n}",
         "noneOverdue": "Nothing overdue",
-        "tasksUnavailable": "Tasks are unavailable"
+        "tasksUnavailable": "Tasks are unavailable",
+        "support": "Support tickets",
+        "supportUnread": "Not opened: {n}",
+        "supportNoneUnread": "Waiting for a reply"
       },
       "serversOf": "{name} servers"
     },
@@ -2180,6 +2188,105 @@
       "colMessage": "Message or topic",
       "new": "new",
       "unsubscribed": "Unsubscribed"
+    },
+    "support": {
+      "title": "Support",
+      "notReady": "Support is not set up yet. It appears here once the support migration is applied to the Business OS database.",
+      "pick": "Choose a ticket to read it.",
+      "back": "Back to the queue",
+      "loadFailed": "Could not load this. Try again.",
+      "empty": "No tickets here.",
+      "you": "You",
+      "unreadAria": "Not opened yet",
+      "viewsAria": "Tickets by status",
+      "views": {
+        "needs_reply": "Needs reply",
+        "answered": "Answered",
+        "closed": "Closed",
+        "spam": "Spam",
+        "all": "All"
+      },
+      "status": {
+        "new": "New",
+        "open": "Open",
+        "answered": "Answered",
+        "closed": "Closed",
+        "spam": "Spam"
+      },
+      "category": {
+        "billing": "Billing",
+        "account": "Account",
+        "app_problem": "App problem",
+        "content_error": "Content error",
+        "ask_tutor": "Ask tutor",
+        "other": "Other"
+      },
+      "urgency": {
+        "low": "Low urgency",
+        "normal": "Normal urgency",
+        "high": "Urgent"
+      },
+      "source": {
+        "web": "Website",
+        "ios": "iOS app"
+      },
+      "synced": "Synced {when}",
+      "neverSynced": "Not synced yet",
+      "syncNow": "Sync now",
+      "syncDone": "New tickets: {n}",
+      "syncFailed": "The product did not answer. Try again in a minute.",
+      "sourceError": "The last sync failed. Tickets already here are kept; new ones arrive when the product answers again.",
+      "brief": "Brief",
+      "briefEnglish": "In English",
+      "noBrief": "No brief yet. It is prepared within a few minutes of the ticket arriving, or press Regenerate.",
+      "aiOff": "Briefs and drafts are off: the server has no ANTHROPIC_API_KEY.",
+      "kbEmpty": "The knowledge base has no notes yet. Add notes to the folder Support/Physics so that drafts can state facts.",
+      "suggestionFailed": "The brief and draft could not be prepared ({code}). Press Regenerate to try again.",
+      "needsReview": "Check before sending",
+      "reviewHint": "This draft needs your check: it touches money, cites no note, or the notes did not cover the question.",
+      "missingFacts": "Not covered by the notes",
+      "citations": "Based on the notes: {titles}",
+      "fromUser": "User",
+      "fromSupport": "Support",
+      "noteLabel": "Internal note",
+      "notSent": "Not sent",
+      "statusLabel": "Status",
+      "statusSaved": "Status saved",
+      "replyLabel": "Reply to {email}",
+      "replyPlaceholder": "Write the reply. It is sent by email as plain text.",
+      "insertSaved": "Insert a saved reply",
+      "send": "Send",
+      "sending": "Sending…",
+      "sent": "Reply sent",
+      "sendFailed": "The mail server did not accept the reply. It is kept in the thread as not sent.",
+      "sentNotRecorded": "The reply was sent, but it could not be saved to the thread. Do not send it again.",
+      "useDraft": "Back to the draft",
+      "instruction": "Instruction for a new draft (optional)",
+      "regenerate": "Regenerate",
+      "regenerating": "Preparing…",
+      "regenerated": "New draft ready",
+      "regenerateFailed": "Could not prepare a new draft. Try again.",
+      "addNote": "Internal note",
+      "notePlaceholder": "Only your team sees this.",
+      "saveNote": "Add note",
+      "noteSaved": "Note added",
+      "saveFailed": "Could not save. Try again.",
+      "customer": "Customer",
+      "email": "Email",
+      "name": "Name",
+      "plan": "Plan",
+      "noPlan": "Free or unknown",
+      "sentFrom": "Sent from",
+      "sentAt": "Sent",
+      "app": "App",
+      "device": "Device",
+      "page": "Page",
+      "openAccount": "Open account",
+      "noAccount": "The sender was not signed in, and no account has this address.",
+      "otherTickets": "Other tickets from this address",
+      "noOthers": "None.",
+      "projectMeta": "Waiting for a reply: {open} · not opened: {unread}",
+      "openSupport": "Open Support"
     },
     "accountDetail": {
       "account": "Account",

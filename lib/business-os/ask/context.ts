@@ -16,6 +16,8 @@ import { loadRc } from "@/lib/business-os/rc/load";
 import { rcAskText } from "@/lib/business-os/rc/report";
 import { loadServers } from "@/lib/business-os/servers/load";
 import { loadWeb } from "@/lib/business-os/web/load";
+import { loadSupportCounts } from "@/lib/business-os/support/load";
+import { supportAskText } from "@/lib/business-os/support/types";
 import { webAskText } from "@/lib/business-os/web/summary";
 import { headlineMetrics, primaryReport } from "@/lib/business-os/workspace/derive";
 import { parseWorkspaceQuery, type WorkspaceQuery } from "@/lib/business-os/workspace/filters";
@@ -140,12 +142,14 @@ async function accounts(context: AskContext) {
  * whatever the scopes, so answers about plans and priorities never depend on matching words.
  */
 async function priorities(actorId: string, context: AskContext) {
-  const [briefs, requests] = await Promise.all([loadBriefs(actorId, null, 8), loadRequests(actorId, null, 5, 0)]);
+  const [briefs, requests, support] = await Promise.all([loadBriefs(actorId, null, 8), loadRequests(actorId, null, 5, 0), loadSupportCounts(actorId)]);
   if ("error" in briefs || !briefs.length) return;
   // What readers ask for (content gaps, unread inbox), a few lines per product.
   const asked = "error" in requests || !requests.length ? "" : `\n\n${requestsAskText(requests)}`;
+  // Support tickets waiting for a reply, one line per product.
+  const waiting = support && supportAskText(support) ? `\n\n${supportAskText(support)}` : "";
   context.sources.push({ kind: "priorities", title: "Product priorities" });
-  context.blocks.push(`<product_priorities source="Each product's priorities brief and open tasks in Business OS">\n${briefsAskText(briefs)}${asked}\n</product_priorities>`);
+  context.blocks.push(`<product_priorities source="Each product's priorities brief and open tasks in Business OS">\n${briefsAskText(briefs)}${asked}${waiting}\n</product_priorities>`);
 }
 
 /** Reads what the chosen scopes allow, matched to the question where there is something to search. */
