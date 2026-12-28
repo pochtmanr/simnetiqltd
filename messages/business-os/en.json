@@ -2192,7 +2192,7 @@
     "blog": {
       "heading": "Blog",
       "count": "{n} posts",
-      "unreachable": "The product's blog did not answer. It may not be deployed yet, or its signing key is not set. Open this page again in a minute.",
+      "discard": "Saving failed. Discard your unsaved changes and return to the list?",
       "title": "Title",
       "body": "Text of the post",
       "toolbar": "Formatting",
@@ -2361,9 +2361,9 @@
         "not_found": "The site no longer has this post.",
         "too_large": "The picture is too large.",
         "picture": "The picture could not be read. Use a JPEG, PNG or WebP file.",
-        "unconfigured": "The blog key is not set in Business OS.",
+        "unconfigured": "Set both BLOG_PHYSICS_KEY_ID and BLOG_PHYSICS_SECRET on the Business OS server.",
         "unauthorized": "The site refused the blog key.",
-        "product_unconfigured": "The blog key is not set on the site.",
+        "product_unconfigured": "Physics could not open the editor. Check BOS_BLOG_KEYS, BOS_ENVIRONMENT and database availability.",
         "source_unavailable": "The site did not answer. Try again in a minute."
       }
     },

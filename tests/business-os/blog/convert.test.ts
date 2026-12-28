@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { createVerifier } from "@/contracts/business-os/v1/hmac-sign.mjs";
-import { blogConfigured, callBlog } from "@/lib/business-os/blog/client";
+import { blogConfigured, callBlog, hasBlog } from "@/lib/business-os/blog/client";
 import { blocksToDoc, docToBlocks, type DocNode } from "@/lib/business-os/blog/convert";
 import { slugify, type Block, type BlogPostInput } from "@/lib/business-os/blog/types";
 
@@ -89,6 +89,16 @@ test("slugify makes an address from a title", () => {
   assert.equal(slugify("  Light Bends Twice: a New Result!  "), "light-bends-twice-a-new-result");
   assert.equal(slugify("Schrödinger’s cat"), "schrodinger-s-cat");
   assert.ok(slugify("a".repeat(200)).length <= 80);
+});
+
+test("the Physics editor is discoverable before setup and never mixes key pairs", () => {
+  const fallback = { ACTIONS_PHYSICS_KEY_ID: "action-id", ACTIONS_PHYSICS_SECRET: "action-secret" };
+  assert.equal(hasBlog("physics"), true);
+  assert.equal(hasBlog("doppler"), false);
+  assert.equal(hasBlog("constructor"), false);
+  assert.equal(blogConfigured("physics", { ...fallback, BLOG_PHYSICS_KEY_ID: "blog-id" }), false);
+  assert.equal(blogConfigured("physics", { ...fallback, BLOG_PHYSICS_SECRET: "blog-secret" }), false);
+  assert.equal(blogConfigured("physics", { BLOG_PHYSICS_KEY_ID: "blog-id", BLOG_PHYSICS_SECRET: "blog-secret" }), true);
 });
 
 test("callBlog signs the exact body and maps the product's refusals", async () => {

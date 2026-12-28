@@ -62,7 +62,7 @@ Users write through the form on `https://physics.it.com/support` or the app's Co
 
 ## Blog
 
-The physics project page has a Blog card: the posts of https://physics.it.com/blog and the editor that writes them. Posts, drafts and pictures live in the physics database and storage; Business OS stores nothing. The card reads the list from physics each time the page opens.
+Owners and admins can open [Physics → Blog](https://simnetiq.com/admin?section=project&project=physics#blog) from the project header. The card stays visible with setup guidance when credentials are missing. Read-only sessions never request the draft list. The Blog card contains the posts of https://physics.it.com/blog and the editor that writes them. Posts, drafts and pictures live in the physics database and storage; Business OS stores nothing. The card reads the list from physics each time the page opens.
 
 - Every call goes through `POST app/api/business-os/projects/blog` (`{project, op, ...}`), which sends an HMAC-signed `POST https://physics.it.com/api/business-os/blog` (same headers and canonical string as account actions). Reading, saving a draft, uploading a picture and making a preview link need a writer role. Publish, unpublish, pin, delete and saving a post that is already published also ask for Telegram confirmation; physics refuses such a save unless the signed call says the browser was confirmed.
 - The editor (Tiptap) holds only what the site's block format has: sections, headings, bold, italic, code, lists, quotes, tables, callouts, links, links to dictionary terms and physicists, formulas and equations (KaTeX), pictures and the site's live figures. `lib/business-os/blog/convert.ts` turns the editor's document into blocks and back.

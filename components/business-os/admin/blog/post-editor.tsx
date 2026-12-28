@@ -185,7 +185,8 @@ export function PostEditor({
     const sentAt = edits.current;
     setState("saving");
     // Saving a published post changes the site, so the confirmation may open; this names it.
-    const sent = await call("save", { id, locale, post: JSON.parse(JSON.stringify(post)) }, t("sections.blog.confirm.publish"));
+    const sent = await call("save", { id, locale, post: JSON.parse(JSON.stringify(post)) }, t("sections.blog.confirm.publish"))
+      .catch(() => ({ ok: false, payload: { error: "source_unavailable" } as Record<string, unknown> }));
     saving.current = false;
     if (!sent.ok) {
       setState("failed");
@@ -193,10 +194,13 @@ export function PostEditor({
       return false;
     }
     const saved = (sent.payload.result as { version?: BlogVersion } | undefined)?.version;
-    if (saved) {
-      setStored(saved);
-      onSaved(saved);
+    if (!saved) {
+      setState("failed");
+      setProblem(t("sections.blog.error.source_unavailable"));
+      return false;
     }
+    setStored(saved);
+    onSaved(saved);
     setProblem(null);
     if (edits.current !== sentAt) {
       // Typed on while it was being sent: what is stored is already behind.
@@ -333,7 +337,7 @@ export function PostEditor({
   return (
     <div className="bos-blog-editor">
       <div className="bos-blog-editor__bar">
-        <Button size="sm" variant="ghost" disabled={busy} onClick={async () => { if (state !== "saved") await saveNow(); onClose(); }}>
+        <Button size="sm" variant="ghost" disabled={busy} onClick={async () => { if (state !== "saved" && !(await saveNow()) && !window.confirm(t("sections.blog.discard"))) return; onClose(); }}>
           <ChevronLeftIcon size={14} />
           {t("sections.blog.back")}
         </Button>

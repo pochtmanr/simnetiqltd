@@ -39,6 +39,11 @@ const PRODUCT_ERRORS: Record<string, string> = {
   UNKNOWN_OP: "invalid_body",
 };
 
+/** Show setup errors for supported products even before a key has been installed. */
+export function hasBlog(project: string): boolean {
+  return Object.hasOwn(BLOG_KEYS, project) && Object.hasOwn(ACCOUNT_ENDPOINTS, project);
+}
+
 export function blogConfigured(project: string, env: Record<string, string | undefined> = process.env): boolean {
   return blogKey(project, env) !== null;
 }
@@ -47,8 +52,10 @@ function blogKey(project: string, env: Record<string, string | undefined>): { or
   const source = Object.hasOwn(ACCOUNT_ENDPOINTS, project) ? ACCOUNT_ENDPOINTS[project] : undefined;
   const keys = Object.hasOwn(BLOG_KEYS, project) ? BLOG_KEYS[project] : undefined;
   if (!source || !keys) return null;
-  const keyId = env[keys.keyIdEnv]?.trim() || env[keys.fallbackKeyIdEnv]?.trim();
-  const secret = env[keys.secretEnv]?.trim() || env[keys.fallbackSecretEnv]?.trim();
+  // A partial dedicated pair is a configuration error. Never mix credentials.
+  const dedicated = env[keys.keyIdEnv]?.trim() || env[keys.secretEnv]?.trim();
+  const keyId = env[dedicated ? keys.keyIdEnv : keys.fallbackKeyIdEnv]?.trim();
+  const secret = env[dedicated ? keys.secretEnv : keys.fallbackSecretEnv]?.trim();
   if (!keyId || !secret) return null;
   // BLOG_<PROJECT>_ORIGIN points the editor at a local copy of the product while it is being built.
   const origin = env[`BLOG_${project.toUpperCase()}_ORIGIN`]?.trim() || new URL(source.url).origin;

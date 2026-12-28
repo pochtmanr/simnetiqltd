@@ -4,6 +4,7 @@ import { ProjectRequests } from "@/components/business-os/admin/sections/product
 import { ProjectBlog } from "@/components/business-os/admin/sections/product-blog";
 import { ProjectSupport } from "@/components/business-os/admin/support/project-support";
 import { ProjectBriefCard } from "@/components/business-os/admin/sections/project-brief-card";
+import { hasBlog } from "@/lib/business-os/blog/client";
 import { loadBriefs } from "@/lib/business-os/briefs/load";
 import { ProjectTasksCard } from "@/components/business-os/admin/tasks/project-tasks-card";
 import { londonDate } from "@/lib/business-os/finance/london";
@@ -44,6 +45,7 @@ export async function ProjectPage({ query, data, me, canWrite, isOwner = false }
     return <Notice tone="warn">{t("sections.today.noProject", { name: query.project ?? "—" })}</Notice>;
   }
   const tracked = data.projects.some((row) => row.slug === stack.slug);
+  const showBlog = tracked && canWrite && hasBlog(stack.slug);
   const source = tracked ? sourceStateFor(data, stack.slug, t) : null;
   const mau = tracked ? mauFor(data, stack.slug) : null;
   const figures = projectFigures(data, stack.slug);
@@ -114,6 +116,7 @@ export async function ProjectPage({ query, data, me, canWrite, isOwner = false }
             )}
           </span>
           <span className="bos-proj-hero__actions">
+            {showBlog ? <ButtonLink size="sm" href="#blog">{t("sections.blog.heading")}</ButtonLink> : null}
             {source ? (
               <ButtonLink variant="primary" size="sm" href={href("overview", stack.slug)}>
                 {t("sections.projects.openFigures")}
@@ -159,7 +162,11 @@ export async function ProjectPage({ query, data, me, canWrite, isOwner = false }
 
       {tracked ? <ProjectRequests project={stack.slug} me={me} canWrite={canWrite} t={t} /> : null}
 
-      {tracked ? <ProjectBlog project={stack.slug} canWrite={canWrite} canPublish={canWrite} t={t} /> : null}
+      {showBlog ? (
+        <div id="blog" className="scroll-mt-24">
+          <ProjectBlog project={stack.slug} t={t} />
+        </div>
+      ) : null}
 
       {tracked ? <ProjectSupport project={stack.slug} counts={data.support ?? null} href={href("support", null)} t={t} /> : null}
 
