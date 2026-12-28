@@ -33,6 +33,9 @@ export function CustomerPane({ detail, isOwner, onOpen }: { detail: SupportTicke
   const context = ticket.context;
   // The drawer asks the product by account id: the stored account, or the id the form sent for a signed-in user.
   const accountId = account?.id ?? ticket.accountId;
+  // Without an account id from a signed-in sender, the account was found by the address typed in the
+  // form, which anyone can type: shown with a warning, and the owner's account actions are not offered.
+  const verified = Boolean(ticket.accountId);
   const row: AccountRow | null = accountId
     ? { id: accountId, email: account?.email ?? ticket.email, provider: account?.provider ?? null, plan: account?.plan ?? context.plan, status: account?.status ?? null, billingProvider: account?.billingProvider ?? context.billingProvider, createdAt: account?.createdAt ?? null, lastSignInAt: account?.lastSignInAt ?? null }
     : null;
@@ -97,11 +100,13 @@ export function CustomerPane({ detail, isOwner, onOpen }: { detail: SupportTicke
         </div>
       </Card>
 
+      {row && !verified ? <p className="bos-caption" role="note">{t("sections.support.unverified")}</p> : null}
+
       <AccountDrawer
         project={ticket.project}
         account={drawer}
         onClose={() => setDrawer(null)}
-        actions={isOwner ? (accountDetail, reload) => <AccountActions project={ticket.project} detail={accountDetail} onChanged={reload} onDeleted={() => setDrawer(null)} /> : undefined}
+        actions={isOwner && verified ? (accountDetail, reload) => <AccountActions project={ticket.project} detail={accountDetail} onChanged={reload} onDeleted={() => setDrawer(null)} /> : undefined}
       />
     </div>
   );

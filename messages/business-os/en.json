@@ -2459,6 +2459,7 @@
       "app": "App",
       "device": "Device",
       "page": "Page",
+      "unverified": "Sender not verified: this account was found by the email typed in the form, not by a signed-in session. Account actions are off for this ticket.",
       "openAccount": "Open account",
       "noAccount": "The sender was not signed in, and no account has this address.",
       "otherTickets": "Other tickets from this address",

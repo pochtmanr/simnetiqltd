@@ -72,18 +72,21 @@ export type PrepareTicket = {
 /** Ticket text is the user's: angle brackets are neutralised so it cannot close or open one of the blocks around it. */
 const untrusted = (text: string) => text.replace(/</g, "‹").replace(/>/g, "›");
 
+/** A one-line fact that came with the ticket (app version, device, language): the sender's too, so one line, short, no brackets. */
+const fact = (text: string) => untrusted(text.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").trim().slice(0, 80));
+
 /** The user turn: the knowledge base first, then the ticket, then the operator's instruction if any. */
 export function userContent(ticket: PrepareTicket, kb: { notes: KbNote[]; omitted: string[] }, instruction: string | null): string {
   const notes = kb.notes.length
     ? kb.notes.map((note) => `<note title="${note.title.replace(/"/g, "'")}">\n${note.body.trim()}\n</note>`).join("\n")
     : "(The knowledge base is empty.)";
   const facts = [
-    `category chosen in the form: ${ticket.category}`,
-    `sent from: ${ticket.source}`,
-    ticket.locale ? `interface language: ${ticket.locale}` : null,
-    ticket.plan ? `plan on record: ${ticket.plan}${ticket.billingProvider ? ` (billed through ${ticket.billingProvider})` : ""}` : "plan on record: none or unknown",
-    ticket.appVersion ? `app version: ${ticket.appVersion}` : null,
-    ticket.device ? `device: ${ticket.device}` : null,
+    `category chosen in the form: ${fact(ticket.category)}`,
+    `sent from: ${fact(ticket.source)}`,
+    ticket.locale ? `interface language: ${fact(ticket.locale)}` : null,
+    ticket.plan ? `plan on record: ${fact(ticket.plan)}${ticket.billingProvider ? ` (billed through ${fact(ticket.billingProvider)})` : ""}` : "plan on record: none or unknown",
+    ticket.appVersion ? `app version: ${fact(ticket.appVersion)}` : null,
+    ticket.device ? `device: ${fact(ticket.device)}` : null,
   ].filter(Boolean);
   const conversation = ticket.messages.slice(-12).map((message) => `<message from="${message.direction === "in" ? "user" : "support"}">\n${untrusted(message.body)}\n</message>`);
   return [
