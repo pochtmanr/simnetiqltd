@@ -10,7 +10,8 @@ export const dynamic = "force-dynamic";
  * The blog editor's one route. Body `{ project, op, ... }` is passed to the product's signed
  * blog endpoint, which checks every field itself and stores the post. A writer may read, save
  * drafts, upload pictures and make preview links; what changes the public site (publish,
- * unpublish, pin, delete) also needs a confirmed browser.
+ * unpublish, pin, delete, and saving a post that is already published) also needs a
+ * confirmed browser.
  */
 export async function POST(request: NextRequest) {
   let body: Record<string, unknown>;
@@ -26,8 +27,12 @@ export async function POST(request: NextRequest) {
   const profile = BLOG_PUBLIC_OPS.has(op) ? await beginOperationsSensitive(request, "blog") : await beginOperationsWrite(request, "blog");
   if (profile instanceof NextResponse) return profile;
 
-  const outcome = await callBlog(project, { op, ...rest });
-  if (BLOG_PUBLIC_OPS.has(op)) {
+  // `confirmed` is ours to set, never the browser's: the product lets a save reach a published
+  // post only with it, and answers NEEDS_CONFIRM otherwise, which opens the confirmation here.
+  delete rest.confirmed;
+  const outcome = await callBlog(project, { op, ...rest, ...(op === "save" ? { confirmed: profile.assurance === "aal2" } : {}) });
+  if ("error" in outcome && outcome.error === "step_up_required") return jsonError("step_up_required", 403);
+  if (BLOG_PUBLIC_OPS.has(op) || (op === "save" && profile.assurance === "aal2")) {
     console.log(`[business-os/blog] ${op} ${String(rest.id ?? "")} ${String(rest.locale ?? "")} on ${project} by ${profile.userId}: ${"error" in outcome ? outcome.error : "done"}`);
   }
   if ("error" in outcome) return NextResponse.json({ error: outcome.error, ...outcome.detail }, { status: outcome.status });

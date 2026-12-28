@@ -184,7 +184,8 @@ export function PostEditor({
     saving.current = true;
     const sentAt = edits.current;
     setState("saving");
-    const sent = await call("save", { id, locale, post: JSON.parse(JSON.stringify(post)) });
+    // Saving a published post changes the site, so the confirmation may open; this names it.
+    const sent = await call("save", { id, locale, post: JSON.parse(JSON.stringify(post)) }, t("sections.blog.confirm.publish"));
     saving.current = false;
     if (!sent.ok) {
       setState("failed");
@@ -205,7 +206,7 @@ export function PostEditor({
     }
     setState("saved");
     return true;
-  }, [call, explain, id, locale, onSaved]);
+  }, [call, explain, id, locale, onSaved, t]);
 
   /** Saves until what is on screen is stored: waits out a save in flight, then sends what changed since. */
   const saveNow = useCallback(async (): Promise<boolean> => {

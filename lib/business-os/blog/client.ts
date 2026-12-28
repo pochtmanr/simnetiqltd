@@ -34,6 +34,7 @@ const PRODUCT_ERRORS: Record<string, string> = {
   PUBLISHED: "published",
   NOT_FOUND: "not_found",
   TOO_LARGE: "too_large",
+  NEEDS_CONFIRM: "step_up_required",
   BAD_REQUEST: "invalid_body",
   UNKNOWN_OP: "invalid_body",
 };
