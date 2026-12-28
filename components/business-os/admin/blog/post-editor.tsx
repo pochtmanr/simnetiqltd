@@ -7,9 +7,9 @@ import { BLOG_ENDPOINT } from "@/components/business-os/admin/blog/endpoint";
 import { blogExtensions } from "@/components/business-os/admin/blog/extensions";
 import { businessPost, explainFinanceError } from "@/components/business-os/business-post";
 import { useBosT } from "@/components/business-os/i18n-provider";
-import { CheckCircleIcon, ChevronLeftIcon, CircleIcon, ExternalIcon, PlusIcon, TrashIcon, UploadIcon } from "@/components/business-os/ui/icons";
+import { CheckCircleIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, CircleIcon, ExternalIcon, ImageIcon, PlusIcon, TrashIcon, UploadIcon } from "@/components/business-os/ui/icons";
 import { useToast } from "@/components/business-os/ui/overlay";
-import { Button, Field, Input, Notice, Select, StatusPill, Textarea } from "@/components/business-os/ui/primitives";
+import { Button, ButtonLink, Field, Input, Notice, Select, StatusPill, Textarea } from "@/components/business-os/ui/primitives";
 import { blocksToDoc, docToBlocks } from "@/lib/business-os/blog/convert";
 import { CALLOUT_VARIANTS, slugify, type BlogCheck, type BlogCover, type BlogOptions, type BlogPostInput, type BlogSource, type BlogVersion } from "@/lib/business-os/blog/types";
 
@@ -50,9 +50,36 @@ async function readPicture(file: File): Promise<{ contentType: string; data: str
 
 function ToolButton({ active, onClick, children, title, disabled }: { active?: boolean; onClick: () => void; children: ReactNode; title?: string; disabled?: boolean }) {
   return (
-    <button type="button" className="bos-blog-tool" aria-pressed={active ?? undefined} title={title} disabled={disabled} onMouseDown={(event) => event.preventDefault()} onClick={onClick}>
+    <button type="button" className="bos-blog-tool" aria-pressed={active ?? undefined} aria-label={title} title={title} disabled={disabled} onMouseDown={(event) => event.preventDefault()} onClick={onClick}>
       {children}
     </button>
+  );
+}
+
+const toolPaths = {
+  code: "m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16",
+  bullets: "M9 6h12M9 12h12M9 18h12M3 6h1m-1 6h1m-1 6h1",
+  numbers: "M10 7h11m-11 5h11m-11 5h11M3 4l1.5-1v6m-2 0h4M2 15a2 2 0 1 1 3.5 1.3L2 20h5",
+  quote: "M10 6H3v7h4q0 3-3 5 6-1 6-8zm11 0h-7v7h4q0 3-3 5 6-1 6-8z",
+  table: "M3 4h18v16H3zM3 9h18M3 14h18M9 9v11",
+  link: "m10 13 4-4m-6 2-2 2a4 4 0 0 0 6 6l3-3m1-4 2-2a4 4 0 0 0-6-6L9 7",
+  callout: "M4 4h16v13H9l-5 4zm8 4v2m0 3v.1",
+};
+
+function ToolIcon({ name }: { name: keyof typeof toolPaths }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d={toolPaths[name]} />
+    </svg>
+  );
+}
+
+function InspectorSection({ title, children, expanded = false, indicator }: { title: string; children: ReactNode; expanded?: boolean; indicator?: ReactNode }) {
+  return (
+    <details className="bos-blog-panel" open={expanded}>
+      <summary><ChevronRightIcon size={17} />{title}{indicator}</summary>
+      <div className="bos-blog-panel__body">{children}</div>
+    </details>
   );
 }
 
@@ -349,18 +376,19 @@ export function PostEditor({
           ))}
         </div>
         <StatusPill tone={published ? "ok" : "muted"} label={t(published ? "sections.blog.published" : "sections.blog.draft")} />
-        <span className="bos-caption" role="status">
+        <span className="bos-blog-save" data-state={state} role="status">
+          {state === "saved" ? <CheckIcon size={17} /> : null}
           {t(`sections.blog.save.${!meta.title.trim() || !meta.slug.trim() ? "needTitle" : state}`)}
         </span>
         <span className="bos-blog-editor__spacer" />
-        <Button size="sm" disabled={busy || !stored} onClick={preview}>
-          <ExternalIcon size={14} />
+        <Button size="sm" variant={published ? "primary" : "secondary"} disabled={busy || !stored} onClick={preview}>
           {t("sections.blog.preview")}
         </Button>
         {published && stored ? (
-          <a className="bos-link bos-caption" href={stored.url} target="_blank" rel="noopener noreferrer">
+          <ButtonLink size="sm" href={stored.url} target="_blank" rel="noopener noreferrer">
             {t("sections.blog.open")}
-          </a>
+            <ExternalIcon size={15} />
+          </ButtonLink>
         ) : null}
         {canPublish && stored && locale === "en" && published ? (
           <Button size="sm" disabled={busy} onClick={() => act("pin", { pinned: !stored.pinned }, t("sections.blog.confirm.pin"), t(stored.pinned ? "sections.blog.unpinned" : "sections.blog.pinned"))}>
@@ -390,10 +418,25 @@ export function PostEditor({
 
       <div className="bos-blog-editor__cols">
         <div className="bos-blog-editor__main">
-          <Input className="bos-blog-title" dir={rtl ? "rtl" : "ltr"} aria-label={t("sections.blog.title")} placeholder={t("sections.blog.title")} maxLength={160} value={meta.title} onChange={(event) => changeTitle(event.target.value)} />
+          <div className="bos-blog-headline" dir={rtl ? "rtl" : "ltr"} data-title={meta.title}>
+            <textarea
+              rows={1}
+              aria-label={t("sections.blog.title")}
+              placeholder={t("sections.blog.title")}
+              maxLength={160}
+              value={meta.title}
+              onChange={(event) => changeTitle(event.target.value.replace(/[\r\n]+/g, " "))}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                  event.preventDefault();
+                  editor?.commands.focus("start");
+                }
+              }}
+            />
+          </div>
 
           {editor ? (
-            <div className="bos-blog-toolbar" role="toolbar" aria-label={t("sections.blog.toolbar")}>
+            <div className="bos-blog-toolbar" role="group" aria-label={t("sections.blog.toolbar")}>
               {([2, 3, 4] as const).map((level) => (
                 <ToolButton key={level} active={editor.isActive("heading", { level })} title={t(`sections.blog.tool.h${level}`)} onClick={() => editor.chain().focus().toggleHeading({ level }).run()}>
                   H{level}
@@ -405,28 +448,28 @@ export function PostEditor({
               <ToolButton active={editor.isActive("italic")} title={t("sections.blog.tool.italic")} onClick={() => editor.chain().focus().toggleItalic().run()}>
                 <em>I</em>
               </ToolButton>
-              <ToolButton active={editor.isActive("code")} onClick={() => editor.chain().focus().toggleCode().run()}>
-                {t("sections.blog.tool.code")}
+              <ToolButton title={t("sections.blog.tool.code")} active={editor.isActive("code")} onClick={() => editor.chain().focus().toggleCode().run()}>
+                <ToolIcon name="code" />
               </ToolButton>
               <span className="bos-blog-toolbar__gap" />
-              <ToolButton active={editor.isActive("bulletList")} onClick={() => editor.chain().focus().toggleBulletList().run()}>
-                {t("sections.blog.tool.bullets")}
+              <ToolButton title={t("sections.blog.tool.bullets")} active={editor.isActive("bulletList")} onClick={() => editor.chain().focus().toggleBulletList().run()}>
+                <ToolIcon name="bullets" />
               </ToolButton>
-              <ToolButton active={editor.isActive("orderedList")} onClick={() => editor.chain().focus().toggleOrderedList().run()}>
-                {t("sections.blog.tool.numbers")}
+              <ToolButton title={t("sections.blog.tool.numbers")} active={editor.isActive("orderedList")} onClick={() => editor.chain().focus().toggleOrderedList().run()}>
+                <ToolIcon name="numbers" />
               </ToolButton>
-              <ToolButton active={editor.isActive("blockquote")} title={t("sections.blog.tool.quoteHint")} onClick={() => editor.chain().focus().toggleBlockquote().run()}>
-                {t("sections.blog.tool.quote")}
+              <ToolButton active={editor.isActive("blockquote")} title={`${t("sections.blog.tool.quote")} — ${t("sections.blog.tool.quoteHint")}`} onClick={() => editor.chain().focus().toggleBlockquote().run()}>
+                <ToolIcon name="quote" />
               </ToolButton>
-              <ToolButton active={editor.isActive("callout")} onClick={() => (editor.isActive("callout") ? editor.chain().focus().lift("callout").run() : editor.chain().focus().wrapIn("callout", { variant: "note" }).run())}>
-                {t("sections.blog.tool.callout")}
+              <ToolButton title={t("sections.blog.tool.callout")} active={editor.isActive("callout")} onClick={() => (editor.isActive("callout") ? editor.chain().focus().lift("callout").run() : editor.chain().focus().wrapIn("callout", { variant: "note" }).run())}>
+                <ToolIcon name="callout" />
               </ToolButton>
-              <ToolButton active={editor.isActive("table")} onClick={() => editor.chain().focus().insertTable({ rows: 3, cols: 2, withHeaderRow: true }).run()} disabled={editor.isActive("table")}>
-                {t("sections.blog.tool.table")}
+              <ToolButton title={t("sections.blog.tool.table")} active={editor.isActive("table")} onClick={() => editor.chain().focus().insertTable({ rows: 3, cols: 2, withHeaderRow: true }).run()} disabled={editor.isActive("table")}>
+                <ToolIcon name="table" />
               </ToolButton>
               <span className="bos-blog-toolbar__gap" />
-              <ToolButton active={editor.isActive("link") || tool === "link"} onClick={() => (editor.isActive("link") ? editor.chain().focus().extendMarkRange("link").unsetLink().run() : openTool("link"))}>
-                {t(editor.isActive("link") ? "sections.blog.tool.unlink" : "sections.blog.tool.link")}
+              <ToolButton title={t(editor.isActive("link") ? "sections.blog.tool.unlink" : "sections.blog.tool.link")} active={editor.isActive("link") || tool === "link"} onClick={() => (editor.isActive("link") ? editor.chain().focus().extendMarkRange("link").unsetLink().run() : openTool("link"))}>
+                <ToolIcon name="link" />
               </ToolButton>
               {(["term", "physicist"] as const).map((name) => (
                 <ToolButton key={name} active={editor.isActive(name) || tool === name} onClick={() => (editor.isActive(name) ? editor.chain().focus().extendMarkRange(name).unsetMark(name).run() : openTool(name))}>
@@ -436,67 +479,66 @@ export function PostEditor({
               <span className="bos-blog-toolbar__gap" />
               <ToolButton onClick={() => editor.chain().focus().insertContent({ type: "formula", attrs: { tex: "" } }).run()}>{t("sections.blog.tool.formula")}</ToolButton>
               <ToolButton onClick={() => editor.chain().focus().insertContent({ type: "equation", attrs: { tex: "" } }).run()}>{t("sections.blog.tool.equation")}</ToolButton>
-              <ToolButton disabled={busy} onClick={() => pictureInput.current?.click()}>
-                {t("sections.blog.tool.picture")}
+              <ToolButton title={t("sections.blog.tool.picture")} disabled={busy} onClick={() => pictureInput.current?.click()}>
+                <ImageIcon size={18} />
               </ToolButton>
               <ToolButton active={tool === "figure"} onClick={() => openTool("figure")}>
                 {t("sections.blog.tool.figure")}
               </ToolButton>
               <input ref={pictureInput} type="file" accept="image/*" hidden onChange={(event) => { void addPicture(event.target.files?.[0]); event.target.value = ""; }} />
-            </div>
-          ) : null}
-
-          {editor && editor.isActive("callout") ? (
-            <div className="bos-blog-toolrow">
-              <Select size="sm" aria-label={t("sections.blog.tool.callout")} value={String(editor.getAttributes("callout").variant ?? "note")} onChange={(event) => editor.chain().focus().updateAttributes("callout", { variant: event.target.value }).run()}>
-                {CALLOUT_VARIANTS.map((variant) => (
-                  <option key={variant} value={variant}>
-                    {t(`sections.blog.callout.${variant}`)}
-                  </option>
-                ))}
-              </Select>
-            </div>
-          ) : null}
-          {editor && editor.isActive("table") ? (
-            <div className="bos-blog-toolrow">
-              <ToolButton onClick={() => editor.chain().focus().addRowAfter().run()}>{t("sections.blog.table.addRow")}</ToolButton>
-              <ToolButton onClick={() => editor.chain().focus().addColumnAfter().run()}>{t("sections.blog.table.addColumn")}</ToolButton>
-              <ToolButton onClick={() => editor.chain().focus().deleteRow().run()}>{t("sections.blog.table.deleteRow")}</ToolButton>
-              <ToolButton onClick={() => editor.chain().focus().deleteColumn().run()}>{t("sections.blog.table.deleteColumn")}</ToolButton>
-              <ToolButton onClick={() => editor.chain().focus().deleteTable().run()}>{t("sections.blog.table.delete")}</ToolButton>
-            </div>
-          ) : null}
-          {editor && tool ? (
-            <div className="bos-blog-toolrow">
-              <Input
-                size="sm"
-                autoFocus
-                dir="ltr"
-                aria-label={t(`sections.blog.toolInput.${tool}`)}
-                placeholder={t(`sections.blog.toolInput.${tool}`)}
-                value={toolText}
-                onChange={(event) => setToolText(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") applyTool(editor);
-                  if (event.key === "Escape") setTool(null);
-                }}
-              />
-              {tool === "figure" ? null : (
-                <Button size="sm" variant="primary" disabled={!toolText.trim()} onClick={() => applyTool(editor)}>
-                  {t("sections.blog.apply")}
-                </Button>
-              )}
-              {tool === "figure" ? (
-                <ul className="bos-blog-figures">
-                  {figures.map((figure) => (
-                    <li key={figure.id}>
-                      <button type="button" onClick={() => { editor.chain().focus().insertContent({ type: "figure", attrs: { kind: "simulation", component: figure.id, caption: "" } }).run(); setTool(null); }}>
-                        <strong>{figure.id}</strong>
-                        <span className="bos-caption">{figure.topic ? `${figure.topic} · ` : ""}{figure.caption}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+              {editor.isActive("callout") ? (
+                <div className="bos-blog-toolrow">
+                  <Select size="sm" aria-label={t("sections.blog.tool.callout")} value={String(editor.getAttributes("callout").variant ?? "note")} onChange={(event) => editor.chain().focus().updateAttributes("callout", { variant: event.target.value }).run()}>
+                    {CALLOUT_VARIANTS.map((variant) => (
+                      <option key={variant} value={variant}>
+                        {t(`sections.blog.callout.${variant}`)}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              ) : null}
+              {editor.isActive("table") ? (
+                <div className="bos-blog-toolrow">
+                  <ToolButton onClick={() => editor.chain().focus().addRowAfter().run()}>{t("sections.blog.table.addRow")}</ToolButton>
+                  <ToolButton onClick={() => editor.chain().focus().addColumnAfter().run()}>{t("sections.blog.table.addColumn")}</ToolButton>
+                  <ToolButton onClick={() => editor.chain().focus().deleteRow().run()}>{t("sections.blog.table.deleteRow")}</ToolButton>
+                  <ToolButton onClick={() => editor.chain().focus().deleteColumn().run()}>{t("sections.blog.table.deleteColumn")}</ToolButton>
+                  <ToolButton onClick={() => editor.chain().focus().deleteTable().run()}>{t("sections.blog.table.delete")}</ToolButton>
+                </div>
+              ) : null}
+              {tool ? (
+                <div className="bos-blog-toolrow">
+                  <Input
+                    size="sm"
+                    autoFocus
+                    dir="ltr"
+                    aria-label={t(`sections.blog.toolInput.${tool}`)}
+                    placeholder={t(`sections.blog.toolInput.${tool}`)}
+                    value={toolText}
+                    onChange={(event) => setToolText(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") applyTool(editor);
+                      if (event.key === "Escape") setTool(null);
+                    }}
+                  />
+                  {tool === "figure" ? null : (
+                    <Button size="sm" variant="primary" disabled={!toolText.trim()} onClick={() => applyTool(editor)}>
+                      {t("sections.blog.apply")}
+                    </Button>
+                  )}
+                  {tool === "figure" ? (
+                    <ul className="bos-blog-figures">
+                      {figures.map((figure) => (
+                        <li key={figure.id}>
+                          <button type="button" onClick={() => { editor.chain().focus().insertContent({ type: "figure", attrs: { kind: "simulation", component: figure.id, caption: "" } }).run(); setTool(null); }}>
+                            <strong>{figure.id}</strong>
+                            <span className="bos-caption">{figure.topic ? `${figure.topic} · ` : ""}{figure.caption}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
               ) : null}
             </div>
           ) : null}
@@ -505,8 +547,16 @@ export function PostEditor({
         </div>
 
         <aside className="bos-blog-editor__side">
-          <section className="bos-blog-panel">
-            <h3>{t("sections.blog.checklist")}</h3>
+          <InspectorSection
+            title={t("sections.blog.checklist")}
+            expanded={version?.status !== "published"}
+            indicator={checks.length ? (
+              <span className="bos-blog-progress" data-current={state === "saved" ? "" : undefined}>
+                <span aria-hidden>{checks.map((check) => <i key={check.id} data-ok={check.ok ? "" : undefined} />)}</span>
+                {checks.length - failing}/{checks.length}
+              </span>
+            ) : null}
+          >
             {checks.length === 0 ? <p className="bos-caption">{t("sections.blog.checklistEmpty")}</p> : null}
             <ul className="bos-blog-checks">
               {checks.map((check) => (
@@ -516,12 +566,11 @@ export function PostEditor({
                 </li>
               ))}
             </ul>
-          </section>
+          </InspectorSection>
 
-          <section className="bos-blog-panel">
-            <h3>{t("sections.blog.search")}</h3>
+          <InspectorSection title={t("sections.blog.search")} expanded>
             <Field label={<>{t("sections.blog.seoTitle")} <Counter value={(meta.seoTitle ?? "").length} max={60} /></>} htmlFor="bos-blog-seo-title">
-              <Input id="bos-blog-seo-title" size="sm" dir={rtl ? "rtl" : "ltr"} maxLength={60} value={meta.seoTitle ?? ""} onChange={(event) => change({ seoTitle: event.target.value })} />
+              <Textarea id="bos-blog-seo-title" rows={2} dir={rtl ? "rtl" : "ltr"} maxLength={60} value={meta.seoTitle ?? ""} onChange={(event) => change({ seoTitle: event.target.value.replace(/[\r\n]+/g, " ") })} />
             </Field>
             <Field label={<>{t("sections.blog.seoDescription")} <Counter value={(meta.seoDescription ?? "").length} min={105} max={160} /></>} htmlFor="bos-blog-seo-description">
               <Textarea id="bos-blog-seo-description" rows={3} dir={rtl ? "rtl" : "ltr"} maxLength={160} value={meta.seoDescription ?? ""} onChange={(event) => change({ seoDescription: event.target.value })} />
@@ -534,10 +583,9 @@ export function PostEditor({
               <span className="bos-blog-serp__title">{searchTitle || t("sections.blog.title")}</span>
               <span className="bos-blog-serp__text">{meta.seoDescription || meta.summary || ""}</span>
             </div>
-          </section>
+          </InspectorSection>
 
-          <section className="bos-blog-panel">
-            <h3>{t("sections.blog.card")}</h3>
+          <InspectorSection title={t("sections.blog.card")}>
             <Field label={<>{t("sections.blog.summary")} <Counter value={(meta.summary ?? "").length} max={320} /></>} htmlFor="bos-blog-summary">
               <Textarea id="bos-blog-summary" rows={3} dir={rtl ? "rtl" : "ltr"} maxLength={320} value={meta.summary ?? ""} onChange={(event) => change({ summary: event.target.value })} />
             </Field>
@@ -562,10 +610,9 @@ export function PostEditor({
                 </Field>
               </>
             ) : null}
-          </section>
+          </InspectorSection>
 
-          <section className="bos-blog-panel">
-            <h3>{t("sections.blog.sorting")}</h3>
+          <InspectorSection title={t("sections.blog.sorting")}>
             <p className="bos-caption">{t("sections.blog.sharedHint")}</p>
             <Field label={t("sections.blog.category")} htmlFor="bos-blog-category">
               <Select id="bos-blog-category" size="sm" value={meta.category} onChange={(event) => change({ category: event.target.value })}>
@@ -598,10 +645,9 @@ export function PostEditor({
                 ))}
               </Select>
             </Field>
-          </section>
+          </InspectorSection>
 
-          <section className="bos-blog-panel">
-            <h3>{t("sections.blog.sources")}</h3>
+          <InspectorSection title={t("sections.blog.sources")}>
             <p className="bos-caption">{t("sections.blog.sourcesHint")}</p>
             {meta.sources.map((source, index) => (
               <div key={index} className="bos-blog-source">
@@ -617,24 +663,22 @@ export function PostEditor({
               <PlusIcon size={14} />
               {t("sections.blog.sourceAdd")}
             </Button>
-          </section>
+          </InspectorSection>
 
-          <section className="bos-blog-panel">
-            <h3>{t("sections.blog.related")}</h3>
+          <InspectorSection title={t("sections.blog.related")}>
             <p className="bos-caption">{t("sections.blog.relatedHint")}</p>
             {(["topics", "terms", "physicists", "playgrounds"] as const).map((kind) => (
               <Field key={kind} label={t(`sections.blog.relatedKind.${kind}`)} htmlFor={`bos-blog-related-${kind}`} hint={kind === "topics" ? t("sections.blog.topicsHint") : undefined}>
                 <Input id={`bos-blog-related-${kind}`} size="sm" dir="ltr" value={relatedText[kind]} onChange={(event) => { setRelatedText({ ...relatedText, [kind]: event.target.value }); touch(); }} />
               </Field>
             ))}
-          </section>
+          </InspectorSection>
 
-          <section className="bos-blog-panel">
-            <h3>{t("sections.blog.correction")}</h3>
+          <InspectorSection title={t("sections.blog.correction")}>
             <Field label={t("sections.blog.correctionLabel")} htmlFor="bos-blog-correction" hint={t("sections.blog.correctionHint")}>
               <Textarea id="bos-blog-correction" rows={2} dir={rtl ? "rtl" : "ltr"} maxLength={600} value={meta.correction ?? ""} onChange={(event) => change({ correction: event.target.value })} />
             </Field>
-          </section>
+          </InspectorSection>
         </aside>
       </div>
     </div>

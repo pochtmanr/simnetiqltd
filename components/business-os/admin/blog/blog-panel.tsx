@@ -4,8 +4,8 @@ import dynamic from "next/dynamic";
 import { useMemo, useState } from "react";
 import { BLOG_ENDPOINT } from "@/components/business-os/admin/blog/endpoint";
 import { businessPost } from "@/components/business-os/business-post";
-import { useBosT } from "@/components/business-os/i18n-provider";
-import { PlusIcon } from "@/components/business-os/ui/icons";
+import { useBosI18n } from "@/components/business-os/i18n-provider";
+import { ChevronRightIcon, PlusIcon } from "@/components/business-os/ui/icons";
 import { useToast } from "@/components/business-os/ui/overlay";
 import { Button, EmptyState, Input, Skeleton, StatusPill } from "@/components/business-os/ui/primitives";
 import { emptyPost, slugify, type BlogListRow, type BlogOptions, type BlogPostInput, type BlogVersion } from "@/lib/business-os/blog/types";
@@ -21,7 +21,7 @@ type Open = { id: string; locale: string; versions: BlogVersion[]; seed: BlogPos
 
 /** The posts of a product's blog, and the editor for the one that is open. */
 export function BlogPanel({ project, posts: initial, canWrite, canPublish }: { project: string; posts: BlogListRow[]; canWrite: boolean; canPublish: boolean }) {
-  const t = useBosT();
+  const { t, locale } = useBosI18n();
   const toast = useToast();
   const [posts, setPosts] = useState(initial);
   const [options, setOptions] = useState<BlogOptions | null>(null);
@@ -105,10 +105,10 @@ export function BlogPanel({ project, posts: initial, canWrite, canPublish }: { p
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="bos-blog-list" aria-busy={busy}>
       {canWrite ? (
         <form
-          className="flex flex-wrap gap-2"
+          className="bos-blog-create"
           onSubmit={(event) => {
             event.preventDefault();
             void newPost();
@@ -116,7 +116,7 @@ export function BlogPanel({ project, posts: initial, canWrite, canPublish }: { p
         >
           <Input size="sm" className="min-w-0 flex-1" aria-label={t("sections.blog.newTitle")} placeholder={t("sections.blog.newTitle")} maxLength={160} value={title} disabled={busy} onChange={(event) => setTitle(event.target.value)} />
           <Button size="sm" variant="primary" type="submit" disabled={busy || !title.trim()}>
-            <PlusIcon size={14} />
+            <PlusIcon size={18} />
             {t("sections.blog.new")}
           </Button>
         </form>
@@ -124,44 +124,53 @@ export function BlogPanel({ project, posts: initial, canWrite, canPublish }: { p
       {rows.length === 0 ? (
         <EmptyState title={t("sections.blog.empty")}>{t("sections.blog.emptyBody")}</EmptyState>
       ) : (
-        <div className="bos-table-wrap">
-          <table className="bos-table" aria-label={t("sections.blog.title")}>
+        <div className="bos-blog-register">
+          <table className="bos-blog-table" aria-label={t("sections.blog.title")}>
             <thead>
               <tr>
                 <th>{t("sections.blog.colPost")}</th>
                 <th>{t("sections.blog.colState")}</th>
-                <th data-align="end">{t("sections.blog.colWords")}</th>
-                <th data-align="end">{t("sections.blog.colChanged")}</th>
+                <th>{t("sections.blog.colWords")}</th>
+                <th>{t("sections.blog.colChanged")}</th>
               </tr>
             </thead>
             <tbody>
-              {rows.map(({ main, versions }) => (
+              {rows.map(({ main, versions }, index) => (
                 <tr key={main.id}>
-                  <td>
+                  <td className="bos-blog-story">
+                    <span className="bos-mono bos-blog-index" aria-hidden>{String(index + 1).padStart(2, "0")}</span>
                     {canWrite ? (
-                      <button type="button" className="bos-link text-start" disabled={busy} onClick={() => void openPost(main.id)}>
-                        {main.title}
+                      <button type="button" className="bos-blog-open" disabled={busy} onClick={() => void openPost(main.id)}>
+                        <bdi>{main.title}</bdi>
+                        <ChevronRightIcon size={18} />
                       </button>
                     ) : (
                       main.title
                     )}
-                    <div className="bos-caption">
+                    <div className="bos-blog-category">
                       {t(`sections.blog.categories.${main.category}`)}
-                      {main.pinned ? ` · ${t("sections.blog.lead")}` : ""}
+                      {main.pinned ? (
+                        <span className="bos-blog-lead">
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                            <path d="m14 3 7 7-3 1-4 4v4l-9-9h4l4-4zM10 14l-7 7" />
+                          </svg>
+                          {t("sections.blog.lead")}
+                        </span>
+                      ) : null}
                     </div>
                   </td>
                   <td>
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="bos-blog-versions">
                       {versions.map((row) => (
                         <StatusPill key={row.locale} compact={false} tone={row.status === "published" ? "ok" : "muted"} label={`${row.locale.toUpperCase()} · ${t(row.status === "published" ? "sections.blog.published" : "sections.blog.draft")}`} />
                       ))}
                     </div>
                   </td>
-                  <td data-align="end" className="bos-num">
-                    {main.word_count}
+                  <td className="bos-mono bos-blog-words">
+                    <span>{t("sections.blog.colWords")}</span> {main.word_count}
                   </td>
-                  <td data-align="end" className="bos-num">
-                    {main.updated_at ? formatDate(main.updated_at) : "—"}
+                  <td className="bos-blog-date">
+                    {main.updated_at ? formatDate(main.updated_at, undefined, locale) : "—"}
                   </td>
                 </tr>
               ))}

@@ -28,7 +28,14 @@ function MathView({ node, updateAttributes, deleteNode, selected }: ReactNodeVie
   const source = String(node.attrs.tex ?? "");
   return (
     <NodeViewWrapper as={display ? "div" : "span"} className={display ? "bos-blog-equation" : "bos-blog-formula"} data-selected={selected ? "" : undefined}>
-      <span role="button" tabIndex={-1} contentEditable={false} onClick={() => setEditing(true)} dangerouslySetInnerHTML={{ __html: tex(source, display) }} />
+      <button
+        type="button"
+        className="bos-blog-math"
+        contentEditable={false}
+        aria-label={`${t("sections.blog.tex")} ${source}`}
+        onClick={() => setEditing(true)}
+        dangerouslySetInnerHTML={{ __html: tex(source, display) }}
+      />
       {editing ? (
         <Input
           size="sm"

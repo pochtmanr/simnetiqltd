@@ -71,7 +71,9 @@ Owners and admins can open [Physics → Blog](https://simnetiq.com/admin?section
 - Pictures are scaled in the browser to 2000 px wide JPEG before upload.
 - Physics side and the full rules: `physics/docs/blog.md`.
 
-Not built yet: views, likes and comments per post in the list, the comment moderation queue, blog figures in MCP `products_overview`.
+Local only, pending approval. The Physics Blog card has a comment review queue behind `BLOG_MODERATION_ENABLED=1` on both servers. Owners and admins can load pending comments with the signed `commentQueue` operation. `moderateComment` requires Telegram-confirmed access to approve or reject. The queue holds no reader profile fields. See `physics/docs/blog-review/comments.md` for the proposed 0038 migration, separate public grants, reader flag and rollback. The editor design has no database dependency.
+
+Not built yet: views, likes and comments per post in the list, blog figures in MCP `products_overview`.
 
 ## Configuration
 

@@ -2190,6 +2190,18 @@
       "unsubscribed": "Unsubscribed"
     },
     "blog": {
+      "discussion": {
+        "title": "Comment moderation",
+        "load": "Load review queue",
+        "loading": "Loading…",
+        "empty": "No comments awaiting review.",
+        "failed": "Could not update the queue. Reload to check the latest decision.",
+        "approve": "Approve",
+        "reject": "Reject",
+        "confirm": "Review a blog comment",
+        "approved": "Comment approved.",
+        "rejected": "Comment rejected."
+      },
       "heading": "Blog",
       "count": "{n} posts",
       "discard": "Saving failed. Discard your unsaved changes and return to the list?",

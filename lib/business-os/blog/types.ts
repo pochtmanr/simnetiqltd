@@ -94,10 +94,10 @@ export type BlogOptions = {
   figures: { id: string; caption: string; topic: string | null }[];
 };
 
-/** The operations of the product's endpoint. The last four change what the public sees. */
-export const BLOG_OPS = ["options", "list", "get", "save", "upload", "preview", "publish", "unpublish", "pin", "delete"] as const;
+/** The operations of the product's endpoint. Public operations require a confirmed browser. */
+export const BLOG_OPS = ["options", "list", "get", "save", "upload", "preview", "commentQueue", "moderateComment", "publish", "unpublish", "pin", "delete"] as const;
 export type BlogOp = (typeof BLOG_OPS)[number];
-export const BLOG_PUBLIC_OPS: ReadonlySet<string> = new Set(["publish", "unpublish", "pin", "delete"]);
+export const BLOG_PUBLIC_OPS: ReadonlySet<string> = new Set(["moderateComment", "publish", "unpublish", "pin", "delete"]);
 
 export function emptyPost(title: string, slug: string, author: string, category: string): BlogPostInput {
   return {

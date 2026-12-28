@@ -1,3 +1,4 @@
+import { CommentQueue } from "@/components/business-os/admin/blog/comment-queue";
 import { BlogPanel } from "@/components/business-os/admin/blog/blog-panel";
 import { NoteIcon } from "@/components/business-os/ui/icons";
 import { Card, CardHead, Notice } from "@/components/business-os/ui/primitives";
@@ -14,18 +15,21 @@ export async function ProjectBlog({ project, t }: { project: string; t: BosTrans
   const posts = "result" in read && Array.isArray(read.result.posts) ? (read.result.posts as BlogListRow[]) : null;
   const error = "error" in read ? read.error : "source_unavailable";
   return (
-    <Card>
+    <Card className="bos-blog">
       <CardHead
         title={
-          <span className="flex items-center gap-2">
-            <NoteIcon size={16} />
+          <span className="bos-blog-heading">
+            <NoteIcon size={22} />
             {t("sections.blog.heading")}
           </span>
         }
         meta={posts ? <span className="bos-caption">{t("sections.blog.count", { n: new Set(posts.map((post) => post.id)).size })}</span> : null}
       />
-      <div className="flex flex-col gap-4 p-4 md:p-5">
+      <div className="bos-blog-content">
         {posts ? <BlogPanel project={project} posts={posts} canWrite canPublish /> : <Notice tone="warn">{t(`sections.blog.error.${error}`)}</Notice>}
+        {posts && process.env.BLOG_MODERATION_ENABLED === "1" ? (
+          <div className="p-[var(--blog-gutter)]"><CommentQueue project={project} /></div>
+        ) : null}
       </div>
     </Card>
   );

@@ -24,15 +24,24 @@ export async function POST(request: NextRequest) {
   if (typeof project !== "string" || !/^[a-z0-9-]{1,40}$/.test(project)) return jsonError("invalid_body", 400);
   if (typeof op !== "string" || !(BLOG_OPS as readonly string[]).includes(op)) return jsonError("invalid_body", 400);
 
+  if ((op === "commentQueue" || op === "moderateComment") && process.env.BLOG_MODERATION_ENABLED !== "1") {
+    return jsonError("not_found", 404);
+  }
+
+  if (op === "moderateComment" && (typeof rest.id !== "string" || !/^[a-f0-9-]{36}$/i.test(rest.id) ||
+    (rest.decision !== "approved" && rest.decision !== "rejected"))) return jsonError("invalid_body", 400);
+
   const profile = BLOG_PUBLIC_OPS.has(op) ? await beginOperationsSensitive(request, "blog") : await beginOperationsWrite(request, "blog");
   if (profile instanceof NextResponse) return profile;
 
   // `confirmed` is ours to set, never the browser's: the product lets a save reach a published
   // post only with it, and answers NEEDS_CONFIRM otherwise, which opens the confirmation here.
   delete rest.confirmed;
-  const outcome = await callBlog(project, { op, ...rest, ...(op === "save" ? { confirmed: profile.assurance === "aal2" } : {}) });
+  const outcome = await callBlog(project, { op, ...rest, ...(op === "save" || op === "moderateComment" ? { confirmed: profile.assurance === "aal2" } : {}) });
   if ("error" in outcome && outcome.error === "step_up_required") return jsonError("step_up_required", 403);
-  if (BLOG_PUBLIC_OPS.has(op) || (op === "save" && profile.assurance === "aal2")) {
+  if (op === "moderateComment") {
+    console.log("[business-os/blog] moderation", { id: rest.id, decision: rest.decision, actor: profile.userId, ok: "result" in outcome });
+  } else if (BLOG_PUBLIC_OPS.has(op) || (op === "save" && profile.assurance === "aal2")) {
     console.log(`[business-os/blog] ${op} ${String(rest.id ?? "")} ${String(rest.locale ?? "")} on ${project} by ${profile.userId}: ${"error" in outcome ? outcome.error : "done"}`);
   }
   if ("error" in outcome) return NextResponse.json({ error: outcome.error, ...outcome.detail }, { status: outcome.status });
