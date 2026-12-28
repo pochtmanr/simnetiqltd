@@ -1,0 +1,120 @@
+/* ---------- Blog: the post editor on a product page ---------- */
+
+.bos-blog-editor { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.bos-blog-editor__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.bos-blog-editor__spacer { flex: 1; }
+.bos-blog-editor__cols { display: grid; gap: 20px; min-width: 0; }
+.bos-blog-editor__main { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.bos-blog-editor__side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+@media (min-width: 1100px) {
+  .bos-blog-editor__cols { grid-template-columns: minmax(0, 1fr) 340px; align-items: start; }
+  .bos-blog-toolbar { position: sticky; top: 8px; z-index: 2; }
+}
+
+.bos-blog-title.bos-input { height: auto; padding: 10px 12px; font-size: 1.375rem; line-height: 1.75rem; font-weight: 600; }
+
+.bos-blog-langs { display: inline-flex; gap: 2px; }
+.bos-blog-toolbar,
+.bos-blog-toolrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.bos-blog-toolbar { padding: 6px; border: 1px solid var(--bos-card-border); border-radius: var(--radius-control); background: var(--bos-overlay); }
+.bos-blog-toolbar__gap { width: 1px; height: 18px; margin-inline: 4px; background: var(--bos-card-border); }
+.bos-blog-toolrow .bos-input { flex: 1; min-width: 160px; }
+.bos-blog-tool {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 0.8125rem;
+  color: var(--color-text-dim);
+  background: transparent;
+  cursor: pointer;
+}
+.bos-blog-tool:hover:not(:disabled) { background: var(--bos-hover); color: var(--color-text); }
+.bos-blog-tool[aria-pressed="true"] { background: var(--bos-accent-soft); color: var(--color-text); }
+.bos-blog-tool:disabled { opacity: 0.45; cursor: default; }
+.bos-blog-tool:focus-visible { outline: 2px solid var(--bos-accent); outline-offset: 1px; }
+
+.bos-blog-figures { display: flex; flex-direction: column; flex-basis: 100%; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.bos-blog-figures button { display: flex; flex-direction: column; width: 100%; padding: 6px 8px; border-radius: 6px; text-align: start; background: transparent; cursor: pointer; }
+.bos-blog-figures button:hover { background: var(--bos-hover); }
+.bos-blog-figures .bos-caption { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The text being written. Close to how the site sets a post, so length and rhythm can be judged. */
+.bos-blog-prose {
+  min-height: 420px;
+  padding: 20px;
+  border: 1px solid var(--bos-card-border);
+  border-radius: var(--bos-radius-card);
+  background: var(--bos-sunk);
+  font-size: 1rem;
+  line-height: 1.7;
+  color: var(--color-text);
+  outline: none;
+}
+.bos-blog-prose:focus-visible { border-color: var(--bos-accent); }
+.bos-blog-prose > * + * { margin-top: 0.9em; }
+.bos-blog-prose h2 { margin-top: 1.6em; font-size: 1.375rem; line-height: 1.3; font-weight: 600; }
+.bos-blog-prose h3 { margin-top: 1.3em; font-size: 1.125rem; font-weight: 600; }
+.bos-blog-prose h4 { font-size: 1rem; font-weight: 600; }
+.bos-blog-prose ul { padding-inline-start: 1.4em; list-style: disc; }
+.bos-blog-prose ol { padding-inline-start: 1.4em; list-style: decimal; }
+.bos-blog-prose li > p { margin: 0; }
+.bos-blog-prose a { color: var(--bos-link); text-decoration: underline; text-underline-offset: 2px; }
+.bos-blog-prose code { padding: 1px 5px; border-radius: 4px; background: var(--bos-hover); font-family: var(--font-jetbrains), var(--font-mono); font-size: 0.875em; }
+.bos-blog-prose blockquote { padding-inline-start: 14px; border-inline-start: 3px solid var(--bos-accent); color: var(--color-text-dim); }
+.bos-blog-prose blockquote > p + p { margin-top: 0.4em; }
+.bos-blog-prose table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
+.bos-blog-prose th,
+.bos-blog-prose td { padding: 6px 10px; border: 1px solid var(--bos-card-border); text-align: start; vertical-align: top; }
+.bos-blog-prose th { background: var(--bos-hover); font-weight: 600; }
+.bos-blog-prose .selectedCell { background: var(--bos-accent-soft); }
+.bos-blog-page-link { border-bottom: 1px dashed var(--bos-link); color: var(--bos-link); }
+
+.bos-blog-callout { padding: 12px 14px; border: 1px solid var(--bos-card-border); border-inline-start: 3px solid var(--bos-info); border-radius: var(--radius-control); background: var(--bos-card); }
+.bos-blog-callout::before { display: block; margin-bottom: 4px; font-size: 0.6875rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-text-dim); content: attr(data-callout); }
+.bos-blog-callout[data-callout="warning"] { border-inline-start-color: var(--bos-warn); }
+.bos-blog-callout[data-callout="intuition"] { border-inline-start-color: var(--bos-ok); }
+.bos-blog-callout > * + * { margin-top: 0.6em; }
+
+/* Formulas are always left to right, in any language. */
+.bos-blog-formula { display: inline-flex; align-items: center; gap: 6px; direction: ltr; cursor: pointer; }
+.bos-blog-equation { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px; border-radius: var(--radius-control); direction: ltr; cursor: pointer; }
+.bos-blog-formula[data-selected],
+.bos-blog-equation[data-selected],
+.bos-blog-figure[data-selected] { outline: 2px solid var(--bos-accent); outline-offset: 2px; border-radius: 4px; }
+.bos-blog-tex.bos-input { width: min(100%, 420px); font-family: var(--font-jetbrains), var(--font-mono); }
+.bos-blog-formula .bos-blog-tex.bos-input { width: 220px; }
+
+.bos-blog-figure { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--bos-card-border); border-radius: var(--bos-radius-card); background: var(--bos-card); }
+.bos-blog-figure img { width: 100%; height: auto; max-height: 420px; object-fit: contain; border-radius: var(--radius-control); background: var(--bos-sunk); }
+.bos-blog-figure__live { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 28px 12px; border: 1px dashed var(--bos-card-border); border-radius: var(--radius-control); }
+.bos-blog-figure__fields { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.bos-blog-figure__fields .bos-input { width: 100%; }
+
+.bos-blog-panel { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--bos-card-border); border-radius: var(--bos-radius-card); background: var(--bos-card); }
+.bos-blog-panel h3 { font-size: 0.8125rem; font-weight: 600; color: var(--color-text); }
+.bos-blog-panel .bos-field__label { display: flex; justify-content: space-between; gap: 8px; }
+.bos-blog-checks { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 0.8125rem; color: var(--color-text-dim); }
+.bos-blog-checks li { display: flex; align-items: flex-start; gap: 8px; }
+.bos-blog-checks svg { flex-shrink: 0; margin-top: 2px; }
+.bos-blog-checks li[data-ok] { color: var(--color-text); }
+.bos-blog-checks li[data-ok] svg { color: var(--bos-ok); }
+.bos-blog-source { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; padding-bottom: 10px; border-bottom: 1px solid var(--bos-card-border); }
+.bos-blog-source .bos-input { grid-column: 1; }
+.bos-blog-source .bos-btn { grid-column: 2; grid-row: 1; }
+
+/* How the post may look in a search result, and the picture a shared link shows (1200 by 630). */
+.bos-blog-serp { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: var(--radius-control); background: var(--bos-sunk); }
+.bos-blog-serp__url { font-size: 0.75rem; color: var(--color-text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bos-blog-serp__title { font-size: 1rem; line-height: 1.3; color: var(--bos-link); }
+.bos-blog-serp__text { font-size: 0.8125rem; line-height: 1.45; color: var(--color-text-dim); overflow-wrap: anywhere; }
+.bos-blog-share {
+  display: flex;
+  align-items: flex-end;
+  aspect-ratio: 1200 / 630;
+  padding: 12px;
+  border-radius: var(--radius-control);
+  background: var(--bos-sunk) center / cover no-repeat;
+  overflow: hidden;
+}
+.bos-blog-share span { padding: 4px 8px; border-radius: 6px; background: rgba(0, 0, 0, 0.62); color: #ffffff; font-size: 0.9375rem; line-height: 1.3; font-weight: 600; }

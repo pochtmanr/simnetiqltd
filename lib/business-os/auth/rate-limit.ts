@@ -30,6 +30,8 @@ export const RATE_LIMITS = {
   invite_accept: 10,
   refresh: 30,
   logout: 30,
+  /** The blog editor saves a draft a few seconds after each pause in typing. */
+  blog: 120,
 } as const;
 
 export type RateBucket = keyof typeof RATE_LIMITS;

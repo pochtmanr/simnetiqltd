@@ -34,17 +34,18 @@ const EVERYDAY = [
   "notes/import",
   "notes/save",
   "operations/events",
+  "projects/blog", // drafts only; publish, unpublish, pin and delete take the confirming guard there
   "registry",
   "providers/accounts/sync",
   "providers/revenuecat/sync",
   "providers/web-analytics/sync",
   "servers/tags",
-  "tasks",
   "support/note",
   "support/prepare",
   "support/send",
   "support/status",
   "support/sync",
+  "tasks",
   "tasks/delete",
 ];
 

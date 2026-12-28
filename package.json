@@ -28,7 +28,8 @@
     "test:business-os-usage": "node --import ./tests/business-os/stub-server-only.mjs --import tsx --test tests/business-os/usage/*.test.ts",
     "test:business-os-requests": "node --import ./tests/business-os/stub-server-only.mjs --import tsx --test tests/business-os/requests/*.test.ts",
     "test:business-os-actions": "node --import ./tests/business-os/stub-server-only.mjs --import tsx --test tests/business-os/actions/*.test.ts",
-    "test:business-os-support": "node --import ./tests/business-os/stub-server-only.mjs --import tsx --test tests/business-os/support/*.test.ts"
+    "test:business-os-support": "node --import ./tests/business-os/stub-server-only.mjs --import tsx --test tests/business-os/support/*.test.ts",
+    "test:business-os-blog": "node --import ./tests/business-os/stub-server-only.mjs --import tsx --test tests/business-os/blog/*.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
@@ -37,9 +38,14 @@
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.117.2",
     "@tanstack/react-table": "9.3.1",
+    "@tiptap/extension-table": "^3.35.3",
+    "@tiptap/pm": "^3.35.3",
+    "@tiptap/react": "^3.35.3",
+    "@tiptap/starter-kit": "^3.35.3",
     "d3-force": "^3.0.0",
     "date-fns": "4.4.0",
     "fflate": "^0.8.2",
+    "katex": "^0.19.4",
     "motion": "^12.38.0",
     "next": "^16.3.6",
     "nodemailer": "^10.0.11",
@@ -55,6 +61,7 @@
     "@electric-sql/pglite": "^0.5.8",
     "@tailwindcss/postcss": "^4",
     "@types/d3-force": "^3.0.10",
+    "@types/katex": "^0.16.8",
     "@types/node": "^20",
     "@types/nodemailer": "^8.0.0",
     "@types/react": "^19",
