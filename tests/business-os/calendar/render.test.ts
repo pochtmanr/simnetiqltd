@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
+import { bosWrap } from "@/tests/business-os/bos-render";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { Calendar, moveChange } from "@/components/business-os/admin/calendar/calendar";
@@ -80,7 +81,7 @@ function html(calendar: CalendarData | undefined, { view = "month", anchor = que
     createElement(
       AppRouterContext.Provider,
       { value: router as never },
-      createElement(Calendar, { query: { ...query, anchor }, data: { ...base, calendar: data }, canWrite: true }),
+      bosWrap(createElement(Calendar, { query: { ...query, anchor }, data: { ...base, calendar: data }, canWrite: true })),
     ),
   );
 }

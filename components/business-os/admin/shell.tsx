@@ -1,9 +1,10 @@
+import { hasProjectLogo, ProjectLogo } from "@/components/project-logo";
 import { cookies } from "next/headers";
 import { MobileTabBar, NewEntryButton, ProjectSwitcher } from "@/components/business-os/admin/chrome";
 import { CommandPalette, PaletteTrigger } from "@/components/business-os/admin/command-palette";
 import { QuickAddSheet } from "@/components/business-os/admin/tasks/quick-add-sheet";
 import { COMPANY_PANEL_COOKIE, CompanyPanel, CompanyPanelButton, CompanyPanelProvider } from "@/components/business-os/admin/company-panel";
-import { navItem, navItemCopy } from "@/components/business-os/admin/nav";
+import { navItem, navItemCopy, sectionHref } from "@/components/business-os/admin/nav";
 import { loadBosI18n } from "@/lib/business-os/dictionaries";
 import { bosT, type BosTranslate } from "@/lib/business-os/t";
 import { AdminSection } from "@/components/business-os/admin/sections";
@@ -53,7 +54,7 @@ export async function AdminWorkspace({
     /* static tests and other non-request renders */
   }
 
-  const companyLink = (section: string) => workspaceHref(BASE, query, { section, metric: null, ...(query.section === "project" ? { project: null } : {}) });
+  const companyLink = (section: string) => sectionHref(BASE, query, section);
 
   return (
     <div className="bos admin-shell bos-app">
@@ -61,6 +62,7 @@ export async function AdminWorkspace({
         <StepUpProvider>
           <CompanyPanelProvider initialDocked={companyDocked}>
             <AdminSidebar
+              canWrite={canWrite}
               query={query}
               initialPrefs={sidebarPrefs}
               attentionCount={attentionCount}
@@ -73,16 +75,21 @@ export async function AdminWorkspace({
             <div className="bos-main">
               <main className="bos-content" data-section={query.section}>
                 <div className="bos-page-head">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h1 className="bos-title">{copy.label}</h1>
-                      {canWrite ? null : (
-                        <span className="bos-pill" data-tone="muted" data-outline="">
-                          {t("chrome.viewOnly")}
-                        </span>
-                      )}
+                  <div className="bos-page-identity">
+                    {item.project && hasProjectLogo(item.project) ? (
+                      <span className="bos-project-mark" aria-hidden><ProjectLogo project={item.project} alt="" size={30} /></span>
+                    ) : null}
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <h1 className="bos-title">{copy.label}</h1>
+                        {canWrite ? null : (
+                          <span className="bos-pill" data-tone="muted" data-outline="">
+                            {t("chrome.viewOnly")}
+                          </span>
+                        )}
+                      </div>
+                      <p className="bos-caption bos-page-head__intro mt-1">{copy.description}</p>
                     </div>
-                    <p className="bos-caption bos-page-head__intro mt-1">{copy.description}</p>
                   </div>
                   <div className="bos-page-head__tools">
                     {query.section === "home" && canWrite ? <NewEntryButton projects={data.projects} categories={categories} project={query.project} fly /> : null}

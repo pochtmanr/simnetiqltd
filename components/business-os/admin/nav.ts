@@ -28,6 +28,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { section: "home", label: "Dashboard", description: "Your products and where they live, what needs you today, and how the month is going.", periodic: false },
       { section: "support", label: "Support", description: "Messages from users of your products: read, answer by email, keep notes.", periodic: false },
+      { section: "blog", label: "Blog", description: "Manage posts and comments by project.", periodic: false },
     ],
   },
   {
@@ -112,13 +113,20 @@ export function isCurrent(query: WorkspaceQuery, item: NavItem): boolean {
   return query.section === item.section && (item.section !== "project" || query.project === item.project);
 }
 
-/**
- * A project page sets `project` itself, so leaving one drops it rather than
- * carrying it into the next section as a filter. Elsewhere the filter stays.
- */
+export function navigationGroups(canWrite: boolean): NavGroup[] {
+  return canWrite ? NAV_GROUPS : NAV_GROUPS.map((group) => ({ ...group, items: group.items.filter((item) => item.section !== "blog") }));
+}
+
+/** Global destinations open their own scope. Only explicit shortcuts carry a project into a tool. */
+export function sectionHref(base: "/admin", query: WorkspaceQuery, section: string): string {
+  const local = ["project", "blog", "support"];
+  const project = local.includes(query.section) || local.includes(section) ? null : query.project;
+  return workspaceHref(base, query, { section, project, metric: null, tab: undefined });
+}
+
 export function navHref(base: "/admin", query: WorkspaceQuery, item: NavItem): string {
-  if (item.project) return workspaceHref(base, query, { section: item.section, project: item.project, metric: null });
-  return workspaceHref(base, query, { section: item.section, metric: null, ...(query.section === "project" ? { project: null } : {}) });
+  if (item.project) return workspaceHref(base, query, { section: item.section, project: item.project, metric: null, tab: undefined });
+  return sectionHref(base, query, item.section);
 }
 
 export function navGroupLabel(group: NavGroup, t: BosTranslate): string | null {

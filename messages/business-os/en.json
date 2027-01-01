@@ -100,6 +100,10 @@
       "settings": {
         "label": "Account",
         "description": "Who you are and how you sign in."
+      },
+      "blog": {
+        "label": "Blog",
+        "description": "Manage posts and comments by project."
       }
     }
   },
@@ -231,7 +235,8 @@
       "passwordMismatch": "The passwords don't match.",
       "existingAccount": "That email already has an account. Enter its current password to join.",
       "inviteInvalid": "This invite link has expired, was used or was cancelled.",
-      "emailInvalid": "Enter a valid email address."
+      "emailInvalid": "Enter a valid email address.",
+      "logoutFailed": "Could not sign out. Check your connection and try again."
     },
     "ownerSignIn": "Owner sign-in",
     "privateAccess": "Private owner access for Simnetiq Business OS.",
@@ -1997,7 +2002,12 @@
         "placeholder": "## Now\n- …\n\n## Next\n- …\n\n## Watch\n- …",
         "updated": "Edited {date}",
         "tooLong": "Too long: keep it under 20,000 characters."
-      }
+      },
+      "tabs": "Project sections",
+      "overview": "Overview",
+      "resources": "Resources",
+      "backTo": "Back to {name}",
+      "unavailable": "This section is unavailable for the selected project."
     },
     "ask": {
       "unavailable": "Ask could not load your chats. Reload to try again.",
@@ -2279,7 +2289,7 @@
       "slugHint": "Changing it keeps the old address working as a redirect.",
       "card": "Card and share picture",
       "sharePreview": "The picture a shared link shows",
-      "summary": "Summary",
+      "summary": "Posts: {total} · With drafts: {drafts}",
       "coverAdd": "Add a cover",
       "coverReplace": "Replace the cover",
       "alt": "Description of the picture",
@@ -2373,11 +2383,16 @@
         "not_found": "The site no longer has this post.",
         "too_large": "The picture is too large.",
         "picture": "The picture could not be read. Use a JPEG, PNG or WebP file.",
-        "unconfigured": "Set both BLOG_PHYSICS_KEY_ID and BLOG_PHYSICS_SECRET on the Business OS server.",
+        "unconfigured": "Set the blog key ID and secret for this project on the Business OS server.",
         "unauthorized": "The site refused the blog key.",
-        "product_unconfigured": "Physics could not open the editor. Check BOS_BLOG_KEYS, BOS_ENVIRONMENT and database availability.",
+        "product_unconfigured": "The site could not open the editor. Check its blog keys, environment and database connection.",
         "source_unavailable": "The site did not answer. Try again in a minute."
-      }
+      },
+      "choose": "Choose a project",
+      "none": "No blogs are connected yet.",
+      "restricted": "Only owners and admins can manage blog posts.",
+      "shortcut": "Posts and drafts",
+      "moderated": "Posts, drafts and comments"
     },
     "support": {
       "title": "Support",
@@ -2391,7 +2406,8 @@
       "viewsAria": "Tickets by status",
       "views": {
         "needs_reply": "Needs reply",
-        "answered": "Answered",
+        "snoozed": "Snoozed",
+        "answered": "Waiting on customer",
         "closed": "Closed",
         "spam": "Spam",
         "all": "All"
@@ -2409,6 +2425,22 @@
         "app_problem": "App problem",
         "content_error": "Content error",
         "ask_tutor": "Ask tutor",
+        "refund": "Refund",
+        "sms": "SMS",
+        "code": "Code",
+        "coins": "Coins",
+        "bug": "Bug",
+        "feature": "Feature request",
+        "general": "General question",
+        "payments": "Payments",
+        "data": "Visa data",
+        "tracker": "Tracker",
+        "api": "API",
+        "partnership": "Partnership",
+        "privacy": "Privacy",
+        "security": "Security",
+        "careers": "Careers",
+        "telegram": "Telegram",
         "other": "Other"
       },
       "urgency": {
@@ -2418,7 +2450,9 @@
       },
       "source": {
         "web": "Website",
-        "ios": "iOS app"
+        "ios": "iOS app",
+        "android": "Android app",
+        "telegram": "Telegram"
       },
       "synced": "Synced {when}",
       "neverSynced": "Not synced yet",
@@ -2430,7 +2464,7 @@
       "briefEnglish": "In English",
       "noBrief": "No brief yet. It is prepared within a few minutes of the ticket arriving, or press Regenerate.",
       "aiOff": "Briefs and drafts are off: the server has no ANTHROPIC_API_KEY.",
-      "kbEmpty": "The knowledge base has no notes yet. Add notes to the folder Support/Physics so that drafts can state facts.",
+      "kbEmpty": "Add notes to this project’s support folder to give reply drafts a factual basis.",
       "suggestionFailed": "The brief and draft could not be prepared ({code}). Press Regenerate to try again.",
       "needsReview": "Check before sending",
       "reviewHint": "This draft needs your check: it touches money, cites no note, or the notes did not cover the question.",
@@ -2477,7 +2511,38 @@
       "otherTickets": "Other tickets from this address",
       "noOthers": "None.",
       "projectMeta": "Waiting for a reply: {open} · not opened: {unread}",
-      "openSupport": "Open Support"
+      "openSupport": "Open Support",
+      "syncAll": "Sync all projects",
+      "syncPartial": "Some projects could not sync.",
+      "unconfigured": "No support source has a token configured.",
+      "searchPlaceholder": "Search number, address, name or text",
+      "searchAria": "Search tickets",
+      "sortAria": "Order",
+      "sortRecent": "Newest first",
+      "sortOldest": "Longest wait first",
+      "snooze": "Snooze",
+      "snoozeFor": {
+        "4": "4 hours",
+        "24": "1 day",
+        "72": "3 days",
+        "168": "1 week"
+      },
+      "unsnooze": "Back to the queue now",
+      "snoozedUntil": "Snoozed until {when}",
+      "snoozeSaved": "Snoozed",
+      "unsnoozed": "Back in the queue",
+      "replyLabelTelegram": "Reply in Telegram to {name}",
+      "replyPlaceholderTelegram": "Write the reply. It is sent through the product\u2019s Telegram bot.",
+      "sendFailedTelegram": "The product\u2019s bot did not deliver the reply. It is kept in the thread as not sent.",
+      "attachments": "Attached files",
+      "noEmail": "No address on this ticket",
+      "noAddress": "This ticket has no email address to answer. Add a note, or reach the user another way.",
+      "ticketFacts": "About this request",
+      "productSays": "From {product}",
+      "customerLoading": "Asking {product}\u2026",
+      "customerNone": "{product} returned nothing about this sender.",
+      "matchedEmail": "Found by the email typed in the form, not by a signed-in session.",
+      "otherTicketsSender": "Other tickets from this sender"
     },
     "accountDetail": {
       "account": "Account",

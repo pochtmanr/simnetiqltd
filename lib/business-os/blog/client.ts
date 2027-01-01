@@ -1,5 +1,4 @@
 import "server-only";
-import { ACCOUNT_ENDPOINTS } from "@/lib/business-os/accounts/types";
 import { signPost } from "@/lib/business-os/sync/sign-post";
 
 /**
@@ -8,9 +7,24 @@ import { signPost } from "@/lib/business-os/sync/sign-post";
  * is kept here. Physics verifies with BOS_BLOG_KEYS, or its account-action keys when that is unset.
  */
 
-/** Where each product's blog key lives; the account-action key is used when it is not set. */
-const BLOG_KEYS: Record<string, { keyIdEnv: string; secretEnv: string; fallbackKeyIdEnv: string; fallbackSecretEnv: string }> = {
+/** Register each product independently. Only the public editor settings reach the client. */
+type BlogProduct = {
+  origin: string;
+  keyIdEnv: string;
+  secretEnv: string;
+  fallbackKeyIdEnv?: string;
+  fallbackSecretEnv?: string;
+  primaryLocale: string;
+  scienceTools?: boolean;
+  moderationEnv?: string;
+};
+
+const BLOG_PRODUCTS: Record<string, BlogProduct> = {
   physics: {
+    origin: "https://physics.it.com",
+    primaryLocale: "en",
+    scienceTools: true,
+    moderationEnv: "BLOG_MODERATION_ENABLED",
     keyIdEnv: "BLOG_PHYSICS_KEY_ID",
     secretEnv: "BLOG_PHYSICS_SECRET",
     fallbackKeyIdEnv: "ACTIONS_PHYSICS_KEY_ID",
@@ -41,7 +55,17 @@ const PRODUCT_ERRORS: Record<string, string> = {
 
 /** Show setup errors for supported products even before a key has been installed. */
 export function hasBlog(project: string): boolean {
-  return Object.hasOwn(BLOG_KEYS, project) && Object.hasOwn(ACCOUNT_ENDPOINTS, project);
+  return Object.hasOwn(BLOG_PRODUCTS, project);
+}
+
+export function blogSettings(project: string, env: Record<string, string | undefined> = process.env) {
+  if (!hasBlog(project)) return null;
+  const product = BLOG_PRODUCTS[project];
+  return {
+    primaryLocale: product.primaryLocale,
+    scienceTools: !!product.scienceTools,
+    moderation: !!product.moderationEnv && env[product.moderationEnv] === "1",
+  };
 }
 
 export function blogConfigured(project: string, env: Record<string, string | undefined> = process.env): boolean {
@@ -49,16 +73,18 @@ export function blogConfigured(project: string, env: Record<string, string | und
 }
 
 function blogKey(project: string, env: Record<string, string | undefined>): { origin: string; keyId: string; secret: string } | null {
-  const source = Object.hasOwn(ACCOUNT_ENDPOINTS, project) ? ACCOUNT_ENDPOINTS[project] : undefined;
-  const keys = Object.hasOwn(BLOG_KEYS, project) ? BLOG_KEYS[project] : undefined;
-  if (!source || !keys) return null;
+  const keys = Object.hasOwn(BLOG_PRODUCTS, project) ? BLOG_PRODUCTS[project] : undefined;
+  if (!keys) return null;
   // A partial dedicated pair is a configuration error. Never mix credentials.
   const dedicated = env[keys.keyIdEnv]?.trim() || env[keys.secretEnv]?.trim();
-  const keyId = env[dedicated ? keys.keyIdEnv : keys.fallbackKeyIdEnv]?.trim();
-  const secret = env[dedicated ? keys.secretEnv : keys.fallbackSecretEnv]?.trim();
+  const idEnv = dedicated ? keys.keyIdEnv : keys.fallbackKeyIdEnv;
+  const secretEnv = dedicated ? keys.secretEnv : keys.fallbackSecretEnv;
+  if (!idEnv || !secretEnv) return null;
+  const keyId = env[idEnv]?.trim();
+  const secret = env[secretEnv]?.trim();
   if (!keyId || !secret) return null;
   // BLOG_<PROJECT>_ORIGIN points the editor at a local copy of the product while it is being built.
-  const origin = env[`BLOG_${project.toUpperCase()}_ORIGIN`]?.trim() || new URL(source.url).origin;
+  const origin = env[`BLOG_${project.toUpperCase()}_ORIGIN`]?.trim() || keys.origin;
   return { origin, keyId, secret };
 }
 

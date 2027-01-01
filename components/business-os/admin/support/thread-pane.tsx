@@ -7,7 +7,7 @@ import { STATUS_TONE } from "@/components/business-os/admin/support/queue-pane";
 import type { SupportTicketPayload } from "@/components/business-os/admin/support/support";
 import { useToast } from "@/components/business-os/ui/overlay";
 import { Button, Card, Chip, Input, Notice, Select, StatusPill, Textarea } from "@/components/business-os/ui/primitives";
-import { SUPPORT_INSTRUCTION_MAX, SUPPORT_NOTE_MAX, SUPPORT_REPLY_MAX, SUPPORT_SET_STATUSES, ticketNumber, type SupportMessage, type SupportSuggestion } from "@/lib/business-os/support/types";
+import { categoryLabel, SUPPORT_INSTRUCTION_MAX, SUPPORT_NOTE_MAX, SUPPORT_REPLY_MAX, SUPPORT_SET_STATUSES, SUPPORT_SNOOZE_HOURS, SUPPORT_TELEGRAM_MAX, ticketNumber, type SupportMessage, type SupportSuggestion } from "@/lib/business-os/support/types";
 import { formatDateTime } from "@/lib/business-os/workspace/format";
 
 /** The AI's reading of the ticket: what the user wants, an English rendering when needed, and what the notes do not cover. */
@@ -32,7 +32,7 @@ function Brief({ suggestion, kbNotes, aiConfigured }: { suggestion: SupportSugge
             ) : null}
             <div className="flex flex-wrap items-center gap-1.5">
               {brief.language ? <Chip variant="spec">{brief.language}</Chip> : null}
-              <Chip variant="spec">{t(`sections.support.category.${brief.category}`)}</Chip>
+              <Chip variant="spec">{categoryLabel(t, brief.category)}</Chip>
               <Chip variant={brief.urgency === "high" ? "role" : "spec"}>{t(`sections.support.urgency.${brief.urgency}`)}</Chip>
               {suggestion?.needsReview ? <StatusPill tone="warn" label={t("sections.support.needsReview")} compact /> : null}
             </div>
@@ -72,6 +72,18 @@ function Message({ message }: { message: SupportMessage }) {
             </span>
           </div>
           <p className="text-sm break-words whitespace-pre-wrap">{message.body}</p>
+          {message.attachments.length > 0 ? (
+            <ul className="flex flex-wrap gap-2" aria-label={t("sections.support.attachments")}>
+              {message.attachments.map((file) => (
+                <li key={file.id}>
+                  <a className="bos-link text-sm break-all" href={`/api/business-os/support/attachment?id=${file.id}`} target="_blank" rel="noopener noreferrer">
+                    {file.name}
+                  </a>
+                  <span className="bos-caption bos-num"> · {file.size >= 1_048_576 ? `${(file.size / 1_048_576).toFixed(1)} MB` : `${Math.max(1, Math.round(file.size / 1024))} KB`}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
         </div>
       </Card>
     </li>
@@ -82,12 +94,16 @@ function Message({ message }: { message: SupportMessage }) {
  * The open ticket: its number and status, the brief, the thread with notes, and the composer
  * prefilled with the draft. Nothing is sent until the writer presses Send.
  */
-export function ThreadPane({ detail, canWrite, onChanged }: { detail: SupportTicketPayload; canWrite: boolean; onChanged: () => Promise<void> }) {
+export function ThreadPane({ projectName, detail, canWrite, onChanged }: { projectName: string; detail: SupportTicketPayload; canWrite: boolean; onChanged: () => Promise<void> }) {
   const t = useBosT();
   const toast = useToast();
+  const { locale } = useBosI18n();
   const { ticket, suggestion } = detail;
+  const telegram = ticket.channel === "telegram";
+  const replyMax = telegram ? SUPPORT_TELEGRAM_MAX : SUPPORT_REPLY_MAX;
+  const waiting = ticket.status === "new" || ticket.status === "open";
   const draft = suggestion?.status === "ready" ? (suggestion.draft ?? "") : "";
-  const [reply, setReply] = useState(draft);
+  const [reply, setReply] = useState(draft.slice(0, replyMax));
   const [instruction, setInstruction] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState<"send" | "prepare" | "note" | "status" | null>(null);
@@ -105,7 +121,7 @@ export function ThreadPane({ detail, canWrite, onChanged }: { detail: SupportTic
 
   const send = () =>
     run("send", "send", { body: reply, suggestionId: suggestion?.status === "ready" ? suggestion.id : null }, t("sections.support.sent"), (error) =>
-      error === "sent_not_recorded" ? t("sections.support.sentNotRecorded") : t("sections.support.sendFailed"),
+      error === "sent_not_recorded" ? t("sections.support.sentNotRecorded") : error === "support_no_address" ? t("sections.support.noAddress") : t(telegram ? "sections.support.sendFailedTelegram" : "sections.support.sendFailed"),
     );
   const prepare = () =>
     run("prepare", "prepare", { instruction }, t("sections.support.regenerated"), (error) => (error === "ai_unconfigured" ? t("sections.support.aiOff") : t("sections.support.regenerateFailed")));
@@ -117,11 +133,34 @@ export function ThreadPane({ detail, canWrite, onChanged }: { detail: SupportTic
     <div className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="bos-h3 bos-num">{ticketNumber(ticket.project, ticket.number)}</h2>
+          <h2 className="bos-h3 bos-num">{projectName} · {ticketNumber(ticket.project, ticket.number)}</h2>
           <StatusPill tone={STATUS_TONE[ticket.status]} label={t(`sections.support.status.${ticket.status}`)} />
-          <Chip variant="spec">{t(`sections.support.category.${ticket.category}`)}</Chip>
+          <Chip variant="spec">{categoryLabel(t, ticket.category)}</Chip>
+          {ticket.snoozedUntil ? <span className="bos-caption">{t("sections.support.snoozedUntil", { when: formatDateTime(ticket.snoozedUntil, "—", locale) })}</span> : null}
         </div>
         {canWrite ? (
+          <div className="flex flex-wrap items-center gap-2">
+          {waiting ? (
+            <Select
+              size="sm"
+              aria-label={t("sections.support.snooze")}
+              value=""
+              disabled={busy !== null}
+              onChange={(event) => {
+                if (!event.target.value) return;
+                const hours = event.target.value === "now" ? null : Number(event.target.value);
+                void run("status", "status", { action: "snooze", hours }, t(hours === null ? "sections.support.unsnoozed" : "sections.support.snoozeSaved"), () => t("sections.support.saveFailed"));
+              }}
+            >
+              <option value="">{t("sections.support.snooze")}</option>
+              {SUPPORT_SNOOZE_HOURS.map((hours) => (
+                <option key={hours} value={hours}>
+                  {t(`sections.support.snoozeFor.${hours}`)}
+                </option>
+              ))}
+              {ticket.snoozedUntil ? <option value="now">{t("sections.support.unsnooze")}</option> : null}
+            </Select>
+          ) : null}
           <Select
             size="sm"
             aria-label={t("sections.support.statusLabel")}
@@ -136,6 +175,7 @@ export function ThreadPane({ detail, canWrite, onChanged }: { detail: SupportTic
               </option>
             ))}
           </Select>
+          </div>
         ) : null}
       </div>
 
@@ -152,7 +192,7 @@ export function ThreadPane({ detail, canWrite, onChanged }: { detail: SupportTic
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="bos-label" htmlFor="support-reply">
-                {t("sections.support.replyLabel", { email: ticket.email })}
+                {telegram ? t("sections.support.replyLabelTelegram", { name: ticket.name ?? "Telegram" }) : t("sections.support.replyLabel", { email: ticket.email ?? "—" })}
               </label>
               {detail.savedReplies.length > 0 ? (
                 <Select
@@ -161,7 +201,7 @@ export function ThreadPane({ detail, canWrite, onChanged }: { detail: SupportTic
                   value=""
                   onChange={(event) => {
                     const saved = detail.savedReplies.find((item) => item.title === event.target.value);
-                    if (saved) setReply((current) => (current.trim() ? `${current.trimEnd()}\n\n${saved.body}` : saved.body).slice(0, SUPPORT_REPLY_MAX));
+                    if (saved) setReply((current) => (current.trim() ? `${current.trimEnd()}\n\n${saved.body}` : saved.body).slice(0, replyMax));
                   }}
                 >
                   <option value="">{t("sections.support.insertSaved")}</option>
@@ -173,7 +213,7 @@ export function ThreadPane({ detail, canWrite, onChanged }: { detail: SupportTic
                 </Select>
               ) : null}
             </div>
-            <Textarea id="support-reply" rows={10} maxLength={SUPPORT_REPLY_MAX} value={reply} placeholder={t("sections.support.replyPlaceholder")} disabled={busy !== null} onChange={(event) => setReply(event.target.value)} />
+            <Textarea id="support-reply" rows={10} maxLength={replyMax} value={reply} placeholder={t(telegram ? "sections.support.replyPlaceholderTelegram" : "sections.support.replyPlaceholder")} disabled={busy !== null} onChange={(event) => setReply(event.target.value)} />
             {suggestion?.needsReview && draft && reply === draft ? <p className="bos-caption">{t("sections.support.reviewHint")}</p> : null}
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="primary" disabled={busy !== null || !reply.trim()} onClick={send}>

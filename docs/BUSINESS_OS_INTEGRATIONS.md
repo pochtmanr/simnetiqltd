@@ -126,3 +126,54 @@ Registered accounts come from each product's own database through a small bearer
 - FX source and valuation policy, opening balances/date, shared-cost allocation, fiscal/VAT data supplied by owner/accountant.
 
 Integration screen: configured/unconfigured, mode (webhook/poll/CSV), last receipt, last processed event, last successful sync, covered-through date, last reconciliation, unresolved count, staleness and permission errors. A valid key alone does not mean healthy data.
+
+## Product workspaces
+
+Blog and Support use the existing Business OS project slug and the signed-in member’s project list. They can be enabled separately. The public product keeps its blog data. Business OS stores incoming support tickets and their subsequent threads.
+
+- The project overview links to each available tool with `project=<slug>`. The sidebar, command palette and mobile More menu open the global destinations. Signing in restores the validated section, project, project tab, reporting period and support ticket.
+- `/admin?section=blog` opens the only available blog directly. With multiple blogs it shows a summary per project. Each post counts once, even with multiple languages. A post counts as having drafts if any language is a draft. Selecting a project loads only that register. Only owners and admins have access.
+- `/admin?section=support` shows the shared queue. Selecting a project scopes the queue, status counts, source health and ticket reads. The sidebar unread badge and manual sync cover all projects. Read-only members can inspect tickets without marking them seen.
+- A link to an unsupported product shows an unavailable notice. The editor never silently switches products.
+
+### Adding a blog
+
+For VisaPassage, first implement the product’s signed `POST /api/business-os/blog` endpoint. Use `lib/business-os/blog/types.ts` for the wire format and [Physics](products/physics.md#blog) as a working example. The product must validate the post, enforce publishing checks, verify the signature and confirmation, and serve its own uploads and previews. Use empty arrays for unsupported collections such as figures and branches.
+
+Register the origin, primary locale and dedicated key environment variable names in `BLOG_PRODUCTS` in `lib/business-os/blog/client.ts`. Set the matching keys on both servers. Only enable `scienceTools` for products that support the science-specific blocks and related links. Set a project-specific `moderationEnv` only if the product supports the moderation operations. Verify create, save, reopen, preview, publication confirmation and read-only rejection against a test product.
+
+### Adding support
+
+Physics, SMS Code and VisaPassage feed the shared inbox. Doppler VPN keeps its own console. A product implements the endpoints below under `https://<product>/api/internal/business-os/support`, all behind one bearer token (constant-time check; 503 when the token is not configured, 401 when it is wrong). Use the same slug as the Business OS project: a response naming another project fails the sync for that source.
+
+| Endpoint | Needed | What it does |
+|---|---|---|
+| `GET …/support?after=<time>&limit=200` | always | New tickets, oldest first, strictly after `after`; `next` is the last `created_at` when the page is full, else null. |
+| `GET …/support/customer?ticket_id=<id>` | `customerPanel` | What the product knows about the sender: `{ matched: "account" \| "email" \| null, sections: [{ title, rows: [{ label, value, href? }] }] }`. Shown as is in the customer pane; at most 8 sections of 12 rows. |
+| `GET …/support/messages?after=<time>&limit=200` | `telegram` | Later inbound messages of existing tickets: `{ id, ticket_id, created_at, body }`. |
+| `POST …/support/reply` | `telegram` | `{ ticket_id, message_id, body }` delivered through the product's bot; idempotent on `message_id`; answers `{ delivery: "sent" }` or `{ delivery: "failed", error }`. |
+
+A ticket row (checked by `parseIncomingTicket` in `lib/business-os/support/types.ts`):
+
+- Required: `id` (any string up to 80 characters), `created_at`, `message`, `source` (`web`, `ios`, `android`, `telegram`).
+- `email`: required to answer by mail; null for a Telegram ticket or an account without a real address.
+- `number`: optional. Without it Business OS gives the product's next number (`SC-000001`). Physics sends its own because the user sees it on the form.
+- `category`: one of the product's own keys listed in `SUPPORT_PRODUCTS`; anything else is stored as `other`.
+- `channel`: `email` (default) or `telegram`. A reply goes out the same way.
+- `status`: `closed` or `spam` for a ticket the product had already handled; `history` (`[{ direction: "in" | "out", body, created_at }]`) is what was said after the first message. Both exist for the first import: an imported ticket keeps its thread, is not announced on Telegram when it is already handled or older than a day, and gets a draft only if it still waits for a reply.
+- `account_id` (or `user_id`): the product's account id, only when the sender was signed in.
+- `context`: a flat object of short facts in the product's own words (order, service, country). Shown in the customer pane and given to the draft.
+- `page_url`, `app_version`, `os_version`, `device`, `plan`, `billing_provider`, `locale`, `name`: optional.
+
+Register the product in `SUPPORT_PRODUCTS` in `lib/business-os/support/products.ts`: public origin, token environment variable name, sender name, unique ticket prefix, notes folder, locales, permitted link paths, its categories, and `customerPanel` / `telegram` when it serves those endpoints. Add labels for new category keys under `sections.support.category` in `messages/business-os/en.json` and `ru.json`; a key without a label is shown in plain words. Keep the token value in server configuration. Confirm the product's privacy disclosures (ticket text goes to Anthropic for the draft) before enabling the feed. A support-only product needs no account export.
+
+What Business OS does with every product's tickets:
+
+- **Replies** go by email over the site's SMTP account, or through the product's bot for a Telegram ticket. A refused send stays in the thread as "Not sent".
+- **The user's answers** come back into the thread. For Telegram the product reports them on `messages`. For email the tick reads the support mailbox over IMAP (read-only: nothing is marked read, moved or deleted): a mail joins a ticket when its subject carries the ticket number (`[PX-000123]`) or it answers one of our Message-IDs, and only when it comes from the ticket's own address. Quoted text and signatures are removed. Mail that answers no ticket is left alone, and mail from before the first run is never imported. A new message returns the ticket to Needs reply, unread, retires its draft and sends a new Telegram alert.
+- **Attachments** of such a mail (up to 5 files of 10 MB) are kept in the documents bucket under `support/` and listed under the message. Pictures and PDFs open in the tab; anything else downloads.
+- **Queue:** Needs reply, Snoozed, Waiting on customer, Closed, Spam, All; search by number, address, name or words of the thread; newest first or longest wait first. A snoozed ticket returns at its time, on a status change, or when the user writes again.
+
+Environment on the Business OS server: one token per product (`ACCOUNTS_PHYSICS_TOKEN`, `SUPPORT_SMSCODE_TOKEN`, `SUPPORT_VISAPASSAGE_TOKEN`), and for the mailbox `SUPPORT_IMAP_USER` and `SUPPORT_IMAP_PASS` (`SUPPORT_IMAP_HOST` defaults to the SMTP host with `imap.` in front, `SUPPORT_IMAP_PORT` to 993). Without the mailbox login, mail answers stay in the mailbox as before.
+
+Test overlapping ticket ids and sender addresses across products, scoped status counts, reply branding and the saved replies folder. Keep live mail and the live bot off during tests. Tests: `npm run test:business-os-support`. Migration: `supabase/business-os/migrations/20270101120000_support_v2.sql`.

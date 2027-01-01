@@ -35,9 +35,13 @@ const EVERYDAY = [
   "notes/save",
   "operations/events",
   "projects/blog", // drafts only; publish, unpublish, pin and delete take the confirming guard there
+  "projects/brief",
+  "projects/requests",
   "registry",
   "providers/accounts/sync",
+  "providers/requests/sync",
   "providers/revenuecat/sync",
+  "providers/usage/sync",
   "providers/web-analytics/sync",
   "servers/tags",
   "support/note",
@@ -51,7 +55,7 @@ const EVERYDAY = [
 
 /** Sensitive writes: these must keep asking for a confirmed browser. */
 const SENSITIVE = ["bank/category", "bank/rules", "company/profile", "operations/schedules"];
-const OWNER = ["operations/reminders", "providers/google/connect", "providers/google/disconnect", "providers/revolut/connect", "providers/revolut/disconnect", "providers/web-analytics/sites"];
+const OWNER = ["accounts/[project]/[id]/actions", "operations/reminders", "providers/google/connect", "providers/google/disconnect", "providers/revolut/connect", "providers/revolut/disconnect", "providers/web-analytics/sites"];
 
 const source = (route: string) => readFileSync(join(api, route, "route.ts"), "utf8");
 

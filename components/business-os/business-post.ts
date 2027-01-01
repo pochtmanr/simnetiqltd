@@ -2,7 +2,16 @@
 
 import { ensureStepUp } from "@/components/business-os/step-up";
 
-async function csrfToken(): Promise<string> {
+// Opening an editor or a ticket starts parallel requests. Let them share cookie rotation
+// within this browser tab, and release the promise on success or failure.
+let pendingCsrf: Promise<string> | undefined;
+let pendingRefresh: Promise<boolean> | undefined;
+
+function csrfToken(): Promise<string> {
+  return pendingCsrf ??= requestCsrf().finally(() => { pendingCsrf = undefined; });
+}
+
+async function requestCsrf(): Promise<string> {
   const response = await fetch("/api/business-os/auth/csrf", { credentials: "same-origin" });
   const payload = (await response.json().catch(() => ({}))) as { csrf?: string };
   if (typeof payload.csrf === "string" && payload.csrf) return payload.csrf;
@@ -11,7 +20,11 @@ async function csrfToken(): Promise<string> {
 }
 
 /** Swaps the 14-day refresh token for a new hour-long access token. True when the session was renewed. */
-export async function renewSession(): Promise<boolean> {
+export function renewSession(): Promise<boolean> {
+  return pendingRefresh ??= refresh().finally(() => { pendingRefresh = undefined; });
+}
+
+async function refresh(): Promise<boolean> {
   const response = await fetch("/api/business-os/auth/refresh", {
     method: "POST",
     credentials: "same-origin",

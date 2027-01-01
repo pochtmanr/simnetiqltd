@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { jsonError } from "@/lib/business-os/auth/http";
-import { callBlog } from "@/lib/business-os/blog/client";
+import { blogSettings, callBlog, hasBlog } from "@/lib/business-os/blog/client";
 import { BLOG_OPS, BLOG_PUBLIC_OPS } from "@/lib/business-os/blog/types";
 import { beginOperationsSensitive, beginOperationsWrite } from "@/lib/business-os/operations/route-guard";
 
@@ -24,7 +24,7 @@ export async function POST(request: NextRequest) {
   if (typeof project !== "string" || !/^[a-z0-9-]{1,40}$/.test(project)) return jsonError("invalid_body", 400);
   if (typeof op !== "string" || !(BLOG_OPS as readonly string[]).includes(op)) return jsonError("invalid_body", 400);
 
-  if ((op === "commentQueue" || op === "moderateComment") && process.env.BLOG_MODERATION_ENABLED !== "1") {
+  if ((op === "commentQueue" || op === "moderateComment") && !blogSettings(project)?.moderation) {
     return jsonError("not_found", 404);
   }
 
@@ -33,6 +33,8 @@ export async function POST(request: NextRequest) {
 
   const profile = BLOG_PUBLIC_OPS.has(op) ? await beginOperationsSensitive(request, "blog") : await beginOperationsWrite(request, "blog");
   if (profile instanceof NextResponse) return profile;
+
+  if (!hasBlog(project) || !profile.projects.some((item) => item.slug === project)) return jsonError("not_found", 404);
 
   // `confirmed` is ours to set, never the browser's: the product lets a save reach a published
   // post only with it, and answers NEEDS_CONFIRM otherwise, which opens the confirmation here.

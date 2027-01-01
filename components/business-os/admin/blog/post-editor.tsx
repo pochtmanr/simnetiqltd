@@ -3,6 +3,7 @@
 import "katex/dist/katex.min.css";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { blogLabel } from "@/components/business-os/admin/blog/labels";
 import { BLOG_ENDPOINT } from "@/components/business-os/admin/blog/endpoint";
 import { blogExtensions } from "@/components/business-os/admin/blog/extensions";
 import { businessPost, explainFinanceError } from "@/components/business-os/business-post";
@@ -95,6 +96,8 @@ function Counter({ value, min, max }: { value: number; min?: number; max: number
 export function PostEditor({
   project,
   options,
+  primaryLocale,
+  scienceTools,
   id,
   locale,
   version,
@@ -106,6 +109,8 @@ export function PostEditor({
 }: {
   project: string;
   options: BlogOptions;
+  primaryLocale: string;
+  scienceTools: boolean;
   id: string;
   locale: string;
   /** The stored row, or null for a post or a language that has not been saved yet. */
@@ -129,6 +134,16 @@ export function PostEditor({
   });
   const [stored, setStored] = useState<BlogVersion | null>(version);
   const [state, setState] = useState<SaveState>(version ? "saved" : "dirty");
+  // Project selectors and global navigation leave the document, including during autosave.
+  useEffect(() => {
+    if (state === "saved") return;
+    function warn(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [state]);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [tool, setTool] = useState<Tool>(null);
@@ -144,7 +159,7 @@ export function PostEditor({
   }, []);
   const pictureInput = useRef<HTMLInputElement>(null);
   const coverInput = useRef<HTMLInputElement>(null);
-  const rtl = locale === "he";
+  const rtl = /^(he|ar|fa|ur)(-|$)/i.test(locale);
 
   const extensions = useMemo(() => blogExtensions(options.imageBase), [options.imageBase]);
   const editor = useEditor({
@@ -370,8 +385,8 @@ export function PostEditor({
         </Button>
         <div className="bos-blog-langs" role="group" aria-label={t("sections.blog.language")}>
           {options.locales.map((code) => (
-            <button key={code} type="button" className="bos-blog-tool" aria-pressed={code === locale} disabled={busy || (code !== "en" && locale === "en" && !stored)} onClick={async () => { if (code === locale) return; if (state !== "saved" && !(await saveNow())) return; onSwitch(code); }}>
-              {t(`sections.blog.locale.${code}`)}
+            <button key={code} type="button" className="bos-blog-tool" aria-pressed={code === locale} disabled={busy || (code !== primaryLocale && locale === primaryLocale && !stored)} onClick={async () => { if (code === locale) return; if (state !== "saved" && !(await saveNow())) return; onSwitch(code); }}>
+              {blogLabel(t, "locale", code)}
             </button>
           ))}
         </div>
@@ -390,7 +405,7 @@ export function PostEditor({
             <ExternalIcon size={15} />
           </ButtonLink>
         ) : null}
-        {canPublish && stored && locale === "en" && published ? (
+        {canPublish && stored && locale === primaryLocale && published ? (
           <Button size="sm" disabled={busy} onClick={() => act("pin", { pinned: !stored.pinned }, t("sections.blog.confirm.pin"), t(stored.pinned ? "sections.blog.unpinned" : "sections.blog.pinned"))}>
             {t(stored.pinned ? "sections.blog.unpin" : "sections.blog.pin")}
           </Button>
@@ -402,7 +417,7 @@ export function PostEditor({
             </Button>
           ) : (
             <>
-              <Button size="sm" variant="ghost" disabled={busy} onClick={() => act("delete", locale === "en" ? {} : { locale }, t("sections.blog.confirm.delete"), t("sections.blog.deleted"))}>
+              <Button size="sm" variant="ghost" disabled={busy} onClick={() => act("delete", locale === primaryLocale ? {} : { locale }, t("sections.blog.confirm.delete"), t("sections.blog.deleted"))}>
                 <TrashIcon size={14} />
                 {t("sections.blog.delete")}
               </Button>
@@ -471,20 +486,26 @@ export function PostEditor({
               <ToolButton title={t(editor.isActive("link") ? "sections.blog.tool.unlink" : "sections.blog.tool.link")} active={editor.isActive("link") || tool === "link"} onClick={() => (editor.isActive("link") ? editor.chain().focus().extendMarkRange("link").unsetLink().run() : openTool("link"))}>
                 <ToolIcon name="link" />
               </ToolButton>
-              {(["term", "physicist"] as const).map((name) => (
-                <ToolButton key={name} active={editor.isActive(name) || tool === name} onClick={() => (editor.isActive(name) ? editor.chain().focus().extendMarkRange(name).unsetMark(name).run() : openTool(name))}>
-                  {t(`sections.blog.tool.${name}`)}
-                </ToolButton>
-              ))}
-              <span className="bos-blog-toolbar__gap" />
-              <ToolButton onClick={() => editor.chain().focus().insertContent({ type: "formula", attrs: { tex: "" } }).run()}>{t("sections.blog.tool.formula")}</ToolButton>
-              <ToolButton onClick={() => editor.chain().focus().insertContent({ type: "equation", attrs: { tex: "" } }).run()}>{t("sections.blog.tool.equation")}</ToolButton>
+              {scienceTools ? (
+                <>
+                  {(["term", "physicist"] as const).map((name) => (
+                    <ToolButton key={name} active={editor.isActive(name) || tool === name} onClick={() => (editor.isActive(name) ? editor.chain().focus().extendMarkRange(name).unsetMark(name).run() : openTool(name))}>
+                      {t(`sections.blog.tool.${name}`)}
+                    </ToolButton>
+                  ))}
+                  <span className="bos-blog-toolbar__gap" />
+                  <ToolButton onClick={() => editor.chain().focus().insertContent({ type: "formula", attrs: { tex: "" } }).run()}>{t("sections.blog.tool.formula")}</ToolButton>
+                  <ToolButton onClick={() => editor.chain().focus().insertContent({ type: "equation", attrs: { tex: "" } }).run()}>{t("sections.blog.tool.equation")}</ToolButton>
+                </>
+              ) : null}
               <ToolButton title={t("sections.blog.tool.picture")} disabled={busy} onClick={() => pictureInput.current?.click()}>
                 <ImageIcon size={18} />
               </ToolButton>
-              <ToolButton active={tool === "figure"} onClick={() => openTool("figure")}>
-                {t("sections.blog.tool.figure")}
-              </ToolButton>
+              {options.figures.length > 0 ? (
+                <ToolButton active={tool === "figure"} onClick={() => openTool("figure")}>
+                  {t("sections.blog.tool.figure")}
+                </ToolButton>
+              ) : null}
               <input ref={pictureInput} type="file" accept="image/*" hidden onChange={(event) => { void addPicture(event.target.files?.[0]); event.target.value = ""; }} />
               {editor.isActive("callout") ? (
                 <div className="bos-blog-toolrow">
@@ -618,21 +639,23 @@ export function PostEditor({
               <Select id="bos-blog-category" size="sm" value={meta.category} onChange={(event) => change({ category: event.target.value })}>
                 {options.categories.map((category) => (
                   <option key={category} value={category}>
-                    {t(`sections.blog.categories.${category}`)}
+                    {blogLabel(t, "categories", category)}
                   </option>
                 ))}
               </Select>
             </Field>
-            <Field label={t("sections.blog.branch")} htmlFor="bos-blog-branch">
-              <Select id="bos-blog-branch" size="sm" value={meta.branch ?? ""} onChange={(event) => change({ branch: event.target.value || null })}>
-                <option value="">{t("sections.blog.noBranch")}</option>
-                {options.branches.map((branch) => (
-                  <option key={branch.slug} value={branch.slug}>
-                    {branch.title}
-                  </option>
-                ))}
-              </Select>
-            </Field>
+            {options.branches.length > 0 ? (
+              <Field label={t("sections.blog.branch")} htmlFor="bos-blog-branch">
+                <Select id="bos-blog-branch" size="sm" value={meta.branch ?? ""} onChange={(event) => change({ branch: event.target.value || null })}>
+                  <option value="">{t("sections.blog.noBranch")}</option>
+                  {options.branches.map((branch) => (
+                    <option key={branch.slug} value={branch.slug}>
+                      {branch.title}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            ) : null}
             <Field label={t("sections.blog.tags")} htmlFor="bos-blog-tags" hint={t("sections.blog.tagsHint")}>
               <Input id="bos-blog-tags" size="sm" dir="ltr" value={tagsText} onChange={(event) => { setTagsText(event.target.value); touch(); }} />
             </Field>
@@ -665,15 +688,16 @@ export function PostEditor({
             </Button>
           </InspectorSection>
 
-          <InspectorSection title={t("sections.blog.related")}>
-            <p className="bos-caption">{t("sections.blog.relatedHint")}</p>
-            {(["topics", "terms", "physicists", "playgrounds"] as const).map((kind) => (
-              <Field key={kind} label={t(`sections.blog.relatedKind.${kind}`)} htmlFor={`bos-blog-related-${kind}`} hint={kind === "topics" ? t("sections.blog.topicsHint") : undefined}>
-                <Input id={`bos-blog-related-${kind}`} size="sm" dir="ltr" value={relatedText[kind]} onChange={(event) => { setRelatedText({ ...relatedText, [kind]: event.target.value }); touch(); }} />
-              </Field>
-            ))}
-          </InspectorSection>
-
+          {scienceTools ? (
+            <InspectorSection title={t("sections.blog.related")}>
+              <p className="bos-caption">{t("sections.blog.relatedHint")}</p>
+              {(["topics", "terms", "physicists", "playgrounds"] as const).map((kind) => (
+                <Field key={kind} label={t(`sections.blog.relatedKind.${kind}`)} htmlFor={`bos-blog-related-${kind}`} hint={kind === "topics" ? t("sections.blog.topicsHint") : undefined}>
+                  <Input id={`bos-blog-related-${kind}`} size="sm" dir="ltr" value={relatedText[kind]} onChange={(event) => { setRelatedText({ ...relatedText, [kind]: event.target.value }); touch(); }} />
+                </Field>
+              ))}
+            </InspectorSection>
+          ) : null}
           <InspectorSection title={t("sections.blog.correction")}>
             <Field label={t("sections.blog.correctionLabel")} htmlFor="bos-blog-correction" hint={t("sections.blog.correctionHint")}>
               <Textarea id="bos-blog-correction" rows={2} dir={rtl ? "rtl" : "ltr"} maxLength={600} value={meta.correction ?? ""} onChange={(event) => change({ correction: event.target.value })} />

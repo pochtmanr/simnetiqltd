@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import { bosStaticMarkup, bosWrap } from "@/tests/business-os/bos-render";
+import { bosStaticMarkup } from "@/tests/business-os/bos-render";
 import { AdminSection } from "@/components/business-os/admin/sections";
 import { WorkspaceSection } from "@/components/business-os/sections";
 import { BusinessWorkspace } from "@/components/business-os/workspace";
@@ -158,22 +157,8 @@ async function workspaceHtml(surface: "admin" | "tg", section: WorkspaceQuery["s
   return bosStaticMarkup(createElement(ThemeProvider, { initialChoice: "dark" }, workspace));
 }
 
-/** One project's own tab, where its sites, consoles and servers live. */
-async function projectHtml(project: string) {
-  return bosStaticMarkup(
-    createElement(
-      AppRouterContext.Provider,
-      { value: router as never },
-      createElement(AdminSection, {
-        query: { ...query, section: "project", project },
-        data,
-        profile,
-        canWrite: true,
-        brokerEnabled: false,
-        telegramConfigured: false,
-      }),
-    ),
-  );
+function resources(project: string) {
+  return html("project", {}, { project, tab: "resources" });
 }
 
 test("overview renders unavailable money distinctly from an estimate and an actual zero", async () => {
@@ -477,8 +462,8 @@ test("monthly users come from the imported analytics snapshot, per product and i
   assert.match(markup, /Monthly users[\s\S]*12,345[\s\S]*Website visitors, last 30 days · 1 product/);
 });
 
-test("a project tab holds its backend, hosting, sites and servers", async () => {
-  const markup = await projectHtml("doppler");
+test("Resources holds the backend, hosting, sites and servers on every device", async () => {
+  const markup = await resources("doppler");
   assert.match(markup, /db\.dopplervpn\.org/);
   assert.match(markup, /Azure · doppler-core/);
   assert.match(markup, /href="https:\/\/admin\.dopplervpn\.org\/admin-dvpn\/statistics"/);
@@ -490,15 +475,18 @@ test("a project tab holds its backend, hosting, sites and servers", async () => 
   assert.match(markup, /src="\/logos\/providers\/azure\.svg"/);
   assert.match(markup, /src="\/logos\/providers\/fotbo\.png"/);
   assert.match(markup, /src="\/logos\/providers\/digitalcloud\.png"/);
-  assert.match(markup, /section=overview(?:&amp;|&)[^"]*project=doppler|project=doppler[^"]*section=overview/);
-  assert.match(markup, /Not connected/);
-  const sms = await projectHtml("smscode");
+  assert.doesNotMatch(markup, /data-phone-hidden/);
+  const overview = await html("project", {}, { project: "doppler" });
+  assert.match(overview, /section=overview(?:&amp;|&)[^"]*project=doppler|project=doppler[^"]*section=overview/);
+  assert.match(overview, /Not connected/);
+  assert.doesNotMatch(overview, /db\.dopplervpn\.org/);
+  const sms = await resources("smscode");
   assert.match(sms, /supabase\.com\/dashboard\/project\/zkuwqvtwlomktysuymyw/);
   assert.match(sms, /href="https:\/\/simnetiq\.xyz\/admin"/);
 });
 
 test("hub links carry their brand icon, with dark marks flagged for the dark theme", async () => {
-  const markup = (await Promise.all(PROJECT_SLUGS.map((slug) => projectHtml(slug)))).join("");
+  const markup = (await Promise.all(PROJECT_SLUGS.map((slug) => resources(slug)))).join("");
   assert.match(markup, /src="\/logos\/brands\/supabase\.svg"/);
   assert.match(markup, /src="\/logos\/brands\/telegram\.svg"[^>]*>[\s\S]*?Telegram mini app/);
   assert.match(markup, /src="\/logos\/brands\/vercel\.svg"[^>]*bos-hub-brand--dark/);
@@ -527,7 +515,8 @@ test("each project has its own sidebar tab and page", async () => {
   );
   assert.match(page, /<h1 class="bos-title">SMS Code<\/h1>/);
   assert.match(page, /aria-current="page"[^>]*title="SMS Code"|title="SMS Code"[^>]*aria-current="page"/);
-  assert.match(page, /href="https:\/\/simnetiq\.xyz\/admin"/);
+  assert.match(page, /project=smscode&amp;tab=resources">Resources/);
+  assert.match(await resources("smscode"), /href="https:\/\/simnetiq\.xyz\/admin"/);
   assert.doesNotMatch(page, /www\.dopplervpn\.org/);
   // Leaving a project page drops the project rather than carrying it in as a filter.
   assert.match(page, /href="\/admin\?section=sales&amp;grain=month&amp;basis=purchase&amp;anchor=2026-09-01"/);
@@ -981,4 +970,33 @@ test("the Audience tab scopes to one project, lists every site without one, and 
 
   // A project with no website at all.
   assert.match(await html("traffic", extra, { project: "visapassage" }), /No website for this project/);
+});
+
+test("the project overview links to independent workspaces without mounting the editor or detail panels", async () => {
+  const projects = [{ ...data.projects[0], slug: "physics", name: "Physics.explained" }];
+  const page = await html("project", {
+    projects,
+    support: { views: { needs_reply: 8, answered: 0, closed: 0, spam: 0, all: 8 }, unread: 5, byProject: { physics: { open: 3, unread: 1 } } },
+  }, { project: "physics" });
+  assert.match(page, /aria-current="page">Overview/);
+  for (const tab of ["accounts", "usage", "requests", "resources"]) assert.match(page, new RegExp("project=physics&amp;tab=" + tab));
+  for (const section of ["blog", "support"]) assert.match(page, new RegExp('section=' + section + '[^"]*project=physics"'));
+  assert.match(page, /Waiting for a reply: 3 · not opened: 1/);
+  assert.doesNotMatch(page, /bos-blog-list|bos-blog-editor|bos-accs|bos-blog-content/);
+  const accounts = await html("project", { projects }, { project: "physics", tab: "accounts" });
+  assert.match(accounts, /tab=accounts" aria-current="page">Accounts/);
+  assert.doesNotMatch(accounts, /bos-proj-hero|bos-blog-content/);
+});
+
+test("unsupported projects and readers never reach blog setup or draft loading", async () => {
+  const projects = [{ ...data.projects[0], slug: "physics", name: "Physics.explained" }, ...data.projects];
+  const unsupported = await html("blog", { projects }, { project: "doppler" });
+  assert.match(unsupported, /unavailable for the selected project/);
+  assert.doesNotMatch(unsupported, /bos-blog-content/);
+  const reader = await bosStaticMarkup(createElement(AdminSection, {
+    query: { ...query, section: "blog", project: "physics" }, data: { ...data, projects },
+    profile: { ...profile, role: "read_only" }, canWrite: false, brokerEnabled: false, telegramConfigured: false,
+  }));
+  assert.match(reader, /Only owners and admins/);
+  assert.doesNotMatch(reader, /bos-blog-content/);
 });

@@ -3,11 +3,17 @@ import { createSecretClient } from "@/lib/business-os/db/client";
 import { readFinanceRpc } from "@/lib/business-os/finance/rpc";
 import type { SupportAlert } from "@/lib/business-os/support/notify";
 import type { PrepareTicket } from "@/lib/business-os/support/prompts";
-import { parseSupportQueue, parseSupportTicket, SUPPORT_CATEGORIES, type SupportCounts, type SupportQueue, type SupportTicketDetail, type SupportView } from "@/lib/business-os/support/types";
+import { parseSupportQueue, parseSupportTicket, SUPPORT_CHANNELS, type SupportCounts, type SupportQueue, type SupportSort, type SupportTicketDetail, type SupportView } from "@/lib/business-os/support/types";
 
 /** The queue of one product or all, as `actorId` may read it. Before the migration runs this reads as an error. */
-export async function loadSupportQueue(actorId: string, project: string | null = null, view: SupportView = "needs_reply", maxRows = 200): Promise<SupportQueue | { error: string }> {
-  const read = await readFinanceRpc("support_queue", { actor_id: actorId, target_slug: project, view, max_rows: maxRows });
+export async function loadSupportQueue(
+  actorId: string,
+  project: string | null = null,
+  view: SupportView = "needs_reply",
+  maxRows = 200,
+  options: { search?: string | null; sort?: SupportSort } = {},
+): Promise<SupportQueue | { error: string }> {
+  const read = await readFinanceRpc("support_queue", { actor_id: actorId, target_slug: project, view, max_rows: maxRows, search: options.search || null, sort: options.sort ?? "recent" });
   if ("error" in read) return { error: "unavailable" };
   return parseSupportQueue(read.data);
 }
@@ -34,6 +40,8 @@ export function prepareInput(detail: SupportTicketDetail): PrepareTicket {
     category: ticket.category,
     locale: ticket.locale,
     source: ticket.source,
+    channel: ticket.channel,
+    facts: ticket.context.extra,
     plan: ticket.context.plan,
     billingProvider: ticket.context.billingProvider,
     appVersion: ticket.context.appVersion,
@@ -48,6 +56,7 @@ async function rpc(name: string, args: Record<string, unknown> = {}): Promise<un
   return result.data;
 }
 
+const FIXED_CONTEXT = ["page_url", "app_version", "os_version", "device", "plan", "billing_provider"];
 const text = (value: unknown) => (typeof value === "string" && value ? value : null);
 
 /** For the tick: tickets whose latest message has no brief and draft yet, and tickets the owners were not told about. */
@@ -65,9 +74,11 @@ export async function supportPending(maxPrepare: number): Promise<{ prepare: Pre
           id,
           project,
           number: Number(row.number) || 0,
-          category: SUPPORT_CATEGORIES.find((item) => item === row.category) ?? "other",
+          category: text(row.category) ?? "other",
           locale: text(row.locale),
           source: text(row.source) ?? "web",
+          channel: SUPPORT_CHANNELS.find((item) => item === row.channel) ?? "email",
+          facts: Object.entries(context).flatMap(([key, value]): [string, string][] => (!FIXED_CONTEXT.includes(key) && typeof value === "string" && value ? [[key, value]] : [])),
           plan: text(context.plan),
           billingProvider: text(context.billing_provider),
           appVersion: text(context.app_version),
@@ -83,7 +94,7 @@ export async function supportPending(maxPrepare: number): Promise<{ prepare: Pre
     notify: rows(data.notify).flatMap((row): SupportAlert[] => {
       const id = text(row.id);
       const project = text(row.project);
-      return id && project ? [{ id, project, number: Number(row.number) || 0, category: text(row.category) ?? "other", plan: text(row.plan), preview: text(row.preview) }] : [];
+      return id && project ? [{ id, project, number: Number(row.number) || 0, category: text(row.category) ?? "other", plan: text(row.plan), preview: text(row.preview), followUp: row.followUp === true }] : [];
     }),
   };
 }

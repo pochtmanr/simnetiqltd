@@ -1,0 +1,79 @@
+import { simpleParser } from "mailparser";
+import { htmlToText, stripQuotedReply } from "@/lib/business-os/support/mail-quote";
+import { SUPPORT_PRODUCTS } from "@/lib/business-os/support/products";
+
+/**
+ * A mail from the support mailbox, read down to what a ticket needs: who sent it, which
+ * ticket it answers, the words the user wrote, and the files they attached. No network
+ * and no database here.
+ */
+
+/** Files kept per mail, and the largest one kept. */
+export const MAX_ATTACHMENTS = 5;
+export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+/** Types that open in the browser tab; anything else is offered as a download. */
+export const INLINE_ATTACHMENT = /^(image\/(png|jpeg|gif|webp)|application\/pdf)$/i;
+
+export type MailFile = { name: string; mime: string; bytes: Uint8Array };
+
+export type SupportMailIn = {
+  /** The sender's address, lower case. */
+  from: string;
+  subject: string;
+  messageId: string | null;
+  /** Message-IDs this mail answers: In-Reply-To first, then References. */
+  references: string[];
+  /** The user's own words, quotes and signature lines removed. */
+  text: string;
+  date: string | null;
+  /** An out-of-office note, a bounce or a list mail: never a user's answer. */
+  automatic: boolean;
+  files: MailFile[];
+  /** Files left out because there were too many or one was too large. */
+  filesSkipped: number;
+};
+
+const ids = (value: unknown): string[] => (Array.isArray(value) ? value : typeof value === "string" ? value.split(/\s+/) : []).filter((item): item is string => typeof item === "string" && item.startsWith("<"));
+
+const safeName = (name: string | undefined, index: number) => (name ?? "").replace(/[\u0000-\u001f\u007f/\\]+/g, " ").trim().slice(0, 200) || `file-${index + 1}`;
+
+export async function parseSupportMail(source: Uint8Array | string): Promise<SupportMailIn | null> {
+  const mail = await simpleParser(typeof source === "string" ? source : Buffer.from(source), { skipTextToHtml: true, skipImageLinks: true });
+  const from = mail.from?.value[0]?.address?.trim().toLowerCase();
+  if (!from) return null;
+  const header = (name: string) => {
+    const value = mail.headers.get(name);
+    return typeof value === "string" ? value.toLowerCase() : "";
+  };
+  const automatic =
+    (header("auto-submitted") !== "" && header("auto-submitted") !== "no") ||
+    /bulk|junk|list|auto_reply/.test(header("precedence")) ||
+    mail.headers.has("x-autoreply") ||
+    mail.headers.has("x-autorespond") ||
+    mail.headers.has("list-id") ||
+    /^(mailer-daemon|postmaster|no-?reply|bounces?)@/.test(from);
+  const body = mail.text?.trim() ? mail.text : htmlToText(typeof mail.html === "string" ? mail.html : "", { dropQuotes: true });
+  // Pictures inside a signature are not something the user sent.
+  const sent = mail.attachments.filter((file) => !(file.related && file.contentDisposition !== "attachment"));
+  const kept = sent.filter((file) => file.content.byteLength > 0 && file.content.byteLength <= MAX_ATTACHMENT_BYTES).slice(0, MAX_ATTACHMENTS);
+  return {
+    from,
+    subject: mail.subject ?? "",
+    messageId: mail.messageId ?? null,
+    references: [...new Set([...ids(mail.inReplyTo), ...ids(mail.references)])],
+    text: stripQuotedReply(body).text,
+    date: mail.date && !Number.isNaN(mail.date.getTime()) ? mail.date.toISOString() : null,
+    automatic,
+    files: kept.map((file, index) => ({ name: safeName(file.filename, index), mime: (file.contentType || "application/octet-stream").toLowerCase().slice(0, 120), bytes: file.content })),
+    filesSkipped: sent.length - kept.length,
+  };
+}
+
+/** The ticket a subject names: `[PX-000123]` → physics, 123. Null when there is no tag of a known product. */
+export function ticketTag(subject: string): { project: string; number: number } | null {
+  for (const match of subject.matchAll(/\[([A-Z]{2,4})-(\d{1,15})\]/gi)) {
+    const project = Object.entries(SUPPORT_PRODUCTS).find(([, product]) => product.prefix === match[1].toUpperCase())?.[0];
+    if (project) return { project, number: Number(match[2]) };
+  }
+  return null;
+}

@@ -1,4 +1,5 @@
 import "server-only";
+import { supportProduct } from "@/lib/business-os/support/products";
 import { createSecretClient } from "@/lib/business-os/db/client";
 
 /**
@@ -7,15 +8,16 @@ import { createSecretClient } from "@/lib/business-os/db/client";
  * Ready answers the owner pastes by hand sit in the "Saved replies" subfolder.
  */
 
-/** Notes folder that holds a product's knowledge base. */
-export const SUPPORT_KB_FOLDERS: Record<string, string> = { physics: "Support/Physics" };
 const SAVED_REPLIES = "Saved replies";
 /** Most characters of note text given to the model in one request. */
 export const KB_CHAR_CAP = 60_000;
 
 export type KbNote = { title: string; folder: string; body: string; updatedAt: string };
 
-export const savedRepliesFolder = (project: string): string | null => (SUPPORT_KB_FOLDERS[project] ? `${SUPPORT_KB_FOLDERS[project]}/${SAVED_REPLIES}` : null);
+export function savedRepliesFolder(project: string): string | null {
+  const folder = supportProduct(project)?.folder;
+  return folder ? `${folder}/${SAVED_REPLIES}` : null;
+}
 
 const inFolder = (note: KbNote, folder: string) => note.folder === folder || note.folder.startsWith(`${folder}/`);
 
@@ -53,7 +55,7 @@ export function savedReplies(notes: KbNote[], project: string): { title: string;
 
 /** Every note in the product's support folder, newest first. Empty for a product without one, and before any note is written. */
 export async function loadKb(project: string): Promise<KbNote[]> {
-  const folder = SUPPORT_KB_FOLDERS[project];
+  const folder = supportProduct(project)?.folder;
   if (!folder) return [];
   const result = await createSecretClient().schema("business_os").rpc("support_kb", { folder_path: folder });
   if (result.error) throw new Error("kb_unavailable");

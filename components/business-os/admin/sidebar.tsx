@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { NAV_GROUPS, SETTINGS_ITEM, isCurrent, navGroupLabel, navHref, navItemLabel, navKey, type NavGroup, type NavItem } from "@/components/business-os/admin/nav";
+import { NAV_GROUPS, navigationGroups, SETTINGS_ITEM, isCurrent, navGroupLabel, navHref, navItemLabel, navKey, type NavGroup, type NavItem } from "@/components/business-os/admin/nav";
 import { BosLocaleSwitcher } from "@/components/business-os/locale-switcher";
 import { useBosT } from "@/components/business-os/i18n-provider";
 import { sectionIcon } from "@/components/business-os/admin/nav-icons";
 import { SIDEBAR_COOKIE, serializeSidebarPrefs, type SidebarPrefs } from "@/components/business-os/admin/sidebar-prefs";
-import { businessPost } from "@/components/business-os/business-post";
+import { useAdminLogout } from "@/components/business-os/admin/use-admin-logout";
 import { PaletteTrigger } from "@/components/business-os/admin/command-palette";
 import { ChevronDownIcon, EyeIcon, EyeOffIcon, LogoutIcon, MonitorIcon, MoonIcon, SidebarIcon, SortIcon, SunIcon } from "@/components/business-os/ui/icons";
 import { Logo } from "@/components/logo";
@@ -27,6 +27,7 @@ function toggled(list: string[], key: string, on: boolean): string[] {
 export function AdminSidebar({
   query,
   initialPrefs,
+  canWrite,
   attentionCount,
   sourcesAlert,
   serversAlert = false,
@@ -35,6 +36,7 @@ export function AdminSidebar({
 }: {
   query: WorkspaceQuery;
   initialPrefs: SidebarPrefs;
+  canWrite: boolean;
   attentionCount: number;
   sourcesAlert: boolean;
   serversAlert?: boolean;
@@ -115,7 +117,7 @@ export function AdminSidebar({
             </button>
           </div>
         ) : null}
-        {NAV_GROUPS.map((group) => (
+        {navigationGroups(canWrite).map((group) => (
           <SideGroup
             key={group.id}
             group={group}
@@ -290,10 +292,7 @@ function AccountMenu({
     };
   }, [open]);
 
-  async function logout() {
-    await businessPost("/api/business-os/auth/logout", {});
-    window.location.assign("/login?next=/admin");
-  }
+  const logout = useAdminLogout();
 
   const themes: [ThemeChoice, string, ReactNode][] = [
     ["system", t("chrome.themeSystem"), <MonitorIcon key="s" size={16} />],

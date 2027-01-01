@@ -3,6 +3,7 @@ import { jsonError } from "@/lib/business-os/auth/http";
 import { sendTelegramReminder } from "@/lib/business-os/operations/delivery";
 import { syncSupport } from "@/lib/business-os/providers/support-sync";
 import { markSupportNotified, supportPending, supportRecipients } from "@/lib/business-os/support/load";
+import { pollSupportMailbox } from "@/lib/business-os/support/mailbox";
 import { notifySupport } from "@/lib/business-os/support/notify";
 import { prepareAndStore } from "@/lib/business-os/support/prepare";
 import { jobAuthorized } from "@/lib/business-os/sync/store";
@@ -13,8 +14,9 @@ export const dynamic = "force-dynamic";
 const MAX_PREPARE = 5;
 
 /**
- * Every 5 minutes from simnetiq-cron@support: pull new tickets from each product, prepare a
- * brief and draft for those without one, and tell the owners on Telegram once per ticket.
+ * Every 5 minutes from simnetiq-cron@support: pull new tickets and later messages from each
+ * product, read the users' answers from the support mailbox, prepare a brief and draft for
+ * tickets without one, and tell the owners on Telegram once per ticket or new message.
  * Each step stands alone: a failed pull or a missing API key does not stop the alert.
  */
 async function tick(request: NextRequest) {
@@ -23,11 +25,12 @@ async function tick(request: NextRequest) {
   if (!jobAuthorized(request.headers.get("authorization"), secret)) return jsonError("unauthenticated", 401);
 
   const sync = await syncSupport().catch(() => ({ outcome: "unavailable" as const, projects: {}, added: 0, skipped: 0 }));
+  const mailbox = await pollSupportMailbox().catch(() => ({ outcome: "failed" as const, seen: 0, added: 0, ignored: 0 }));
   let pending: Awaited<ReturnType<typeof supportPending>>;
   try {
     pending = await supportPending(MAX_PREPARE);
   } catch {
-    return NextResponse.json({ sync, prepared: 0, prepareFailed: 0, messages: 0, error: "unavailable" }, { status: 500 });
+    return NextResponse.json({ sync, mailbox, prepared: 0, prepareFailed: 0, messages: 0, error: "unavailable" }, { status: 500 });
   }
 
   let prepared = 0;
@@ -51,7 +54,7 @@ async function tick(request: NextRequest) {
     markNotified: markSupportNotified,
   }).catch(() => 0);
 
-  return NextResponse.json({ sync, prepared, prepareFailed, prepareSkipped, messages });
+  return NextResponse.json({ sync, mailbox, prepared, prepareFailed, prepareSkipped, messages });
 }
 
 export function GET(request: NextRequest) {

@@ -24,7 +24,7 @@ const percent = (value: number | null) => (value === null ? "—" : `${Math.roun
 export async function ProjectUsage({ data, project, t }: { data: WorkspaceData; project: string; t: BosTranslate }) {
   if (!(project in ACCOUNT_ENDPOINTS)) return null;
   const sources = await loadUsageSources(project);
-  if ("error" in sources) return null;
+  if ("error" in sources) return <Notice tone="warn">{t("sections.accounts.error.source_unavailable")}</Notice>;
   const source = sources[0];
   if (!source) return <Notice>{t("sections.usage.pending")}</Notice>;
 

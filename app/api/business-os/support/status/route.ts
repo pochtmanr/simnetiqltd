@@ -11,6 +11,7 @@ export const dynamic = "force-dynamic";
  * A writer changes a ticket's state. Body `{id, action, ...}`:
  *   seen    {}         the ticket was opened: no longer unread, new becomes open
  *   status  {status}   open, answered, closed or spam; audited in SQL
+ *   snooze  {hours}    put aside for that many hours (1 to 2160), or back with hours null
  */
 export async function POST(request: NextRequest) {
   const profile = await beginOperationsWrite(request);
@@ -27,6 +28,8 @@ export async function POST(request: NextRequest) {
     call = ["support_seen", { actor_id: profile.userId, ticket_id: body.id }];
   } else if (body.action === "status" && SUPPORT_SET_STATUSES.includes(body.status as never)) {
     call = ["support_status_save", { actor_id: profile.userId, ticket_id: body.id, next_status: body.status }];
+  } else if (body.action === "snooze" && (body.hours === null || (typeof body.hours === "number" && Number.isInteger(body.hours) && body.hours >= 1 && body.hours <= 2160))) {
+    call = ["support_snooze", { actor_id: profile.userId, ticket_id: body.id, until: body.hours === null ? null : new Date(Date.now() + body.hours * 3_600_000).toISOString() }];
   } else {
     return jsonError("invalid_body", 400);
   }

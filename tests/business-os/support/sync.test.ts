@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ACCOUNT_ENDPOINTS } from "@/lib/business-os/accounts/types";
+import { SUPPORT_PRODUCTS } from "@/lib/business-os/support/products";
 import { runSupportSync, SUPPORT_MIN_INTERVAL_MS, type SupportSyncState, type SupportSyncStore } from "@/lib/business-os/providers/support-sync";
 import type { SupportCommitPayload } from "@/lib/business-os/support/types";
 
@@ -52,7 +52,7 @@ test("the first pull sends no cursor", async () => {
   const { value, commits } = store();
   assert.equal((await runSupportSync(value, { env: ENV, fetcher, now: NOW })).outcome, "ok");
   assert.deepEqual(calls, ["?limit=200"]);
-  assert.deepEqual(commits, [{ project: "physics", ok: true, tickets: [] }]);
+  assert.deepEqual(commits, [{ project: "physics", ok: true, tickets: [], backfill: true }]);
 });
 
 test("without a token nothing is asked; a recent run is skipped unless forced; failures are recorded", async () => {
@@ -68,7 +68,7 @@ test("without a token nothing is asked; a recent run is skipped unless forced; f
 });
 
 test("one product failing does not stop the other", async () => {
-  ACCOUNT_ENDPOINTS.other = { url: "https://other.example.test/api/internal/business-os/accounts", tokenEnv: "ACCOUNTS_OTHER_TOKEN" };
+  SUPPORT_PRODUCTS.other = { ...SUPPORT_PRODUCTS.physics, origin: "https://other.example.test", tokenEnv: "ACCOUNTS_OTHER_TOKEN" };
   try {
     const fetcher = (async (input: string | URL | Request) =>
       new URL(String(input)).host === "other.example.test" ? json({}, 500) : json({ tickets: [ticket(3, "2026-12-12T10:00:00Z")], count: 1, next: null })) as typeof fetch;
@@ -77,6 +77,13 @@ test("one product failing does not stop the other", async () => {
     assert.deepEqual(result, { outcome: "partial", projects: { physics: "ok", other: "source_unavailable" }, added: 1, skipped: 0 });
     assert.deepEqual(commits.find((commit) => commit.project === "other"), { project: "other", ok: false, error: "source_unavailable" });
   } finally {
-    delete ACCOUNT_ENDPOINTS.other;
+    delete SUPPORT_PRODUCTS.other;
   }
+});
+
+test("a response naming another project cannot put tickets into this inbox", async () => {
+  const { value, commits } = store();
+  const result = await runSupportSync(value, { env: ENV, fetcher: async () => json({ project: "other", tickets: [ticket(1, NOW.toISOString())] }) });
+  assert.equal(result.projects.physics, "response_invalid");
+  assert.deepEqual(commits, [{ project: "physics", ok: false, error: "response_invalid" }]);
 });

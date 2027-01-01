@@ -9,6 +9,7 @@ import { ChevronRightIcon, PlusIcon } from "@/components/business-os/ui/icons";
 import { useToast } from "@/components/business-os/ui/overlay";
 import { Button, EmptyState, Input, Skeleton, StatusPill } from "@/components/business-os/ui/primitives";
 import { emptyPost, slugify, type BlogListRow, type BlogOptions, type BlogPostInput, type BlogVersion } from "@/lib/business-os/blog/types";
+import { blogLabel } from "@/components/business-os/admin/blog/labels";
 import { formatDate } from "@/lib/business-os/workspace/format";
 
 // The editor and its libraries load only when a post is opened.
@@ -20,7 +21,7 @@ const PostEditor = dynamic(() => import("@/components/business-os/admin/blog/pos
 type Open = { id: string; locale: string; versions: BlogVersion[]; seed: BlogPostInput };
 
 /** The posts of a product's blog, and the editor for the one that is open. */
-export function BlogPanel({ project, posts: initial, canWrite, canPublish }: { project: string; posts: BlogListRow[]; canWrite: boolean; canPublish: boolean }) {
+export function BlogPanel({ project, posts: initial, primaryLocale, scienceTools, canWrite, canPublish }: { project: string; posts: BlogListRow[]; primaryLocale: string; scienceTools: boolean; canWrite: boolean; canPublish: boolean }) {
   const { t, locale } = useBosI18n();
   const toast = useToast();
   const [posts, setPosts] = useState(initial);
@@ -29,14 +30,15 @@ export function BlogPanel({ project, posts: initial, canWrite, canPublish }: { p
   const [title, setTitle] = useState("");
   const [busy, setBusy] = useState(false);
 
-  /** One line per post: its English row, with the state of each language. */
+  /** One line per post: its primary language, with the state of each language. */
   const rows = useMemo(() => {
     const byId = new Map<string, BlogListRow[]>();
     for (const post of posts) byId.set(post.id, [...(byId.get(post.id) ?? []), post]);
-    return [...byId.values()].map((versions) => ({ main: versions.find((row) => row.locale === "en") ?? versions[0], versions: versions.sort((a, b) => a.locale.localeCompare(b.locale)) }));
-  }, [posts]);
+    return [...byId.values()].map((versions) => ({ main: versions.find((row) => row.locale === primaryLocale) ?? versions[0], versions: versions.sort((a, b) => a.locale.localeCompare(b.locale)) }));
+  }, [posts, primaryLocale]);
 
-  const call = (op: string, body: Record<string, unknown> = {}) => businessPost(BLOG_ENDPOINT, { project, op, ...body });
+  const call = (op: string, body: Record<string, unknown> = {}) =>
+    businessPost(BLOG_ENDPOINT, { project, op, ...body }).catch(() => ({ ok: false, payload: { result: undefined } }));
   const failed = () => toast(t("sections.blog.error.source_unavailable"), "bad");
 
   async function loadOptions(): Promise<BlogOptions | null> {
@@ -53,9 +55,9 @@ export function BlogPanel({ project, posts: initial, canWrite, canPublish }: { p
     const [loaded, sent] = await Promise.all([loadOptions(), call("get", { id })]);
     setBusy(false);
     const versions = (sent.payload.result as { versions?: BlogVersion[] } | undefined)?.versions;
-    const english = versions?.find((version) => version.locale === "en");
-    if (!loaded || !sent.ok || !versions || !english) return failed();
-    setOpen({ id, locale: "en", versions, seed: english.post });
+    const primary = versions?.find((version) => version.locale === primaryLocale);
+    if (!loaded || !sent.ok || !versions || !primary) return failed();
+    setOpen({ id, locale: primaryLocale, versions, seed: primary.post });
   }
 
   async function newPost() {
@@ -65,7 +67,7 @@ export function BlogPanel({ project, posts: initial, canWrite, canPublish }: { p
     const loaded = await loadOptions();
     setBusy(false);
     if (!loaded) return failed();
-    setOpen({ id: crypto.randomUUID(), locale: "en", versions: [], seed: emptyPost(name, slugify(name), loaded.authors[0]?.slug ?? "", loaded.categories[0] ?? "news") });
+    setOpen({ id: crypto.randomUUID(), locale: primaryLocale, versions: [], seed: emptyPost(name, slugify(name), loaded.authors[0]?.slug ?? "", loaded.categories[0] ?? "news") });
     setTitle("");
   }
 
@@ -74,6 +76,7 @@ export function BlogPanel({ project, posts: initial, canWrite, canPublish }: { p
     const sent = await call("list");
     const fresh = (sent.payload.result as { posts?: BlogListRow[] } | undefined)?.posts;
     if (sent.ok && fresh) setPosts(fresh);
+    else failed();
   }
 
   if (open && options) {
@@ -83,6 +86,8 @@ export function BlogPanel({ project, posts: initial, canWrite, canPublish }: { p
         key={`${open.id}:${open.locale}`}
         project={project}
         options={options}
+        primaryLocale={primaryLocale}
+        scienceTools={scienceTools}
         id={open.id}
         locale={open.locale}
         version={version}
@@ -93,9 +98,9 @@ export function BlogPanel({ project, posts: initial, canWrite, canPublish }: { p
           setOpen((now) => {
             if (!now) return now;
             const there = now.versions.find((row) => row.locale === locale);
-            const english = now.versions.find((row) => row.locale === "en");
-            // A language not written yet starts from the English post, to be rewritten by hand.
-            const seed = there?.post ?? english?.post;
+            const primary = now.versions.find((row) => row.locale === primaryLocale);
+            // A language not written yet starts from the primary post, to be rewritten by hand.
+            const seed = there?.post ?? primary?.post;
             return seed ? { ...now, locale, seed } : now;
           })
         }
@@ -114,6 +119,7 @@ export function BlogPanel({ project, posts: initial, canWrite, canPublish }: { p
             void newPost();
           }}
         >
+          <span className="bos-caption bos-blog-count">{t("sections.blog.count", { n: rows.length })}</span>
           <Input size="sm" className="min-w-0 flex-1" aria-label={t("sections.blog.newTitle")} placeholder={t("sections.blog.newTitle")} maxLength={160} value={title} disabled={busy} onChange={(event) => setTitle(event.target.value)} />
           <Button size="sm" variant="primary" type="submit" disabled={busy || !title.trim()}>
             <PlusIcon size={18} />
@@ -148,7 +154,7 @@ export function BlogPanel({ project, posts: initial, canWrite, canPublish }: { p
                       main.title
                     )}
                     <div className="bos-blog-category">
-                      {t(`sections.blog.categories.${main.category}`)}
+                      {blogLabel(t, "categories", main.category)}
                       {main.pinned ? (
                         <span className="bos-blog-lead">
                           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>

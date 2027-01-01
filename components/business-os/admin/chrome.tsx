@@ -2,12 +2,12 @@
 
 import { useState, type ReactNode } from "react";
 import { ExpenseForm } from "@/components/business-os/admin/expense-form";
-import { NAV_GROUPS, SETTINGS_ITEM, isCurrent, navGroupLabel, navGroupOf, navHref, navItemCopy, navKey, type NavGroup } from "@/components/business-os/admin/nav";
+import { NAV_GROUPS, navigationGroups, SETTINGS_ITEM, isCurrent, navGroupLabel, navGroupOf, navHref, navItemCopy, navKey, type NavGroup } from "@/components/business-os/admin/nav";
 import { ItemIcon } from "@/components/business-os/admin/sidebar";
 import { CtaButton } from "@/components/business-os/ui/cta";
 import { useBosT } from "@/components/business-os/i18n-provider";
 import { BosLocaleSwitcher } from "@/components/business-os/locale-switcher";
-import { businessPost } from "@/components/business-os/business-post";
+import { useAdminLogout } from "@/components/business-os/admin/use-admin-logout";
 import {
   BrainIcon,
   ExpenseIcon,
@@ -21,7 +21,7 @@ import {
   ProjectIcon,
   SunIcon,
 } from "@/components/business-os/admin/nav-icons";
-import { CheckCircleIcon, MonitorIcon } from "@/components/business-os/ui/icons";
+import { CheckCircleIcon, ChevronDownIcon, MonitorIcon } from "@/components/business-os/ui/icons";
 import { openTaskQuickAdd } from "@/components/business-os/admin/tasks/quick-add-sheet";
 import { MenuLink, Popover, Sheet, useSheetClose } from "@/components/business-os/ui/overlay";
 import { Button } from "@/components/business-os/ui/primitives";
@@ -36,10 +36,7 @@ type Projects = { slug: string; name: string }[];
 export function AppSettings() {
   const t = useBosT();
   const { choice, setChoice } = useTheme();
-  async function logout() {
-    await businessPost("/api/business-os/auth/logout", {});
-    window.location.assign("/login?next=/admin");
-  }
+  const logout = useAdminLogout();
   const themes: [ThemeChoice, string, ReactNode][] = [
     ["system", t("chrome.themeSystem"), <MonitorIcon key="s" size={16} />],
     ["light", t("chrome.themeLight"), <SunIcon key="l" size={16} />],
@@ -80,15 +77,20 @@ export function ProjectSwitcher({ base, query, projects }: { base: "/admin"; que
       label={
         <>
           <ProjectIcon size={16} />
-          <span className="max-w-[10rem] truncate">{current?.name ?? query.project ?? t("chrome.allProjects")}</span>
+          <span className="max-w-[10rem] truncate">{current?.name ?? (query.section === "blog" && projects.length <= 1 ? t("sections.blog.choose") : t("chrome.allProjects"))}</span>
+          <ChevronDownIcon size={14} />
         </>
       }
     >
       <div className="flex min-w-56 flex-col" role="menu">
-        <MenuLink href={workspaceHref(base, query, { project: null, metric: null })} current={!query.project}>
-          {t("chrome.allProjects")}
-        </MenuLink>
-        <div className="bos-menu-sep" />
+        {query.section !== "blog" || projects.length > 1 ? (
+          <>
+            <MenuLink href={workspaceHref(base, query, { project: null, metric: null })} current={!query.project}>
+              {t("chrome.allProjects")}
+            </MenuLink>
+            <div className="bos-menu-sep" />
+          </>
+        ) : null}
         {projects.map((project) => (
           <MenuLink key={project.slug} href={workspaceHref(base, query, { project: project.slug, metric: null })} current={query.project === project.slug}>
             {project.name}
@@ -234,13 +236,15 @@ export function MobileTabBar({
   const [sheet, setSheet] = useState<"money" | "brain" | "more" | "new" | null>(null);
   const [entry, setEntry] = useState<"expense" | "manual_income" | null>(null);
   const group = navGroupOf(query.section);
-  const groups = (...ids: NavGroup["id"][]) => NAV_GROUPS.filter((item) => ids.includes(item.id));
-  const moreActive = group === "projects" || group === "apps" || group === "plan" || group === "system" || group === "settings";
+  const groups = (...ids: NavGroup["id"][]) => navigationGroups(canWrite).filter((item) => ids.includes(item.id)).map((group) =>
+    group.id === "today" ? { ...group, items: group.items.filter((item) => item.section !== "home") } : group,
+  );
+  const moreActive = (group === "today" && query.section !== "home") || group === "projects" || group === "apps" || group === "plan" || group === "system" || group === "settings";
 
   return (
     <>
       <nav className="bos-tabbar" aria-label={t("chrome.primaryNav")}>
-        <a className="bos-tab" href={navHref("/admin", query, NAV_GROUPS[0].items[0])} aria-current={group === "today" ? "page" : undefined}>
+        <a className="bos-tab" href={navHref("/admin", query, NAV_GROUPS[0].items[0])} aria-current={query.section === "home" ? "page" : undefined}>
           <HomeIcon size={22} />
           {t("nav.items.home.label")}
         </a>
@@ -275,7 +279,7 @@ export function MobileTabBar({
       </Sheet>
       <Sheet open={sheet === "more"} onClose={() => setSheet(null)} title={t("chrome.more")}>
         <div className="flex flex-col gap-4">
-          <GroupLinks groups={groups("projects", "apps", "plan", "system")} query={query} titled />
+          <GroupLinks groups={groups("today", "projects", "apps", "plan", "system")} query={query} titled />
           <GroupLinks groups={[{ id: "system", label: null, items: [SETTINGS_ITEM] }]} query={query} />
         </div>
       </Sheet>

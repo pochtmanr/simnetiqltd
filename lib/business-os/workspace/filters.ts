@@ -24,6 +24,7 @@ export type Surface = "admin" | "tg";
 const ADMIN_SECTIONS = [
   "home",
   "support",
+  "blog",
   "project",
   "overview",
   "projects",
@@ -66,7 +67,11 @@ const TG_SECTIONS = [
   "settings",
 ] as const;
 
+export const PROJECT_TABS = ["accounts", "usage", "requests", "resources"] as const;
+export type ProjectTab = (typeof PROJECT_TABS)[number];
+
 export type WorkspaceQuery = {
+  tab?: ProjectTab;
   section: string;
   grain: Grain;
   basis: Basis;
@@ -123,10 +128,12 @@ export function parseWorkspaceQuery(
   }
   const allowed = surface === "tg" ? TG_SECTIONS : ADMIN_SECTIONS;
   const requested = one(params, "section");
+  const tab = surface === "admin" && requested === "project" ? member(one(params, "tab"), PROJECT_TABS) as ProjectTab | null : null;
   const currencyRaw = one(params, "currency")?.toUpperCase();
   const source = one(params, "source")?.trim();
   const status = one(params, "status")?.trim();
   return {
+    ...(tab ? { tab } : {}),
     section: member(requested, allowed) ?? (surface === "admin" ? "home" : "overview"),
     grain,
     basis,
@@ -153,6 +160,7 @@ export function workspaceHref(base: "/admin" | "/tg", query: WorkspaceQuery, pat
     params.set("to", next.to);
   }
   if (next.project) params.set("project", next.project);
+  if (base === "/admin" && next.section === "project" && next.tab && next.project === query.project) params.set("tab", next.tab);
   if (next.currency) params.set("currency", next.currency);
   if (next.source) params.set("source", next.source);
   if (next.status) params.set("status", next.status);

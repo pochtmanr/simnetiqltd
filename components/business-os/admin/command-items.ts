@@ -1,8 +1,8 @@
 /** What the ⌘K palette offers, and how typing narrows it. Pure, so it can be tested without a browser. */
 
-import { NAV_GROUPS, SETTINGS_ITEM, navGroupLabel, navHref, navItemCopy, navKey } from "@/components/business-os/admin/nav";
+import { navigationGroups, sectionHref, SETTINGS_ITEM, navGroupLabel, navHref, navItemCopy, navKey } from "@/components/business-os/admin/nav";
 import type { BosTranslate } from "@/lib/business-os/t";
-import { workspaceHref, type WorkspaceQuery } from "@/lib/business-os/workspace/filters";
+import type { WorkspaceQuery } from "@/lib/business-os/workspace/filters";
 
 export type CommandGroup = "actions" | "projects" | "goto";
 
@@ -26,7 +26,7 @@ export type CommandItem = {
 const BASE = "/admin" as const;
 
 export function commandItems(query: WorkspaceQuery, canWrite: boolean, t: BosTranslate, isOwner = false): CommandItem[] {
-  const go = (section: string) => workspaceHref(BASE, query, { section, metric: null, ...(query.section === "project" ? { project: null } : {}) });
+  const go = (section: string) => sectionHref(BASE, query, section);
   const actions: CommandItem[] = canWrite
     ? [
         { id: "new-expense", group: "actions", section: "expenses", label: t("chrome.palette.newExpense"), hint: t("chrome.expenseCaption"), keywords: "add cost bill", entry: "expense" },
@@ -42,7 +42,7 @@ export function commandItems(query: WorkspaceQuery, canWrite: boolean, t: BosTra
   }
   const projects: CommandItem[] = [];
   const goto: CommandItem[] = [];
-  for (const group of NAV_GROUPS) {
+  for (const group of navigationGroups(canWrite)) {
     const groupLabel = navGroupLabel(group, t) ?? "";
     for (const item of group.items) {
       const copy = navItemCopy(item, t);

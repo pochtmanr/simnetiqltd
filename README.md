@@ -1,5 +1,7 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+[Business OS Backups page and monitoring plan](docs/BUSINESS-OS-BACKUPS.md)
+
 ## Getting Started
 
 First, run the development server:

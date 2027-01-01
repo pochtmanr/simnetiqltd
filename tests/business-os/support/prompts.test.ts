@@ -97,7 +97,7 @@ test("an empty knowledge base is said out loud and always needs review", () => {
 });
 
 test("output of the wrong shape is refused", () => {
-  for (const bad of [null, "text", [], { ...OUTPUT, draft: "" }, { ...OUTPUT, category: "sales" }, { ...OUTPUT, urgency: "now" }, { ...OUTPUT, needs_review: "no" }, { ...OUTPUT, citations: "Plans" }]) {
+  for (const bad of [null, "text", [], { ...OUTPUT, draft: "" }, { ...OUTPUT, category: 7 }, { ...OUTPUT, urgency: "now" }, { ...OUTPUT, needs_review: "no" }, { ...OUTPUT, citations: "Plans" }]) {
     assert.deepEqual(check(bad), { error: "output_invalid" });
   }
 });

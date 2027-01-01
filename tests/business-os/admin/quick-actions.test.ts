@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import en from "@/messages/business-os/en.json";
 import { commandItems, filterCommands } from "@/components/business-os/admin/command-items";
-import { NAV_GROUPS } from "@/components/business-os/admin/nav";
+import { NAV_GROUPS, navHref, navItem } from "@/components/business-os/admin/nav";
 import { inProjectScope } from "@/components/business-os/admin/sections/project-scope";
 import { bosT, type BosTranslate } from "@/lib/business-os/t";
-import { parseWorkspaceQuery } from "@/lib/business-os/workspace/filters";
+import { parseWorkspaceQuery, workspaceHref } from "@/lib/business-os/workspace/filters";
 
 const t: BosTranslate = (path, vars) => bosT(en, path, vars);
 const query = parseWorkspaceQuery({ section: "home" }, "admin");
@@ -61,4 +61,21 @@ test("project board filters", () => {
   assert.deepEqual([down, failing, untracked].map((item) => inProjectScope(item, "down", health)), [true, false, false]);
   assert.deepEqual([down, failing, untracked].map((item) => inProjectScope(item, "failing", health)), [false, true, false]);
   assert.equal(inProjectScope(down, "down", null), false);
+});
+
+test("global navigation resets local project filters and keeps the reporting period", () => {
+  const project = parseWorkspaceQuery({ section: "project", project: "physics", tab: "accounts", anchor: "2026-12-28" }, "admin");
+  assert.match(workspaceHref("/admin", project), /project=physics&tab=accounts/);
+  for (const section of ["support", "blog", "project"]) {
+    for (const target of ["home", "support", "blog", "sales"]) {
+      const url = navHref("/admin", { ...project, section }, navItem(target));
+      assert.match(url, /anchor=2026-12-28/);
+      assert.doesNotMatch(url, /[?&](project|tab)=/);
+    }
+  }
+  assert.equal(parseWorkspaceQuery({ section: "support", tab: "accounts" }, "admin").tab, undefined);
+  assert.equal(parseWorkspaceQuery({ section: "project", tab: "unknown" }, "admin").tab, undefined);
+  assert.equal(parseWorkspaceQuery({ section: "blog" }, "tg").section, "overview");
+  assert.equal(commandItems(project, true, t).some((item) => item.id === "blog"), true);
+  assert.equal(commandItems(project, false, t).some((item) => item.id === "blog"), false);
 });

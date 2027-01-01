@@ -9,7 +9,8 @@ import { commandItems, filterCommands, type CommandGroup, type CommandItem } fro
 import { sectionIcon } from "@/components/business-os/admin/nav-icons";
 import { useBosT } from "@/components/business-os/i18n-provider";
 import { ChevronRightIcon, SearchIcon, SparkIcon } from "@/components/business-os/ui/icons";
-import { workspaceHref, type WorkspaceQuery } from "@/lib/business-os/workspace/filters";
+import { sectionHref } from "@/components/business-os/admin/nav";
+import type { WorkspaceQuery } from "@/lib/business-os/workspace/filters";
 
 /** Any button can open the palette by dispatching this event; the palette itself lives once in the shell. */
 export const PALETTE_EVENT = "bos:palette";
@@ -40,7 +41,7 @@ export function CommandPalette({ query, projects, categories, canWrite, isOwner 
     const grouped: Row[] = GROUPS.flatMap((group) => found.filter((item) => item.group === group));
     const typed = text.trim();
     if (typed) {
-      const askHref = `${workspaceHref("/admin", query, { section: "ask", metric: null, ...(query.section === "project" ? { project: null } : {}) })}&q=${encodeURIComponent(typed)}`;
+      const askHref = `${sectionHref("/admin", query, "ask")}&q=${encodeURIComponent(typed)}`;
       grouped.push({ id: "ask", group: "ask", label: t("chrome.palette.ask", { text: typed }), hint: t("chrome.palette.askHint"), href: askHref });
     }
     return grouped;

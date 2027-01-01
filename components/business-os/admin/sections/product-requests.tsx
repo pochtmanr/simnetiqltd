@@ -20,7 +20,7 @@ function errorText(code: string, t: BosTranslate): string {
 export async function ProjectRequests({ project, me, canWrite, t }: { project: string; me: string; canWrite: boolean; t: BosTranslate }) {
   if (!(project in ACCOUNT_ENDPOINTS)) return null;
   const rows = await loadRequests(me, project);
-  if ("error" in rows) return null;
+  if ("error" in rows) return <Notice tone="warn">{t("sections.accounts.error.source_unavailable")}</Notice>;
   const source = rows[0];
   if (!source) return <Notice>{t("sections.requests.pending")}</Notice>;
   return (

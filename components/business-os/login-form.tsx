@@ -6,6 +6,7 @@ import { useBosT } from "@/components/business-os/i18n-provider";
 import { BosLocaleSwitcher } from "@/components/business-os/locale-switcher";
 import { CtaButton } from "@/components/business-os/ui/cta";
 import { Field, Input, Notice } from "@/components/business-os/ui/primitives";
+import type { LoginDestination } from "@/lib/business-os/auth/return-path";
 import type { BosTranslate } from "@/lib/business-os/t";
 
 function mapAuthError(code: string | undefined, t: BosTranslate): string {
@@ -28,7 +29,7 @@ function AuthWait({ brand, status }: { brand: string; status: string }) {
   );
 }
 
-export function LoginForm({ nextPath, telegram = false }: { nextPath: "/admin" | "/tg"; telegram?: boolean }) {
+export function LoginForm({ nextPath, telegram = false, resume = false }: { nextPath: LoginDestination; telegram?: boolean; resume?: boolean }) {
   const t = useBosT();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -39,16 +40,18 @@ export function LoginForm({ nextPath, telegram = false }: { nextPath: "/admin" |
   const [forgot, setForgot] = useState<"off" | "form" | "sent">("off");
   const [telegramState, setTelegramState] = useState<"checking" | "denied" | "browser">(telegram ? "checking" : "browser");
   // The access token lasts an hour; the refresh token lasts 14 days. Try it before asking for a password.
-  const [resuming, setResuming] = useState(!telegram);
+  const [resuming, setResuming] = useState(resume);
 
   useEffect(() => {
-    if (telegram) return;
+    if (!resume) return;
     let cancelled = false;
     (async () => {
       try {
-        const refreshed = await fetch("/api/business-os/auth/refresh", { method: "POST", credentials: "same-origin", headers: await csrfHeader() });
+        const headers = await csrfHeader();
+        if (cancelled) return;
+        const refreshed = await fetch("/api/business-os/auth/refresh", { method: "POST", credentials: "same-origin", headers });
         if (refreshed.ok && !cancelled) {
-          window.location.assign(nextPath);
+          window.location.replace(nextPath);
           return;
         }
       } catch {
@@ -59,7 +62,7 @@ export function LoginForm({ nextPath, telegram = false }: { nextPath: "/admin" |
     return () => {
       cancelled = true;
     };
-  }, [nextPath, telegram]);
+  }, [nextPath, resume]);
 
   useEffect(() => {
     if (!telegram) return;
@@ -80,7 +83,7 @@ export function LoginForm({ nextPath, telegram = false }: { nextPath: "/admin" |
         });
         if (cancelled) return;
         if (response.ok) {
-          window.location.assign(nextPath);
+          window.location.replace(nextPath);
           return;
         }
         setTelegramState("denied");
@@ -116,15 +119,6 @@ export function LoginForm({ nextPath, telegram = false }: { nextPath: "/admin" |
     try {
       const headers = await csrfHeader();
       if (!factorId) {
-        const refreshed = await fetch("/api/business-os/auth/refresh", {
-          method: "POST",
-          credentials: "same-origin",
-          headers,
-        });
-        if (refreshed.ok) {
-          window.location.assign(nextPath);
-          return;
-        }
         const login = await fetch("/api/business-os/auth/login", {
           method: "POST",
           credentials: "same-origin",
@@ -140,7 +134,7 @@ export function LoginForm({ nextPath, telegram = false }: { nextPath: "/admin" |
           setError(mapAuthError(payload.error, t));
           return;
         }
-        window.location.assign(nextPath);
+        window.location.replace(nextPath);
         return;
       }
       const challenge = await fetch("/api/business-os/auth/mfa/challenge", {
@@ -164,7 +158,7 @@ export function LoginForm({ nextPath, telegram = false }: { nextPath: "/admin" |
         setError(t("auth.errors.codeRejected"));
         return;
       }
-      window.location.assign(nextPath);
+      window.location.replace(nextPath);
     } catch {
       setError(t("auth.errors.network"));
     } finally {

@@ -4,7 +4,8 @@ import { betaJSONSchemaOutputFormat } from "@anthropic-ai/sdk/helpers/beta/json-
 import { SUPPORT_MODEL } from "@/lib/business-os/ask/claude";
 import { createSecretClient } from "@/lib/business-os/db/client";
 import { readAnthropicKey, readSupportModel } from "@/lib/business-os/env";
-import { loadKb, selectKb, SUPPORT_KB_FOLDERS, type KbNote } from "@/lib/business-os/support/kb";
+import { supportProduct } from "@/lib/business-os/support/products";
+import { loadKb, selectKb, type KbNote } from "@/lib/business-os/support/kb";
 import { checkOutput, OUTPUT_SCHEMA, systemPrompt, userContent, type PrepareTicket } from "@/lib/business-os/support/prompts";
 import { parseSuggestion, type SupportSuggestion } from "@/lib/business-os/support/types";
 
@@ -72,10 +73,10 @@ export async function prepareSuggestion(
   const failed = (error: string, used = model): SuggestionPayload => ({ ...base, status: "failed", brief: null, draft: null, citations: [], missing_facts: [], needs_review: true, model: used, error });
   if (!latest) return failed("no_message");
 
-  const kb = selectKb(notes, SUPPORT_KB_FOLDERS[ticket.project] ?? "");
+  const kb = selectKb(notes, supportProduct(ticket.project)?.folder ?? "");
   let answer: Awaited<ReturnType<SupportModelCall>>;
   try {
-    answer = await call({ model, system: systemPrompt(ticket.project), user: userContent(ticket, kb, options.instruction?.trim() || null) });
+    answer = await call({ model, system: systemPrompt(ticket.project, ticket.channel), user: userContent(ticket, kb, options.instruction?.trim() || null) });
   } catch (error) {
     return failed(failureCode(error));
   }

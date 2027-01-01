@@ -4,12 +4,12 @@ import { ticketNumber } from "@/lib/business-os/support/types";
 
 export const SUPPORT_LINK = "https://simnetiq.com/admin?section=support";
 
-export type SupportAlert = { id: string; project: string; number: number; category: string; plan: string | null; preview: string | null };
+export type SupportAlert = { id: string; project: string; number: number; category: string; plan: string | null; preview: string | null; /** The user wrote again on a ticket already answered. */ followUp?: boolean };
 
 export function supportAlertText(ticket: SupportAlert): string {
   const preview = (ticket.preview ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
   return [
-    `New support ticket ${ticketNumber(ticket.project, ticket.number)} (${ticket.project})`,
+    `${ticket.followUp ? "New message on support ticket" : "New support ticket"} ${ticketNumber(ticket.project, ticket.number)} (${ticket.project})`,
     `Category: ${ticket.category.replace(/_/g, " ")} · Plan: ${ticket.plan ?? "none"}`,
     preview,
     `${SUPPORT_LINK}&ticket=${ticket.id}`,

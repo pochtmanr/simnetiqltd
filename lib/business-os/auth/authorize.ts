@@ -88,7 +88,3 @@ export function assuranceFromAccessToken(accessToken: string): Assurance {
     return "aal1";
   }
 }
-
-export function safeNextPath(value: string | null): "/admin" | "/tg" {
-  return value === "/tg" ? "/tg" : "/admin";
-}

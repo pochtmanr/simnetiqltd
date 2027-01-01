@@ -28,8 +28,8 @@ test("ticket numbers carry the product prefix and six digits", () => {
 });
 
 test("an incoming ticket is trimmed; an unknown category reads as other", () => {
-  assert.deepEqual(parseIncomingTicket(ROW), { ...ROW, message: "I was charged twice." });
-  assert.equal(parseIncomingTicket({ ...ROW, category: "feature_request" })?.category, "other");
+  assert.deepEqual(parseIncomingTicket(ROW, "physics"), { ...ROW, message: "I was charged twice.", account_id: null, channel: "email", history: [], context: {} });
+  assert.equal(parseIncomingTicket({ ...ROW, category: "feature_request" }, "physics")?.category, "other");
   assert.equal(parseIncomingTicket({ ...ROW, category: undefined })?.category, "other");
   assert.equal(parseIncomingTicket({ ...ROW, user_id: null, name: "", plan: null })?.name, null);
 });
@@ -38,13 +38,15 @@ test("a row that cannot be a ticket is rejected, not guessed at", () => {
   for (const bad of [
     null,
     "ticket",
-    { ...ROW, id: "not-a-uuid" },
+    { ...ROW, id: "" },
+    { ...ROW, id: "x".repeat(81) },
     { ...ROW, number: "123" },
     { ...ROW, number: 1.5 },
     { ...ROW, created_at: "yesterday" },
     { ...ROW, email: "nobody" },
     { ...ROW, message: "   " },
-    { ...ROW, source: "android" },
+    { ...ROW, source: "fax" },
+    { ...ROW, channel: "sms" },
   ]) {
     assert.equal(parseIncomingTicket(bad), null, JSON.stringify(bad));
   }
@@ -64,7 +66,7 @@ test("the queue reads counts per view and skips malformed tickets", () => {
   assert.equal(queue.counts.unread, 1);
   assert.deepEqual(queue.counts.byProject, { physics: { open: 2, unread: 1 } });
   assert.equal(queue.sources.length, 1);
-  assert.deepEqual(queue.tickets.map((ticket) => [ticket.id, ticket.category, ticket.unread]), [["a", "other", true]]);
+  assert.deepEqual(queue.tickets.map((ticket) => [ticket.id, ticket.category, ticket.unread]), [["a", "weird", true]]);
   assert.deepEqual(parseSupportQueue(null).tickets, []);
   assert.equal(parseSupportTicket({ ticket: { id: "a" } }), null);
 });

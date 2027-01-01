@@ -52,6 +52,7 @@ export function sectionIcon(section: string, size = 18): ReactNode {
       return <ChartIcon {...props} />;
     case "appstore":
       return <AppIcon {...props} />;
+    case "blog":
     case "notes":
       return <NoteIcon {...props} />;
     case "ask":

@@ -1,3 +1,4 @@
+import type { ProjectBrief } from "@/lib/business-os/briefs/types";
 import type { CompanyChecklist } from "@/lib/business-os/company/load";
 import type { AskData } from "@/lib/business-os/ask/load";
 import type { RcData } from "@/lib/business-os/rc/view";
@@ -112,6 +113,7 @@ export type WorkspaceData = {
   checklist?: CompanyChecklist;
   /** Next steps for the owner and the agent. Absent when not requested. */
   tasks?: TaskList;
+  briefs?: ProjectBrief[] | { error: string };
   /** What the agent did over MCP, newest first. Absent when not requested. */
   agentActivity?: AgentActivity;
   servers?: ServersData;
@@ -243,7 +245,11 @@ export async function loadWorkspace(
     ];
   });
   const projectById = new Map(projects.map((project) => [project.id, project.slug]));
-  const slugs = query.project ? [query.project] : projects.map((project) => project.slug);
+  // These screens use only the primary report and source health for sidebar alerts.
+  // Never fan out into every project's reports or load the ledger for the editor and queue.
+  const productView = ["project", "support", "blog"].includes(query.section);
+  const slugs = query.project ? [query.project] : productView ? [] : projects.map((project) => project.slug);
+  const skipped = { data: [], error: null };
   const trendQuery = options.trend ? trendWindow(query) : null;
   const today = londonDate(new Date());
   const [company, byProject, categories, observations, components, expenses, allocations, snapshots, connections, health, gates, runs, quarantine, trend, upcoming, documents, noteRows, noteLinks, webSites, webSnapshots, accountSources] =
@@ -251,7 +257,7 @@ export async function loadWorkspace(
       query.project ? Promise.resolve({ report: null, error: null }) : reportFor(profile.userId, query, null),
       Promise.all(slugs.map(async (slug) => ({ slug, ...(await reportFor(profile.userId, query, slug)) }))),
       db.from("expense_categories").select("code, name"),
-      db
+      productView ? skipped : db
         .from("source_observations")
         .select(
           "id, project_id, record_type, status, quality, original_amount, original_currency, amount_reason, occurred_at, formula_version, source_system, channel, store, processor, recognition_basis, revision, supersedes_revision, posting_role",
@@ -261,20 +267,20 @@ export async function loadWorkspace(
         .eq("recognition_basis", query.basis)
         .order("occurred_at", { ascending: false })
         .limit(OBSERVATION_LIMIT),
-      db.from("observation_components").select("observation_id, component_id, component_type, amount, currency, quality, reason, posting_role"),
-      db
+      productView ? skipped : db.from("observation_components").select("observation_id, component_id, component_type, amount, currency, quality, reason, posting_role"),
+      productView ? skipped : db
         .from("expenses")
         .select("id, workflow_kind, source_owner, project_id, status, vendor, amount, currency, due_on, paid_on, service_on, tax_amount, posted_entry_id"),
-      db.from("expense_allocations").select("id, expense_id, project_id, amount"),
+      productView ? skipped : db.from("expense_allocations").select("id, expense_id, project_id, amount"),
       db
         .from("imported_snapshots")
         .select("dataset, snapshot_id, body, grain, timezone, coverage, data_as_of, status, connection_id")
         .in("status", ["current", "stale"]),
       db.from("source_connections").select("id, project_id, environment, base_url, secret_reference, enabled"),
       db.from("source_health").select("connection_id, status, last_success_at, last_error_code"),
-      db.from("dataset_verifications").select("project_id, dataset, basis, state"),
-      db.from("sync_runs").select("endpoint, status, error_code, started_at").order("started_at", { ascending: false }).limit(20),
-      db.from("import_quarantine").select("endpoint, reason, created_at").order("created_at", { ascending: false }).limit(20),
+      productView ? skipped : db.from("dataset_verifications").select("project_id, dataset, basis, state"),
+      productView ? skipped : db.from("sync_runs").select("endpoint, status, error_code, started_at").order("started_at", { ascending: false }).limit(20),
+      productView ? skipped : db.from("import_quarantine").select("endpoint, reason, created_at").order("created_at", { ascending: false }).limit(20),
       trendQuery ? reportFor(profile.userId, trendQuery, query.project) : Promise.resolve(null),
       options.upcoming
         ? db
@@ -309,11 +315,11 @@ export async function loadWorkspace(
         : Promise.resolve(null),
       db.from("web_sites").select(WEB_SITE_COLUMNS).order("slug"),
       db.from("web_snapshots").select(WEB_SNAPSHOT_COLUMNS),
-      loadAccountSourcesWith(db),
+      query.section === "support" || query.section === "blog" ? [] : loadAccountSourcesWith(db),
     ]);
 
   let drill: WorkspaceData["drill"] = null;
-  if (query.metric) {
+  if (!productView && query.metric) {
     const read = await readFinanceRpc("report_drill", {
       actor_id: profile.userId,
       payload: {

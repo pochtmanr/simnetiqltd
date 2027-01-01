@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createTransporter } from "@/lib/smtp";
-import { SUPPORT_PRODUCT_NAMES, ticketNumber } from "@/lib/business-os/support/types";
+import { supportProduct } from "@/lib/business-os/support/products";
+import { ticketNumber } from "@/lib/business-os/support/types";
 
 /**
  * A support reply by email, over the site's SMTP account. The user's own answer
@@ -33,7 +34,7 @@ function plainHtml(text: string): string {
 
 /** The mail for one reply. `sender` is the address the SMTP account sends as; `id` is fixed in tests. */
 export function buildSupportMail(input: { project: string; number: number; to: string; body: string; sender: string; id?: string }): SupportMail {
-  const product = SUPPORT_PRODUCT_NAMES[input.project] ?? input.project;
+  const product = supportProduct(input.project)?.name ?? input.project;
   const number = ticketNumber(input.project, input.number);
   const text = input.body.replace(/\r\n/g, "\n").trim();
   const domain = input.sender.split("@")[1] || "simnetiq.com";
