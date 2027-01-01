@@ -12,7 +12,7 @@ import { parseSupportMail, ticketTag, type MailFile, type SupportMailIn } from "
  * address joins the thread and brings the ticket back to the queue. A From line can be
  * forged and a ticket number guessed, so the mail must also prove itself: it refers to one of
  * our Message-IDs (random, known only to who received the reply), or our mail server
- * recorded that the sender passed DMARC, SPF or DKIM.
+ * (named in SUPPORT_MAIL_AUTHSERV) recorded that the sender passed DMARC.
  *
  * The mailbox is opened read-only: nothing is marked read, moved or deleted. Mail that
  * answers no ticket is left alone. The first run only notes where the mailbox ends, so old
@@ -26,14 +26,14 @@ import { parseSupportMail, ticketTag, type MailFile, type SupportMailIn } from "
 const MAX_PER_RUN = 20;
 const MAX_MAIL_BYTES = 30 * 1024 * 1024;
 
-export type MailboxConfig = { host: string; port: number; user: string; pass: string };
+export type MailboxConfig = { host: string; port: number; user: string; pass: string; authserv?: string };
 
 export function mailboxConfig(env: Record<string, string | undefined> = process.env): MailboxConfig | null {
   const user = env.SUPPORT_IMAP_USER?.trim();
   const pass = env.SUPPORT_IMAP_PASS;
   const host = (env.SUPPORT_IMAP_HOST ?? (env.SMTP_HOST ?? "").replace(/^smtp\./i, "imap.")).trim();
   if (!user || !pass || !host) return null;
-  return { host, port: Number(env.SUPPORT_IMAP_PORT) || 993, user, pass };
+  return { host, port: Number(env.SUPPORT_IMAP_PORT) || 993, user, pass, authserv: env.SUPPORT_MAIL_AUTHSERV?.trim() || undefined };
 }
 
 export type MailboxResult = { outcome: "off" | "started" | "ok" | "failed"; seen: number; added: number; ignored: number; error?: string };
@@ -118,7 +118,7 @@ async function runPoll(store: MailboxStore, config: MailboxConfig): Promise<Mail
           if (size <= MAX_MAIL_BYTES) {
             const fetched = await client.fetchOne(String(uid), { source: true }, { uid: true });
             // A mail that cannot be parsed must not hold up the ones behind it; a store failure stops the run and is retried.
-            const mail = fetched && fetched.source ? await parseSupportMail(fetched.source).catch(() => null) : null;
+            const mail = fetched && fetched.source ? await parseSupportMail(fetched.source, config.authserv).catch(() => null) : null;
             try {
               taken = await takeMail(mail, store);
             } catch (error) {

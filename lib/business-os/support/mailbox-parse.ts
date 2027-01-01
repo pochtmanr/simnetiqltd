@@ -14,8 +14,10 @@ export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 /** Types that open in the browser tab; anything else is offered as a download. */
 export const INLINE_ATTACHMENT = /^(image\/(png|jpeg|gif|webp)|application\/pdf)$/i;
 
-/** Most characters of a mail body that are read: far more than the 10,000 a message keeps, and small enough that cleaning it stays quick. */
-const MAX_BODY_CHARS = 100_000;
+/** Most characters of a mail body that are read: more than the 10,000 a message keeps, and small enough that cleaning it stays quick. */
+const MAX_BODY_CHARS = 30_000;
+/** A longer line is cut: no real sentence needs more, and the quote patterns are tried line by line. */
+const MAX_LINE_CHARS = 1_000;
 
 export type MailFile = { name: string; mime: string; bytes: Uint8Array };
 
@@ -46,15 +48,20 @@ const clean = (text: string) => text.toWellFormed().replace(/\u0000/g, "");
 const safeName = (name: string | undefined, index: number) => clean(name ?? "").replace(/[\u0000-\u001f\u007f/\\]+/g, " ").trim().slice(0, 200) || `file-${index + 1}`;
 
 /**
- * What the receiving server recorded about the sender. Only the topmost Authentication-Results
- * header counts: it is the one our own mail server added; those below came with the mail.
+ * What our own mail server recorded about the sender: true only when the topmost
+ * Authentication-Results header was written by `authserv` (the name our mail host signs its
+ * results with, from SUPPORT_MAIL_AUTHSERV) and says dmarc=pass, which is the one result tied
+ * to the From address. SPF or DKIM passing for some other domain proves nothing about From.
+ * Without a configured name no header is trusted: the sender's own server could have written it.
  */
-export function senderAuthenticated(header: string | undefined): boolean {
-  const value = (header ?? "").toLowerCase();
-  const one = (method: string) => new RegExp(`(?:^|[;\\s])${method}=([a-z]+)`).exec(value)?.[1] ?? null;
-  const dmarc = one("dmarc");
-  if (dmarc) return dmarc === "pass";
-  return one("dkim") === "pass" || one("spf") === "pass";
+export function senderAuthenticated(header: string | undefined, authserv: string | undefined): boolean {
+  const trusted = authserv?.trim().toLowerCase();
+  if (!trusted || !header) return false;
+  // Comments and quoted strings can carry anything the sender chose; neither holds a result.
+  const segments = header.slice(0, 4000).toLowerCase().replace(/\([^()]*\)/g, " ").replace(/"[^"]*"/g, " ").split(";").map((part) => part.trim());
+  if (segments[0].split(/\s+/)[0] !== trusted) return false;
+  const dmarc = segments.slice(1).filter((part) => part.startsWith("dmarc="));
+  return dmarc.length === 1 && /^dmarc=pass(\s|$)/.test(dmarc[0]);
 }
 
 /** A Date header is the sender's claim: one outside a sane range is dropped, and the time of reading is used. */
@@ -63,7 +70,7 @@ function saneDate(date: Date | undefined, now = Date.now()): string | null {
   return date.getTime() > now + 86_400_000 || date.getTime() < Date.UTC(2000, 0, 1) ? null : date.toISOString();
 }
 
-export async function parseSupportMail(source: Uint8Array | string): Promise<SupportMailIn | null> {
+export async function parseSupportMail(source: Uint8Array | string, authserv?: string): Promise<SupportMailIn | null> {
   const mail = await simpleParser(typeof source === "string" ? source : Buffer.from(source), { skipTextToHtml: true, skipImageLinks: true });
   const from = mail.from?.value[0]?.address?.trim().toLowerCase();
   if (!from) return null;
@@ -78,7 +85,10 @@ export async function parseSupportMail(source: Uint8Array | string): Promise<Sup
     mail.headers.has("x-autorespond") ||
     mail.headers.has("list-id") ||
     /^(mailer-daemon|postmaster|no-?reply|bounces?)@/.test(from);
-  const body = clean(mail.text?.trim() ? mail.text.slice(0, MAX_BODY_CHARS) : htmlToText(typeof mail.html === "string" ? mail.html.slice(0, MAX_BODY_CHARS) : "", { dropQuotes: true }));
+  const body = clean(mail.text?.trim() ? mail.text.slice(0, MAX_BODY_CHARS) : htmlToText(typeof mail.html === "string" ? mail.html.slice(0, MAX_BODY_CHARS) : "", { dropQuotes: true }))
+    .split("\n")
+    .map((line) => line.slice(0, MAX_LINE_CHARS))
+    .join("\n");
   // The topmost header line of that name, as for any header the sender could also have written.
   const authentication = mail.headerLines.find((line) => line.key === "authentication-results")?.line;
   // Pictures inside a signature are not something the user sent.
@@ -92,7 +102,7 @@ export async function parseSupportMail(source: Uint8Array | string): Promise<Sup
     text: stripQuotedReply(body).text,
     date: saneDate(mail.date),
     automatic,
-    authenticated: senderAuthenticated(authentication ? authentication.slice(authentication.indexOf(":") + 1).replace(/\r?\n[ \t]+/g, " ") : undefined),
+    authenticated: senderAuthenticated(authentication ? authentication.slice(authentication.indexOf(":") + 1).replace(/\r?\n[ \t]+/g, " ") : undefined, authserv),
     files: kept.map((file, index) => ({ name: safeName(file.filename, index), mime: clean(file.contentType || "application/octet-stream").toLowerCase().slice(0, 120), bytes: file.content })),
     filesSkipped: sent.length - kept.length,
   };
