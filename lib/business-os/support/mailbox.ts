@@ -10,9 +10,8 @@ import { parseSupportMail, ticketTag, type MailFile, type SupportMailIn } from "
  * looks at the mail that arrived there since the last look, and a mail that answers a ticket
  * (its number in the subject, or a reply to one of our Message-IDs) from the ticket's own
  * address joins the thread and brings the ticket back to the queue. A From line can be
- * forged and a ticket number guessed, so the mail must also prove itself: it refers to one of
- * our Message-IDs (random, known only to who received the reply), or our mail server
- * (named in SUPPORT_MAIL_AUTHSERV) recorded that the sender passed DMARC.
+ * forged and a ticket number guessed, so the mail must also refer to one of our Message-IDs
+ * (random, known only to who received the reply), as every ordinary Reply does.
  *
  * The mailbox is opened read-only: nothing is marked read, moved or deleted. Mail that
  * answers no ticket is left alone. The first run only notes where the mailbox ends, so old
@@ -26,14 +25,14 @@ import { parseSupportMail, ticketTag, type MailFile, type SupportMailIn } from "
 const MAX_PER_RUN = 20;
 const MAX_MAIL_BYTES = 30 * 1024 * 1024;
 
-export type MailboxConfig = { host: string; port: number; user: string; pass: string; authserv?: string };
+export type MailboxConfig = { host: string; port: number; user: string; pass: string };
 
 export function mailboxConfig(env: Record<string, string | undefined> = process.env): MailboxConfig | null {
   const user = env.SUPPORT_IMAP_USER?.trim();
   const pass = env.SUPPORT_IMAP_PASS;
   const host = (env.SUPPORT_IMAP_HOST ?? (env.SMTP_HOST ?? "").replace(/^smtp\./i, "imap.")).trim();
   if (!user || !pass || !host) return null;
-  return { host, port: Number(env.SUPPORT_IMAP_PORT) || 993, user, pass, authserv: env.SUPPORT_MAIL_AUTHSERV?.trim() || undefined };
+  return { host, port: Number(env.SUPPORT_IMAP_PORT) || 993, user, pass };
 }
 
 export type MailboxResult = { outcome: "off" | "started" | "ok" | "failed"; seen: number; added: number; ignored: number; error?: string };
@@ -61,7 +60,7 @@ export async function takeMail(mail: SupportMailIn | null, store: MailboxStore):
   if (!ticket) return "no_ticket";
   // Anyone can type a ticket number into a subject: only the ticket's own address may add to it.
   if (!ticket.email || ticket.email.trim().toLowerCase() !== mail.from) return "other_sender";
-  if (!ticket.byReference && !mail.authenticated) return "unverified";
+  if (!ticket.byReference) return "unverified";
   const skipped = mail.filesSkipped > 0 ? `[${mail.filesSkipped} attached file${mail.filesSkipped === 1 ? " was" : "s were"} not kept: too large or too many]` : "";
   const body = [mail.text, skipped].filter(Boolean).join("\n\n") || (mail.files.length ? "[Attached files, no text]" : "");
   if (!body) return "empty";
@@ -118,7 +117,7 @@ async function runPoll(store: MailboxStore, config: MailboxConfig): Promise<Mail
           if (size <= MAX_MAIL_BYTES) {
             const fetched = await client.fetchOne(String(uid), { source: true }, { uid: true });
             // A mail that cannot be parsed must not hold up the ones behind it; a store failure stops the run and is retried.
-            const mail = fetched && fetched.source ? await parseSupportMail(fetched.source, config.authserv).catch(() => null) : null;
+            const mail = fetched && fetched.source ? await parseSupportMail(fetched.source).catch(() => null) : null;
             try {
               taken = await takeMail(mail, store);
             } catch (error) {

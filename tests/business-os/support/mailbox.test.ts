@@ -20,20 +20,10 @@ test("a mail is read down to the user's own words, who sent it and what it answe
   assert.deepEqual(mail.references, ["<px-000123.abc@simnetiq.com>", "<first@mail.test>"]);
   assert.equal(mail.date, "2027-01-01T10:00:00.000Z");
   assert.equal(mail.automatic, false);
-  assert.equal(mail.authenticated, false);
   assert.deepEqual(mail.files, []);
   assert.equal((await parseSupportMail(raw(["From: a@b.test", "Subject: Out of office", "Auto-Submitted: auto-replied"], "Away.")))?.automatic, true);
   assert.equal((await parseSupportMail(raw(["From: MAILER-DAEMON@mx.test", "Subject: Undelivered"], "Bounce.")))?.automatic, true);
   assert.equal(await parseSupportMail(raw(["Subject: nobody"], "x")), null);
-  // Only the topmost Authentication-Results line is ours; a later one came with the mail.
-  const auth = (lines: string[], server = "mx.hostinger.com") => parseSupportMail(raw([...lines, "From: a@b.test", "Subject: x"], "Hello there."), server).then((parsed) => parsed?.authenticated);
-  assert.equal(await auth(["Authentication-Results: mx.hostinger.com; spf=pass smtp.mailfrom=b.test;\r\n dkim=pass header.d=b.test; dmarc=pass header.from=b.test"]), true);
-  assert.equal(await auth(["Authentication-Results: mx.hostinger.com; spf=pass; dmarc=fail", "Authentication-Results: mx.hostinger.com; dmarc=pass"]), false);
-  // SPF or DKIM alone say nothing about the From address; a result written by another server, or inside a comment or quotes, is not ours.
-  assert.equal(await auth(["Authentication-Results: mx.hostinger.com; spf=pass smtp.mailfrom=evil.test; dkim=pass header.d=evil.test"]), false);
-  assert.equal(await auth(["Authentication-Results: forged.test; dmarc=pass"]), false);
-  assert.equal(await auth(["Authentication-Results: mx.hostinger.com; dmarc=pass"], ""), false);
-  assert.equal(await auth(['Authentication-Results: mx.hostinger.com; spf=pass smtp.mailfrom="x; dmarc=pass"; dkim=none (y; dmarc=pass)']), false);
   // A hostile body: a long run of spaces is cleaned in linear time, a wild date is dropped, NUL never reaches the store.
   const started = Date.now();
   const hostile = (await parseSupportMail(raw(["From: a@b.test", "Subject: x\u0000y", "Date: Fri, 01 Jan 2100 10:00:00 +0000"], `Hi${" ".repeat(90_000)}x\u0000\n${" \t".repeat(40_000)}\nbye`)))!;
@@ -96,9 +86,8 @@ test("only the ticket's own address adds to it; anything else is left in the mai
   assert.equal(await takeMail(mail, fakeStore({ id: "T1", email: null }).store), "other_sender");
   assert.equal(await takeMail(mail, fakeStore(null).store), "no_ticket");
   assert.equal(await takeMail(mail, fakeStore({ id: "T1", email: "ada@example.test" }, false).store), "duplicate");
-  // A guessed number and a forged From line are not enough: the mail must refer to our reply, or the mail server must vouch for the sender.
+  // A guessed number and a forged From line are not enough: the mail must refer to one of our replies.
   assert.equal(await takeMail(mail, fakeStore({ id: "T1", email: "ada@example.test", byReference: false }).store), "unverified");
-  assert.equal(await takeMail({ ...mail, authenticated: true }, fakeStore({ id: "T1", email: "ada@example.test", byReference: false }).store), "added");
   assert.equal(await takeMail({ ...mail, automatic: true }, ok.store), "automatic");
   assert.equal(await takeMail({ ...mail, text: "" }, ok.store), "empty");
   assert.equal(await takeMail(null, ok.store), "unparsed");
@@ -119,7 +108,7 @@ test("files are stored before the message and removed again when the mail was al
 
 test("the mailbox is off until it has its own login", () => {
   assert.equal(mailboxConfig({ SMTP_HOST: "smtp.hostinger.com", SMTP_USER: "hello@simnetiq.com", SMTP_PASS: "x" }), null);
-  assert.deepEqual(mailboxConfig({ SMTP_HOST: "smtp.hostinger.com", SUPPORT_IMAP_USER: "support@simnetiq.com", SUPPORT_IMAP_PASS: "p" }), { host: "imap.hostinger.com", port: 993, user: "support@simnetiq.com", pass: "p", authserv: undefined });
+  assert.deepEqual(mailboxConfig({ SMTP_HOST: "smtp.hostinger.com", SUPPORT_IMAP_USER: "support@simnetiq.com", SUPPORT_IMAP_PASS: "p" }), { host: "imap.hostinger.com", port: 993, user: "support@simnetiq.com", pass: "p" });
 });
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });

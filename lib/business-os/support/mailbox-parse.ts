@@ -33,8 +33,6 @@ export type SupportMailIn = {
   date: string | null;
   /** An out-of-office note, a bounce or a list mail: never a user's answer. */
   automatic: boolean;
-  /** Our own mail server checked the sender: DMARC passed, or SPF or DKIM did and DMARC did not fail. */
-  authenticated: boolean;
   files: MailFile[];
   /** Files left out because there were too many or one was too large. */
   filesSkipped: number;
@@ -47,30 +45,13 @@ const clean = (text: string) => text.toWellFormed().replace(/\u0000/g, "");
 
 const safeName = (name: string | undefined, index: number) => clean(name ?? "").replace(/[\u0000-\u001f\u007f/\\]+/g, " ").trim().slice(0, 200) || `file-${index + 1}`;
 
-/**
- * What our own mail server recorded about the sender: true only when the topmost
- * Authentication-Results header was written by `authserv` (the name our mail host signs its
- * results with, from SUPPORT_MAIL_AUTHSERV) and says dmarc=pass, which is the one result tied
- * to the From address. SPF or DKIM passing for some other domain proves nothing about From.
- * Without a configured name no header is trusted: the sender's own server could have written it.
- */
-export function senderAuthenticated(header: string | undefined, authserv: string | undefined): boolean {
-  const trusted = authserv?.trim().toLowerCase();
-  if (!trusted || !header) return false;
-  // Comments and quoted strings can carry anything the sender chose; neither holds a result.
-  const segments = header.slice(0, 4000).toLowerCase().replace(/\([^()]*\)/g, " ").replace(/"[^"]*"/g, " ").split(";").map((part) => part.trim());
-  if (segments[0].split(/\s+/)[0] !== trusted) return false;
-  const dmarc = segments.slice(1).filter((part) => part.startsWith("dmarc="));
-  return dmarc.length === 1 && /^dmarc=pass(\s|$)/.test(dmarc[0]);
-}
-
 /** A Date header is the sender's claim: one outside a sane range is dropped, and the time of reading is used. */
 function saneDate(date: Date | undefined, now = Date.now()): string | null {
   if (!date || Number.isNaN(date.getTime())) return null;
   return date.getTime() > now + 86_400_000 || date.getTime() < Date.UTC(2000, 0, 1) ? null : date.toISOString();
 }
 
-export async function parseSupportMail(source: Uint8Array | string, authserv?: string): Promise<SupportMailIn | null> {
+export async function parseSupportMail(source: Uint8Array | string): Promise<SupportMailIn | null> {
   const mail = await simpleParser(typeof source === "string" ? source : Buffer.from(source), { skipTextToHtml: true, skipImageLinks: true });
   const from = mail.from?.value[0]?.address?.trim().toLowerCase();
   if (!from) return null;
@@ -89,8 +70,6 @@ export async function parseSupportMail(source: Uint8Array | string, authserv?: s
     .split("\n")
     .map((line) => line.slice(0, MAX_LINE_CHARS))
     .join("\n");
-  // The topmost header line of that name, as for any header the sender could also have written.
-  const authentication = mail.headerLines.find((line) => line.key === "authentication-results")?.line;
   // Pictures inside a signature are not something the user sent.
   const sent = mail.attachments.filter((file) => !(file.related && file.contentDisposition !== "attachment"));
   const kept = sent.filter((file) => file.content.byteLength > 0 && file.content.byteLength <= MAX_ATTACHMENT_BYTES).slice(0, MAX_ATTACHMENTS);
@@ -102,7 +81,6 @@ export async function parseSupportMail(source: Uint8Array | string, authserv?: s
     text: stripQuotedReply(body).text,
     date: saneDate(mail.date),
     automatic,
-    authenticated: senderAuthenticated(authentication ? authentication.slice(authentication.indexOf(":") + 1).replace(/\r?\n[ \t]+/g, " ") : undefined, authserv),
     files: kept.map((file, index) => ({ name: safeName(file.filename, index), mime: clean(file.contentType || "application/octet-stream").toLowerCase().slice(0, 120), bytes: file.content })),
     filesSkipped: sent.length - kept.length,
   };
