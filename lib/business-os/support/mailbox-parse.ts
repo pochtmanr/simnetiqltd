@@ -14,6 +14,9 @@ export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 /** Types that open in the browser tab; anything else is offered as a download. */
 export const INLINE_ATTACHMENT = /^(image\/(png|jpeg|gif|webp)|application\/pdf)$/i;
 
+/** Most characters of a mail body that are read: far more than the 10,000 a message keeps, and small enough that cleaning it stays quick. */
+const MAX_BODY_CHARS = 100_000;
+
 export type MailFile = { name: string; mime: string; bytes: Uint8Array };
 
 export type SupportMailIn = {
@@ -28,6 +31,8 @@ export type SupportMailIn = {
   date: string | null;
   /** An out-of-office note, a bounce or a list mail: never a user's answer. */
   automatic: boolean;
+  /** Our own mail server checked the sender: DMARC passed, or SPF or DKIM did and DMARC did not fail. */
+  authenticated: boolean;
   files: MailFile[];
   /** Files left out because there were too many or one was too large. */
   filesSkipped: number;
@@ -35,7 +40,28 @@ export type SupportMailIn = {
 
 const ids = (value: unknown): string[] => (Array.isArray(value) ? value : typeof value === "string" ? value.split(/\s+/) : []).filter((item): item is string => typeof item === "string" && item.startsWith("<"));
 
-const safeName = (name: string | undefined, index: number) => (name ?? "").replace(/[\u0000-\u001f\u007f/\\]+/g, " ").trim().slice(0, 200) || `file-${index + 1}`;
+/** Text from a stranger's mail, made safe to store: no NUL, no lone surrogates. */
+const clean = (text: string) => text.toWellFormed().replace(/\u0000/g, "");
+
+const safeName = (name: string | undefined, index: number) => clean(name ?? "").replace(/[\u0000-\u001f\u007f/\\]+/g, " ").trim().slice(0, 200) || `file-${index + 1}`;
+
+/**
+ * What the receiving server recorded about the sender. Only the topmost Authentication-Results
+ * header counts: it is the one our own mail server added; those below came with the mail.
+ */
+export function senderAuthenticated(header: string | undefined): boolean {
+  const value = (header ?? "").toLowerCase();
+  const one = (method: string) => new RegExp(`(?:^|[;\\s])${method}=([a-z]+)`).exec(value)?.[1] ?? null;
+  const dmarc = one("dmarc");
+  if (dmarc) return dmarc === "pass";
+  return one("dkim") === "pass" || one("spf") === "pass";
+}
+
+/** A Date header is the sender's claim: one outside a sane range is dropped, and the time of reading is used. */
+function saneDate(date: Date | undefined, now = Date.now()): string | null {
+  if (!date || Number.isNaN(date.getTime())) return null;
+  return date.getTime() > now + 86_400_000 || date.getTime() < Date.UTC(2000, 0, 1) ? null : date.toISOString();
+}
 
 export async function parseSupportMail(source: Uint8Array | string): Promise<SupportMailIn | null> {
   const mail = await simpleParser(typeof source === "string" ? source : Buffer.from(source), { skipTextToHtml: true, skipImageLinks: true });
@@ -52,19 +78,22 @@ export async function parseSupportMail(source: Uint8Array | string): Promise<Sup
     mail.headers.has("x-autorespond") ||
     mail.headers.has("list-id") ||
     /^(mailer-daemon|postmaster|no-?reply|bounces?)@/.test(from);
-  const body = mail.text?.trim() ? mail.text : htmlToText(typeof mail.html === "string" ? mail.html : "", { dropQuotes: true });
+  const body = clean(mail.text?.trim() ? mail.text.slice(0, MAX_BODY_CHARS) : htmlToText(typeof mail.html === "string" ? mail.html.slice(0, MAX_BODY_CHARS) : "", { dropQuotes: true }));
+  // The topmost header line of that name, as for any header the sender could also have written.
+  const authentication = mail.headerLines.find((line) => line.key === "authentication-results")?.line;
   // Pictures inside a signature are not something the user sent.
   const sent = mail.attachments.filter((file) => !(file.related && file.contentDisposition !== "attachment"));
   const kept = sent.filter((file) => file.content.byteLength > 0 && file.content.byteLength <= MAX_ATTACHMENT_BYTES).slice(0, MAX_ATTACHMENTS);
   return {
     from,
-    subject: mail.subject ?? "",
-    messageId: mail.messageId ?? null,
-    references: [...new Set([...ids(mail.inReplyTo), ...ids(mail.references)])],
+    subject: clean(mail.subject ?? "").slice(0, 500),
+    messageId: mail.messageId ? clean(mail.messageId).slice(0, 300) : null,
+    references: [...new Set([...ids(mail.inReplyTo), ...ids(mail.references)])].slice(0, 50).map((id) => clean(id).slice(0, 300)),
     text: stripQuotedReply(body).text,
-    date: mail.date && !Number.isNaN(mail.date.getTime()) ? mail.date.toISOString() : null,
+    date: saneDate(mail.date),
     automatic,
-    files: kept.map((file, index) => ({ name: safeName(file.filename, index), mime: (file.contentType || "application/octet-stream").toLowerCase().slice(0, 120), bytes: file.content })),
+    authenticated: senderAuthenticated(authentication ? authentication.slice(authentication.indexOf(":") + 1).replace(/\r?\n[ \t]+/g, " ") : undefined),
+    files: kept.map((file, index) => ({ name: safeName(file.filename, index), mime: clean(file.contentType || "application/octet-stream").toLowerCase().slice(0, 120), bytes: file.content })),
     filesSkipped: sent.length - kept.length,
   };
 }

@@ -374,7 +374,16 @@ test("a mail finds its ticket by number or by the reply it answers; it is stored
 
   await call(db, `select business_os.support_mailbox_save($1::jsonb)`, [JSON.stringify({ ok: true, uid_validity: 7, last_uid: 40 })]);
   await call(db, `select business_os.support_mailbox_save($1::jsonb)`, [JSON.stringify({ ok: false, error: "timeout" })]);
-  assert.deepEqual(await call(db, `select business_os.support_mailbox_state()`), { uidValidity: 7, lastUid: 40 });
+  const box = (payload: Record<string, unknown>) => call(db, `select business_os.support_mailbox_save($1::jsonb)`, [JSON.stringify(payload)]);
+  assert.deepEqual(await call(db, `select business_os.support_mailbox_state()`), { uidValidity: 7, lastUid: 40, failedUid: null, failedCount: 0 });
+  // A mail that stops a run is counted each time it does, and forgotten once reading gets past it.
+  await box({ ok: false, error: "bad mail", failed_uid: 41 });
+  await box({ ok: false, error: "bad mail", failed_uid: 41 });
+  assert.deepEqual(await call(db, `select business_os.support_mailbox_state()`), { uidValidity: 7, lastUid: 40, failedUid: 41, failedCount: 2 });
+  await box({ ok: true, uid_validity: 7, last_uid: 41 });
+  assert.deepEqual(await call(db, `select business_os.support_mailbox_state()`), { uidValidity: 7, lastUid: 41, failedUid: null, failedCount: 0 });
+  assert.equal((await find("physics", 1, []) as { byReference?: boolean }).byReference, false);
+  assert.equal((await find("physics", 1, ["<px-000001.x@simnetiq.com>"]) as { byReference?: boolean }).byReference, true);
 });
 
 test("a snoozed ticket leaves the queue until its time, a status or the user's next message; search narrows rows, not counts", async () => {

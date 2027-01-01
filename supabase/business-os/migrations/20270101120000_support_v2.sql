@@ -48,6 +48,9 @@ create table business_os.support_mailbox (
   organization_id uuid primary key references business_os.organizations (id),
   uid_validity bigint,
   last_uid bigint not null default 0,
+  -- the mail a failed run stopped at, and how many runs in a row stopped there
+  failed_uid bigint,
+  failed_count integer not null default 0,
   last_run_at timestamptz,
   last_ok_at timestamptz,
   last_error text check (char_length(last_error) <= 300)
@@ -302,7 +305,8 @@ end;
 $fn$;
 
 -- The ticket a mail answers: by the number in its subject, else by the
--- Message-ID of a reply it refers to. Null when there is none.
+-- Message-ID of a reply it refers to. byReference says the mail refers to one
+-- of that ticket's replies. Null when there is none.
 create function business_os.support_mail_ticket(project_slug text, ticket_number bigint, message_ids text[])
 returns jsonb
 language sql
@@ -310,7 +314,8 @@ stable
 security definer
 set search_path = ''
 as $fn$
-  select jsonb_build_object('id', t.id, 'email', t.email, 'project', p.slug, 'number', t.number)
+  select jsonb_build_object('id', t.id, 'email', t.email, 'project', p.slug, 'number', t.number,
+    'byReference', exists (select 1 from business_os.support_messages m where m.ticket_id = t.id and m.smtp_message_id = any(coalesce(message_ids, '{}'))))
   from business_os.support_tickets t
   join business_os.projects p on p.id = t.project_id
   where t.organization_id = business_os.servers_org()
@@ -358,11 +363,12 @@ stable
 security definer
 set search_path = ''
 as $fn$
-  select jsonb_build_object('uidValidity', m.uid_validity, 'lastUid', m.last_uid)
+  select jsonb_build_object('uidValidity', m.uid_validity, 'lastUid', m.last_uid, 'failedUid', m.failed_uid, 'failedCount', m.failed_count)
   from business_os.support_mailbox m where m.organization_id = business_os.servers_org()
 $fn$;
 
--- After a mailbox read. payload: {ok, error?, uid_validity?, last_uid?}
+-- After a mailbox read. payload: {ok, error?, uid_validity?, last_uid?, failed_uid?}
+-- failed_uid is the mail a failed run stopped at; stopping there again counts up.
 create function business_os.support_mailbox_save(payload jsonb)
 returns void
 language plpgsql
@@ -379,11 +385,16 @@ begin
     update business_os.support_mailbox m
     set uid_validity = coalesce((payload->>'uid_validity')::bigint, m.uid_validity),
         last_uid = coalesce((payload->>'last_uid')::bigint, m.last_uid),
-        last_ok_at = now(), last_error = null
+        last_ok_at = now(), last_error = null,
+        failed_uid = case when (payload->>'last_uid')::bigint >= m.failed_uid then null else m.failed_uid end,
+        failed_count = case when (payload->>'last_uid')::bigint >= m.failed_uid then 0 else m.failed_count end
     where m.organization_id = org_id;
   else
     update business_os.support_mailbox m
-    set last_error = left(coalesce(nullif(payload->>'error', ''), 'mailbox_unavailable'), 300)
+    set last_error = left(coalesce(nullif(payload->>'error', ''), 'mailbox_unavailable'), 300),
+        failed_count = case when payload->>'failed_uid' is null then m.failed_count
+                            when m.failed_uid = (payload->>'failed_uid')::bigint then m.failed_count + 1 else 1 end,
+        failed_uid = coalesce((payload->>'failed_uid')::bigint, m.failed_uid)
     where m.organization_id = org_id;
   end if;
 end;

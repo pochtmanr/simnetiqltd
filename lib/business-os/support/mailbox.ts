@@ -9,7 +9,10 @@ import { parseSupportMail, ticketTag, type MailFile, type SupportMailIn } from "
  * The user's answers by email. Replies go out with Reply-To the support mailbox; every tick
  * looks at the mail that arrived there since the last look, and a mail that answers a ticket
  * (its number in the subject, or a reply to one of our Message-IDs) from the ticket's own
- * address joins the thread and brings the ticket back to the queue.
+ * address joins the thread and brings the ticket back to the queue. A From line can be
+ * forged and a ticket number guessed, so the mail must also prove itself: it refers to one of
+ * our Message-IDs (random, known only to who received the reply), or our mail server
+ * recorded that the sender passed DMARC, SPF or DKIM.
  *
  * The mailbox is opened read-only: nothing is marked read, moved or deleted. Mail that
  * answers no ticket is left alone. The first run only notes where the mailbox ends, so old
@@ -36,10 +39,11 @@ export function mailboxConfig(env: Record<string, string | undefined> = process.
 export type MailboxResult = { outcome: "off" | "started" | "ok" | "failed"; seen: number; added: number; ignored: number; error?: string };
 
 export type MailboxStore = {
-  state(): Promise<{ uidValidity: string | null; lastUid: number } | null>;
-  save(payload: { ok: boolean; error?: string; uid_validity?: string; last_uid?: number }): Promise<void>;
-  /** The ticket a mail answers, with the address it was sent from. */
-  ticket(project: string | null, number: number | null, messageIds: string[]): Promise<{ id: string; email: string | null } | null>;
+  state(): Promise<{ uidValidity: string | null; lastUid: number; failedUid: number | null; failedCount: number } | null>;
+  /** `failed_uid` names the mail a failed run stopped at; the count of such runs in a row is kept with it. */
+  save(payload: { ok: boolean; error?: string; uid_validity?: string; last_uid?: number; failed_uid?: number }): Promise<void>;
+  /** The ticket a mail answers, with the address it was sent from and whether it was found through one of our Message-IDs. */
+  ticket(project: string | null, number: number | null, messageIds: string[]): Promise<{ id: string; email: string | null; byReference: boolean } | null>;
   /** Stores files and returns where each was put. */
   upload(ticketId: string, files: MailFile[]): Promise<{ name: string; mime: string; size: number; path: string }[]>;
   remove(paths: string[]): Promise<void>;
@@ -48,7 +52,7 @@ export type MailboxStore = {
 };
 
 /** One mail: added to its ticket, or left alone with the reason. */
-export async function takeMail(mail: SupportMailIn | null, store: MailboxStore): Promise<"added" | "unparsed" | "automatic" | "no_ticket" | "other_sender" | "empty" | "duplicate"> {
+export async function takeMail(mail: SupportMailIn | null, store: MailboxStore): Promise<"added" | "unparsed" | "automatic" | "no_ticket" | "other_sender" | "unverified" | "empty" | "duplicate"> {
   if (!mail) return "unparsed";
   if (mail.automatic) return "automatic";
   const tag = ticketTag(mail.subject);
@@ -57,6 +61,7 @@ export async function takeMail(mail: SupportMailIn | null, store: MailboxStore):
   if (!ticket) return "no_ticket";
   // Anyone can type a ticket number into a subject: only the ticket's own address may add to it.
   if (!ticket.email || ticket.email.trim().toLowerCase() !== mail.from) return "other_sender";
+  if (!ticket.byReference && !mail.authenticated) return "unverified";
   const skipped = mail.filesSkipped > 0 ? `[${mail.filesSkipped} attached file${mail.filesSkipped === 1 ? " was" : "s were"} not kept: too large or too many]` : "";
   const body = [mail.text, skipped].filter(Boolean).join("\n\n") || (mail.files.length ? "[Attached files, no text]" : "");
   if (!body) return "empty";
@@ -114,7 +119,19 @@ async function runPoll(store: MailboxStore, config: MailboxConfig): Promise<Mail
             const fetched = await client.fetchOne(String(uid), { source: true }, { uid: true });
             // A mail that cannot be parsed must not hold up the ones behind it; a store failure stops the run and is retried.
             const mail = fetched && fetched.source ? await parseSupportMail(fetched.source).catch(() => null) : null;
-            taken = await takeMail(mail, store);
+            try {
+              taken = await takeMail(mail, store);
+            } catch (error) {
+              // The store may be down for a moment, or this one mail may be impossible to store. Stop and try again
+              // next run; a mail that stopped three runs in a row is passed over so it cannot hold up the rest.
+              if (!(state.failedUid === uid && state.failedCount >= 2)) {
+                const reason = error instanceof Error ? error.message : String(error);
+                console.error(`[support] mail ${uid} was not stored:`, reason);
+                await store.save({ ok: false, error: reason.slice(0, 300), failed_uid: uid }).catch(() => {});
+                return { ...result, outcome: "failed", error: "mailbox_unavailable" };
+              }
+              console.error(`[support] mail ${uid} passed over after repeated failures`);
+            }
           }
           if (taken === "added") result.added += 1;
           else result.ignored += 1;
@@ -147,15 +164,15 @@ export function mailboxStore(): MailboxStore {
   }
   return {
     async state() {
-      const row = (await rpc("support_mailbox_state")) as { uidValidity?: unknown; lastUid?: unknown } | null;
-      return row ? { uidValidity: row.uidValidity === null || row.uidValidity === undefined ? null : String(row.uidValidity), lastUid: Number(row.lastUid) || 0 } : null;
+      const row = (await rpc("support_mailbox_state")) as { uidValidity?: unknown; lastUid?: unknown; failedUid?: unknown; failedCount?: unknown } | null;
+      return row ? { uidValidity: row.uidValidity === null || row.uidValidity === undefined ? null : String(row.uidValidity), lastUid: Number(row.lastUid) || 0, failedUid: typeof row.failedUid === "number" ? row.failedUid : null, failedCount: Number(row.failedCount) || 0 } : null;
     },
     async save(payload) {
       await rpc("support_mailbox_save", { payload });
     },
     async ticket(project, number, messageIds) {
-      const row = (await rpc("support_mail_ticket", { project_slug: project, ticket_number: number, message_ids: messageIds })) as { id?: unknown; email?: unknown } | null;
-      return row && typeof row.id === "string" ? { id: row.id, email: typeof row.email === "string" ? row.email : null } : null;
+      const row = (await rpc("support_mail_ticket", { project_slug: project, ticket_number: number, message_ids: messageIds })) as { id?: unknown; email?: unknown; byReference?: unknown } | null;
+      return row && typeof row.id === "string" ? { id: row.id, email: typeof row.email === "string" ? row.email : null, byReference: row.byReference === true } : null;
     },
     async upload(ticketId, files) {
       const stored: { name: string; mime: string; size: number; path: string }[] = [];

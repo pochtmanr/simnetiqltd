@@ -153,8 +153,8 @@ export function stripQuotedReply(input: string | null | undefined): StrippedRepl
   }
 
   const text = [...body, ...(forwarded.length ? ["", ...forwarded] : [])]
+    .map((line) => line.trimEnd())
     .join("\n")
-    .replace(/[ \t]+\n/g, "\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
   return { text, hasQuoted: text !== original.trim() };
@@ -208,7 +208,9 @@ export function htmlToText(html: string | null | undefined, opts: { dropQuotes?:
     .replace(/<[^>]+>/g, "");
   return decodeEntities(text)
     .replace(/\r\n?/g, "\n")
-    .replace(/[ \t]+\n/g, "\n")
+    .split("\n")
+    .map((line) => line.trimEnd())
+    .join("\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }

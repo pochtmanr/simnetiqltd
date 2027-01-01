@@ -20,10 +20,22 @@ test("a mail is read down to the user's own words, who sent it and what it answe
   assert.deepEqual(mail.references, ["<px-000123.abc@simnetiq.com>", "<first@mail.test>"]);
   assert.equal(mail.date, "2027-01-01T10:00:00.000Z");
   assert.equal(mail.automatic, false);
+  assert.equal(mail.authenticated, false);
   assert.deepEqual(mail.files, []);
   assert.equal((await parseSupportMail(raw(["From: a@b.test", "Subject: Out of office", "Auto-Submitted: auto-replied"], "Away.")))?.automatic, true);
   assert.equal((await parseSupportMail(raw(["From: MAILER-DAEMON@mx.test", "Subject: Undelivered"], "Bounce.")))?.automatic, true);
   assert.equal(await parseSupportMail(raw(["Subject: nobody"], "x")), null);
+  // Only the topmost Authentication-Results line is ours; a later one came with the mail.
+  const auth = (lines: string[]) => parseSupportMail(raw([...lines, "From: a@b.test", "Subject: x"], "Hello there.")).then((parsed) => parsed?.authenticated);
+  assert.equal(await auth(["Authentication-Results: mx.hostinger.com; spf=pass smtp.mailfrom=b.test;\r\n dkim=pass header.d=b.test; dmarc=pass"]), true);
+  assert.equal(await auth(["Authentication-Results: mx.hostinger.com; spf=pass; dmarc=fail", "Authentication-Results: forged.test; dmarc=pass"]), false);
+  assert.equal(await auth(["Authentication-Results: mx.hostinger.com; spf=none; dkim=pass header.d=b.test"]), true);
+  // A hostile body: a long run of spaces is cleaned in linear time, a wild date is dropped, NUL never reaches the store.
+  const started = Date.now();
+  const hostile = (await parseSupportMail(raw(["From: a@b.test", "Subject: x\u0000y", "Date: Fri, 01 Jan 2100 10:00:00 +0000"], `Hi${" ".repeat(90_000)}x\u0000\n${" \t".repeat(40_000)}\nbye`)))!;
+  assert.ok(Date.now() - started < 2000);
+  assert.equal(hostile.date, null);
+  assert.equal(/\u0000/.test(hostile.text + hostile.subject), false);
 });
 
 test("attached files are kept with a safe name; signature pictures and oversized files are not", async () => {
@@ -54,7 +66,8 @@ test("the subject tag names a ticket of a registered product only", () => {
   assert.equal(ticketTag("no tag"), null);
 });
 
-function fakeStore(ticket: { id: string; email: string | null } | null, fresh = true) {
+function fakeStore(found: { id: string; email: string | null; byReference?: boolean } | null, fresh = true) {
+  const ticket = found ? { byReference: true, ...found } : null;
   const log: string[] = [];
   const recorded: unknown[] = [];
   const store: MailboxStore = {
@@ -79,6 +92,9 @@ test("only the ticket's own address adds to it; anything else is left in the mai
   assert.equal(await takeMail(mail, fakeStore({ id: "T1", email: null }).store), "other_sender");
   assert.equal(await takeMail(mail, fakeStore(null).store), "no_ticket");
   assert.equal(await takeMail(mail, fakeStore({ id: "T1", email: "ada@example.test" }, false).store), "duplicate");
+  // A guessed number and a forged From line are not enough: the mail must refer to our reply, or the mail server must vouch for the sender.
+  assert.equal(await takeMail(mail, fakeStore({ id: "T1", email: "ada@example.test", byReference: false }).store), "unverified");
+  assert.equal(await takeMail({ ...mail, authenticated: true }, fakeStore({ id: "T1", email: "ada@example.test", byReference: false }).store), "added");
   assert.equal(await takeMail({ ...mail, automatic: true }, ok.store), "automatic");
   assert.equal(await takeMail({ ...mail, text: "" }, ok.store), "empty");
   assert.equal(await takeMail(null, ok.store), "unparsed");

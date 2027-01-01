@@ -35,7 +35,7 @@ export const SUPPORT_PRODUCTS: Record<string, SupportProduct> = {
     origin: "https://simnetiq.xyz",
     tokenEnv: "SUPPORT_SMSCODE_TOKEN",
     locales: ["en", "ru", "zh", "hi", "es", "pt", "id", "ar", "fr", "tr", "de", "pl", "uk"],
-    paths: ["/", "/support", "/terms", "/privacy"],
+    paths: ["/", "/support", "/terms-of-service", "/privacy-policy", "/cookie-policy"],
     categories: ["refund", "sms", "code", "coins", "account", "bug", "feature", "other"],
     customerPanel: true,
   },
